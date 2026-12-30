@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400">
+  <!-- README hero banner. Rendered to banner.png by `npm run media`. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#160a2c"/>
+      <stop offset="0.6" stop-color="#2e1260"/>
+      <stop offset="1" stop-color="#5a1f86"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.18" cy="0.45" r="0.45">
+      <stop offset="0" stop-color="#ff5fa2" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ff5fa2" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="400" fill="url(#sky)"/>
+  <rect width="1280" height="400" fill="url(#grid)"/>
+  <rect width="1280" height="400" fill="url(#halo)"/>
+
+  <!-- Logo (same drawing as media/icon.svg) -->
+  <g transform="translate(96 72) scale(1)">
+    <rect x="8" y="8" width="240" height="240" rx="52" fill="#3a1670"/>
+    <g stroke="#d9c8ff" stroke-width="9" stroke-linecap="round" fill="none" opacity="0.9">
+      <path d="M78 112 V196"/><path d="M78 138 H112"/><path d="M78 167 H112"/><path d="M78 196 H112"/>
+    </g>
+    <path transform="translate(40 40) scale(0.76)" fill="#ff4f8b"
+          d="M50 92 C50 92 4 63 4 33 C4 17 16 6 31 6 C40 6 46 11 50 18 C54 11 60 6 69 6 C84 6 96 17 96 33 C96 63 50 92 50 92 Z"/>
+    <rect x="122" y="125" width="96" height="26" rx="13" fill="#ffffff"/><circle cx="136" cy="138" r="7" fill="#3fa144"/>
+    <rect x="149" y="134" width="56" height="8" rx="4" fill="#4b1f8c" opacity="0.55"/>
+    <rect x="122" y="154" width="80" height="26" rx="13" fill="#ffffff"/><circle cx="136" cy="167" r="7" fill="#b2569f"/>
+    <rect x="149" y="163" width="40" height="8" rx="4" fill="#4b1f8c" opacity="0.55"/>
+    <rect x="122" y="183" width="104" height="26" rx="13" fill="#ffffff"/><circle cx="136" cy="196" r="7" fill="#378bba"/>
+    <rect x="149" y="192" width="64" height="8" rx="4" fill="#4b1f8c" opacity="0.55"/>
+  </g>
+
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#ffffff">
+    <text x="410" y="150" font-size="64" font-weight="700">Dr.Love <tspan fill="#ff8fc0">Solution Manager</tspan></text>
+    <text x="412" y="200" font-size="27" fill="#d9c8ff">The Visual Studio Solution Explorer, inside VS Code.</text>
+    <text x="412" y="238" font-size="22" fill="#b9a6e6">Works with Visual Studio 2026 · 2022 · 2019 solutions — no conversion, no lock-in.</text>
+  </g>
+
+  <!-- Feature chips -->
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" font-weight="600" fill="#ffffff">
+    <g transform="translate(412 280)">
+      <rect width="118" height="40" rx="20" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.25"/>
+      <text x="59" y="27" text-anchor="middle">.sln · .slnx</text>
+    </g>
+    <g transform="translate(542 280)">
+      <rect width="166" height="40" rx="20" fill="#388a34"/>
+      <text x="83" y="27" text-anchor="middle">C# · VB · F#</text>
+    </g>
+    <g transform="translate(720 280)">
+      <rect width="80" height="40" rx="20" fill="#9b4f96"/>
+      <text x="40" y="27" text-anchor="middle">C++</text>
+    </g>
+    <g transform="translate(812 280)">
+      <rect width="116" height="40" rx="20" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.25"/>
+      <text x="58" y="27" text-anchor="middle">MSBuild</text>
+    </g>
+    <g transform="translate(940 280)">
+      <rect width="98" height="40" rx="20" fill="#004880"/>
+      <text x="49" y="27" text-anchor="middle">NuGet</text>
+    </g>
+    <g transform="translate(1050 280)">
+      <rect width="92" height="40" rx="20" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.25"/>
+      <text x="46" y="27" text-anchor="middle">vcpkg</text>
+    </g>
+  </g>
+</svg>

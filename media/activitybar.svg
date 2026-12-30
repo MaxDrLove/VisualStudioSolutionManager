@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- Activity bar icon (VS Code masks it with the theme color): heart root + Solution Explorer tree. -->
+  <path fill="#ffffff" d="M6 10.6C6 10.6 1.5 7.8 1.5 4.9C1.5 3.4 2.6 2.3 4 2.3C4.9 2.3 5.6 2.8 6 3.5C6.4 2.8 7.1 2.3 8 2.3C9.4 2.3 10.5 3.4 10.5 4.9C10.5 7.8 6 10.6 6 10.6Z"/>
+  <g stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" fill="none">
+    <path d="M6 11.5V20.25"/>
+    <path d="M6 14.25H9"/>
+    <path d="M6 17.25H9"/>
+    <path d="M6 20.25H9"/>
+  </g>
+  <g fill="#ffffff">
+    <rect x="10.5" y="13" width="11.5" height="2.5" rx="1.25"/>
+    <rect x="10.5" y="16" width="9" height="2.5" rx="1.25"/>
+    <rect x="10.5" y="19" width="12" height="2.5" rx="1.25"/>
+  </g>
+</svg>

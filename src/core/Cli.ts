@@ -1,0 +1,97 @@
+import { execFile } from 'node:child_process';
+
+export interface Result {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+// Runs a command line tool and never rejects: failures are reported through `code` and `stderr`.
+export function run(file: string, args: string[], cwd: string, timeout = 600000, env?: Record<string, string>): Promise<Result> {
+  return new Promise(resolve => {
+    execFile(file, args, {
+      cwd, timeout, windowsHide: true, maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1', ...env }
+    }, (error, stdout, stderr) => {
+      const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0;
+      resolve({ code, stdout: String(stdout), stderr: String(stderr || (error && !stdout ? error.message : '')) });
+    });
+  });
+}
+
+// Like run(), but returns stdout and throws on a non-zero exit code with the last lines of the tool's output.
+export async function check(file: string, args: string[], cwd: string, timeout?: number, env?: Record<string, string>): Promise<string> {
+  const result = await run(file, args, cwd, timeout, env);
+  if (result.code !== 0) {
+    const message = (result.stderr.trim() || result.stdout.trim()).split(/\r?\n/).slice(-15).join('\n');
+    throw new Error(`${file}${args[0] ? ` ${args[0]}` : ''}: ${message || `exit code ${result.code}`}`);
+  }
+  return result.stdout;
+}
+
+// Splits a Windows command line like CommandLineToArgvW.
+export function splitArguments(text: string | undefined): string[] {
+  const args: string[] = [];
+  if (!text) return args;
+  let current = '';
+  let quoted = false;
+  let started = false;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '\\') {
+      let slashes = 0;
+      while (text[i] === '\\') {
+        slashes++;
+        i++;
+      }
+      if (text[i] === '"') {
+        current += '\\'.repeat(Math.floor(slashes / 2));
+        if (slashes % 2) current += '"';
+        else quoted = !quoted;
+      } else {
+        current += '\\'.repeat(slashes);
+        i--;
+      }
+      started = true;
+    } else if (char === '"') {
+      quoted = !quoted;
+      started = true;
+    } else if (/\s/.test(char) && !quoted) {
+      if (started) args.push(current);
+      current = '';
+      started = false;
+    } else {
+      current += char;
+      started = true;
+    }
+  }
+  if (started) args.push(current);
+  return args;
+}
+
+// Parses JSON with comments and trailing commas (e.g. launchSettings.json), which JSON.parse rejects.
+export function parseJsonWithComments<T>(text: string): T {
+  let output = '';
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (inString) {
+      output += char;
+      if (char === '\\') output += text[++i] ?? '';
+      else if (char === '"') inString = false;
+    } else if (char === '"') {
+      inString = true;
+      output += char;
+    } else if (char === '/' && text[i + 1] === '/') {
+      while (i < text.length && text[i] !== '\n') i++;
+      output += '\n';
+    } else if (char === '/' && text[i + 1] === '*') {
+      i += 2;
+      while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) i++;
+      i++;
+    } else if (char === ',' && /^\s*[}\]]/.test(text.slice(i + 1, i + 200))) {
+      continue;
+    } else output += char;
+  }
+  return JSON.parse(output.replace(/^\uFEFF/, ''));
+}

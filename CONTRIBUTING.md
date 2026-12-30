@@ -1,0 +1,60 @@
+# Contributing to Dr.Love Solution Manager
+
+Thanks for helping! Bug reports, test solutions that break the explorer and pull requests are all welcome.
+
+## Development setup
+
+Requirements: Windows, macOS or Linux with **Node.js 20+**, the **.NET SDK 8+** (`dotnet` on the `PATH`) and VS Code.
+C++ features need Windows with Visual Studio 2019, 2022 or 2026 (or the Build Tools) and the C++ workload.
+
+```powershell
+git clone https://github.com/MaxDrLove/VisualStudioSolutionManager.git
+cd VisualStudioSolutionManager
+npm ci
+npm run compile   # publishes the .NET helper to out/core/host, then compiles the TypeScript
+```
+
+Press **F5** in VS Code to start an Extension Development Host.
+
+## Architecture
+
+| Part | Where | Role |
+| --- | --- | --- |
+| Extension | `src/` (TypeScript) | Tree view, commands, dialogs (Quick Picks), builds, launch and debug integration |
+| Core client | `src/core/` | JSON protocol client for the .NET helper, CLI wrappers (dotnet, NuGet, vcpkg), parsers |
+| .NET helper | `core/` (C#, .NET 8) | Persistent process: in-process MSBuild evaluation, Visual Studio/MSBuild discovery, transactional edits of `.sln`/`.slnx`/`.slnf`/project files, build runner |
+| Manifest | `scripts/generate-manifest.js` | Generates commands, menus, keybindings, walkthrough and settings in `package.json` |
+| Media | `media/`, `scripts/render-media.js` | Logo, activity bar and project icons, banner, screenshots |
+
+Every edit goes through the helper: it writes the minimal XML change (comments, indentation, BOM and line endings are preserved),
+re-evaluates the project with MSBuild and restores the original files if the result is not exactly the expected one.
+
+## Conventions
+
+- Code, comments, UI text and documentation are in **English**, with Visual Studio's terminology (Build, Configuration Manager, Startup Project...).
+- Comments explain *why* and the purpose of non-trivial code; do not narrate obvious lines.
+- Do not edit `contributes` in `package.json` by hand: change `scripts/generate-manifest.js` and run `npm run manifest`.
+- After changing an SVG in `media/`, run `npm run media` to refresh the PNG files.
+- After a visible UI change, run `npm run screenshots` (Windows) to refresh `media/screenshots/*.png` used by the README and the walkthrough.
+- Never change user files outside a transaction of the .NET helper.
+
+## Tests
+
+```powershell
+npm test                                  # core, menus and network tests (Node test runner, about 2 minutes)
+$env:VSCODE_EXECUTABLE_PATH = "<path to Code.exe>"   # optional: reuse an installed VS Code
+npm run test:vscode                       # host suites: main, ui and debug
+npm run test:vscode -- ui                 # a single suite
+```
+
+- `test/core.test.js` builds real temporary solutions with the .NET CLI (SDK 10+ for `dotnet new sln --format`).
+- `test/network.test.js` needs Internet access (nuget.org, dotnet new, vcpkg).
+- The `debug` suite installs the C# and C/C++ extensions into `.vscode-test/extensions` when they are missing.
+
+Please add a focused test for every bug fix, ideally in an existing test file.
+
+## Packaging
+
+```powershell
+npm run package   # creates drlove-solution-manager-<version>.vsix
+```

@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in Solution Explorer does not behave like Visual Studio, or a solution is displayed or edited incorrectly.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect (ideally what Visual Studio does), and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal solution to reproduce
+      description: The smallest .sln/.slnx and project files that show the problem (paste them or link a repository).
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Dr.Love version, VS Code version, `dotnet --version`, Visual Studio / Build Tools version (C++ only).
+      placeholder: Dr.Love 0.8.0, VS Code 1.10x, .NET SDK 10.0.100, Visual Studio 2026 18.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output
+      description: Relevant lines from Output › Dr.Love — Build / Dr.Love — Packages, or the error notification text.
+      render: text

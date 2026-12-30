@@ -1,0 +1,8 @@
+<Project>
+  <!-- Evaluation-only probe that exposes C++ item definitions to -getItem. -->
+  <ItemGroup>
+    <ClCompile Include="$(MSBuildThisFileDirectory)__drlove_definition__.cpp" />
+    <Link Include="__drlove_definition__" />
+    <Lib Include="__drlove_definition__" />
+  </ItemGroup>
+</Project>

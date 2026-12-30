@@ -1,0 +1,17 @@
+src/**
+core/**
+test/**
+scripts/**
+.vscode-test/**
+.vscode/**
+.github/**
+node_modules/**
+media/banner.*
+media/icon.svg
+*.ts
+*.vsix
+tsconfig.json
+.gitignore
+.gitattributes
+CONTRIBUTING.md
+!out/**

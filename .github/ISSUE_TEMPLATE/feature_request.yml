@@ -1,0 +1,16 @@
+name: Feature request
+description: A Visual Studio Solution Explorer feature that is missing or could work better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: feature
+    attributes:
+      label: Feature
+      description: What would you like to do? If Visual Studio already does it, describe how (menu, dialog, shortcut).
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The workflow this would unblock or simplify.

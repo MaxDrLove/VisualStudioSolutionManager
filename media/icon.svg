@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Dr.Love Solution Manager logo: a heart is the root of a Solution Explorer tree. -->
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a0f4f"/>
+      <stop offset="0.55" stop-color="#4b1f8c"/>
+      <stop offset="1" stop-color="#7a2aa8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.25" r="0.75">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="heart" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff7ab6"/>
+      <stop offset="1" stop-color="#e0245e"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#background)"/>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#glow)"/>
+  <!-- Tree trunk and branches -->
+  <g stroke="#d9c8ff" stroke-width="9" stroke-linecap="round" fill="none" opacity="0.9">
+    <path d="M78 112 V196"/>
+    <path d="M78 138 H112"/>
+    <path d="M78 167 H112"/>
+    <path d="M78 196 H112"/>
+  </g>
+  <!-- Root heart -->
+  <path transform="translate(40 40) scale(0.76)" fill="url(#heart)"
+        d="M50 92 C50 92 4 63 4 33 C4 17 16 6 31 6 C40 6 46 11 50 18 C54 11 60 6 69 6 C84 6 96 17 96 33 C96 63 50 92 50 92 Z"/>
+  <!-- Project nodes: C#, C++ and F# -->
+  <g>
+    <rect x="122" y="125" width="96" height="26" rx="13" fill="#ffffff" opacity="0.95"/>
+    <circle cx="136" cy="138" r="7" fill="#3fa144"/>
+    <rect x="149" y="134" width="56" height="8" rx="4" fill="#4b1f8c" opacity="0.55"/>
+    <rect x="122" y="154" width="80" height="26" rx="13" fill="#ffffff" opacity="0.95"/>
+    <circle cx="136" cy="167" r="7" fill="#b2569f"/>
+    <rect x="149" y="163" width="40" height="8" rx="4" fill="#4b1f8c" opacity="0.55"/>
+    <rect x="122" y="183" width="104" height="26" rx="13" fill="#ffffff" opacity="0.95"/>
+    <circle cx="136" cy="196" r="7" fill="#378bba"/>
+    <rect x="149" y="192" width="64" height="8" rx="4" fill="#4b1f8c" opacity="0.55"/>
+  </g>
+</svg>
