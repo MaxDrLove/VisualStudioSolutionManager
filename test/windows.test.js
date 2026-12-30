@@ -1,6 +1,7 @@
 // Graphical windows (webviews). Each module in test/windows/ exports `async helpers => {}`: it opens a window with its
-// command, drives the page like a user (simulated clicks and edits through Window.send) or calls its actions, then
-// checks the files written. DRLOVE_WINDOWS=name1,name2 runs a subset of the modules.
+// command (or a designer with helpers.designer), drives the page like a user (simulated clicks and edits through
+// Window.send) or calls its actions, then checks the files written. DRLOVE_WINDOWS=name1,name2 runs a subset of the
+// modules; feature areas name theirs "<area>-<feature>.js".
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -67,6 +68,17 @@ exports.run = async () => {
     await window.idle();
     return window;
   };
+  // Opens a file with a designer (custom editor, windows/editors.ts) and returns its window, once rendered.
+  const designer = async (filePath, viewType) => {
+    const uri = vscode.Uri.file(filePath);
+    await vscode.commands.executeCommand('vscode.openWith', uri, viewType);
+    const key = `editor:${viewType}:${uri.fsPath.toLowerCase()}`;
+    let window;
+    await until(() => (window = Window.all.get(key)), `${viewType} did not open ${filePath}; open: ${[...Window.all.keys()].join(', ')}`);
+    await window.idle();
+    check(`open ${viewType}`);
+    return window;
+  };
   // Simulates user input in a window's page, waits for the resulting actions and renders, and checks for errors.
   const click = async (window, id) => {
     await window.send({ click: id });
@@ -88,7 +100,7 @@ exports.run = async () => {
 
   const helpers = {
     assert, vscode, explorer, Window, root, file, read, errors, infos, until, sleep, labelText, children, child,
-    solutionNode, project, item, open, click, change, check, evaluate, solution: file('Demo.slnx')
+    solutionNode, project, item, open, designer, click, change, check, evaluate, solution: file('Demo.slnx')
   };
 
   const directory = path.join(__dirname, 'windows');
@@ -100,8 +112,9 @@ exports.run = async () => {
     console.log(`windows: ${name}...`);
     await require(path.join(directory, `${name}.js`))(helpers);
     check(name);
-    // Each module starts without open windows.
+    // Each module starts without open windows; designers left dirty are saved so closing never prompts.
     for (const window of [...Window.all.values()]) if (window.panel) window.close();
+    for (const document of vscode.workspace.textDocuments) if (document.isDirty && document.uri.scheme === 'file') await document.save();
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     console.log(`windows: ${name} verified`);
   }

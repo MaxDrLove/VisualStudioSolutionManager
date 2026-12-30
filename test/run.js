@@ -92,7 +92,7 @@ async function launch(executable, name) {
       `--extensions-dir=${extensionsDirectory}`,
       `--extensionDevelopmentPath=${path.resolve(__dirname, '..')}`,
       `--extensionTestsPath=${path.join(__dirname, tests[name])}`
-    ], { stdio: 'inherit', timeout: 900000, env: { ...process.env, DRLOVE_TEST_ROOT: root } });
+    ], { stdio: 'inherit', timeout: Number(process.env.DRLOVE_TEST_TIMEOUT) || 3600000, env: { ...process.env, DRLOVE_TEST_ROOT: root } });
   } finally {
     cleanup();
   }

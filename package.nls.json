@@ -118,6 +118,8 @@
   "command.delete": "Delete / Remove",
   "submenu.add": "Add",
   "submenu.projectOnly": "Project Only",
+  "submenu.projectTools": "Project Tools",
+  "submenu.analyzeMenu": "Analyze and Code Cleanup",
   "configuration.title": "Dr.Love Solution Manager",
   "configuration.prefetch": "Evaluate loaded projects in the background when a solution is opened.",
   "configuration.fileNesting": "Nest dependent files (DependentUpon, .designer, .xaml.cs, appsettings.*.json...).",

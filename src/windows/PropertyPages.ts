@@ -5,6 +5,7 @@
 import * as vscode from 'vscode';
 import { Configuration, evaluateProperties, projectChoices } from '../core/SolutionParser';
 import { cppProperties, dotnetProperties, PropertyDefinition } from '../properties';
+import { projectTools } from '../features/registry';
 import { applyEdit } from '../ui';
 import { configurationLabel, SolutionExplorer } from '../views/SolutionExplorer';
 import { CLOSE, Window } from './Window';
@@ -58,7 +59,9 @@ export async function openPropertyPages(explorer: SolutionExplorer, solution: st
       name, project, cpp, page: page ?? null, scope: scope ?? null, choices,
       configurations: unique(choices.map(c => c.configurationName)),
       evaluated: configurationLabel({ configurationName: evaluation.configuration, platform: evaluation.platform }),
-      pages
+      pages,
+      // Feature windows that apply to this project (registerProjectTool), listed under "Tools".
+      tools: projectTools.filter(tool => tool.applies(base)).map(tool => ({ command: tool.command, label: tool.label }))
     };
   };
 
@@ -74,7 +77,7 @@ export async function openPropertyPages(explorer: SolutionExplorer, solution: st
       global: l10n.t('Applies to all configurations and platforms.'), perConfiguration: l10n.t('Applies to the selected configuration and platform.'),
       allScopes: l10n.t('Applies to every configuration and platform that does not override it.'),
       suggested: l10n.t('Suggested values: {0}'), unsaved: l10n.t('Unsaved changes: {0}'), noMatch: l10n.t('No properties match the search.'),
-      discard: l10n.t('Discard the unsaved changes?'), discardAction: l10n.t('Discard')
+      discard: l10n.t('Discard the unsaved changes?'), discardAction: l10n.t('Discard'), tools: l10n.t('Tools')
     },
     load,
     actions: {
@@ -107,8 +110,12 @@ export async function openPropertyPages(explorer: SolutionExplorer, solution: st
         explorer.current = solution;
         await vscode.commands.executeCommand('drlove.configurationManager');
       },
+      tool: async ({ command }: { command: string }) => {
+        if (!projectTools.some(tool => tool.command === command)) throw new Error(`Unknown tool: ${command}`);
+        await vscode.commands.executeCommand(`drlove.${command}`, { solution, project });
+      },
       close: () => CLOSE
     },
-    free: ['openProjectFile', 'configurationManager', 'close']
+    free: ['openProjectFile', 'configurationManager', 'tool', 'close']
   });
 }

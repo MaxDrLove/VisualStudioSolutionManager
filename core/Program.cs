@@ -39,7 +39,9 @@ record Request(string Action, string Solution, string? Project, string? Folder, 
     Settings? Settings, ConfigurationPair? Mapping, string? Target, long? Id = null, string[]? Files = null,
     string[]? Projects = null, string? Link = null, string? Value = null, string? Property = null,
     ConfigurationPair? Scope = null, string? Source = null, bool? Flag = null, bool? Deploy = null,
-    string? Destination = null, string? Item = null, string? Metadata = null, string? Kind = null);
+    string? Destination = null, string? Item = null, string? Metadata = null, string? Kind = null,
+    // Free-form payload of feature actions (core/Features): each feature reads its own fields.
+    JsonNode? Data = null);
 
 static class Host
 {
@@ -58,10 +60,14 @@ static class Host
 
     public static async Task<object> Handle(Request request)
     {
-        var write = !Reads.Contains(request.Action);
+        // Feature areas (core/Features) declare their own read-only and solution-less actions.
+        var feature = Features.For(request.Action);
+        var write = feature is null ? !Reads.Contains(request.Action) : !feature.Reads.Contains(request.Action);
         if (write) await writes.WaitAsync();
         try
         {
+            if (feature is not null)
+                return await feature.Handle(feature.Global.Contains(request.Action) ? null : await Solution.Open(request.Solution, request.Settings), request);
             switch (request.Action)
             {
                 case "createSolution": return await Editor.CreateSolution(request);

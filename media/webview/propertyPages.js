@@ -112,7 +112,15 @@
           selected = undefined;
           ui.draw();
         }
-      }, p.name, p.properties.some(property => dirty.has(property.key)) ? h('span', { class: 'count', text: '•' }) : null)));
+      }, p.name, p.properties.some(property => dirty.has(property.key)) ? h('span', { class: 'count', text: '•' }) : null)),
+      // Feature windows for this project (Target Frameworks, Build Events, Signing...): open beside the pages.
+      state.tools && state.tools.length ? [
+        h('div', { class: 'nav-header' }, h('span', { class: 'twistie', 'aria-hidden': 'true', text: '▾' }), s.tools),
+        state.tools.map(tool => h('button', {
+          type: 'button', id: `tool-${tool.command}`, class: 'nav-item',
+          onclick: () => ui.run('tool', { command: tool.command })
+        }, tool.label))
+      ] : null);
   }
 
   function render(state) {

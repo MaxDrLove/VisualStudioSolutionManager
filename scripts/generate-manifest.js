@@ -125,7 +125,7 @@ const notCpp = not('cpp');
 const dotnet = flag('cs|vb|fs');
 const item = [];
 const add = (command, when, group) => item.push({ command: `drlove.${command}`, when: and(when), group });
-const menus = { 'drlove.add': [], 'drlove.projectOnly': [] };
+const menus = { 'drlove.add': [], 'drlove.projectOnly': [], 'drlove.projectTools': [], 'drlove.analyzeMenu': [] };
 // Submenu entries inherit the parent menu context, so their clauses do not repeat the view condition.
 const addTo = (menu, command, when, group) => menus[menu].push({ command: `drlove.${command}`, when, group });
 
@@ -146,6 +146,9 @@ add('manageSolutionNuGet', kind('solution'), '4_manage@1');
 add('analyze', kind('solution|project|issues'), '4_manage@3');
 add('saveSolutionFilter', kind('solution'), '4_manage@4');
 add('migrateSolution', `${kind('solution')} && ${flag('sln')}`, '4_manage@5');
+// Feature submenus (filled by scripts/manifest/*.js; VS Code hides a submenu without visible entries)
+item.push({ submenu: 'drlove.analyzeMenu', when: and(kind('solution|project')), group: '4_manage@6' });
+item.push({ submenu: 'drlove.projectTools', when: and(kind('solution|project')), group: '5_settings@0' });
 // Solution folders and solution items
 add('renameSolutionFolder', kind('solutionFolder'), '6_edit@3');
 add('removeSolutionFolder', kind('solutionFolder'), '6_edit@4');
@@ -309,6 +312,37 @@ const walkthroughs = [{
   ]
 }];
 
+// ---- Feature areas: scripts/manifest/<area>.js add their commands, menus, designers and settings -------------------
+// Each fragment exports `api => {}`; see the api object for what it can contribute. Fragments run in file name order.
+const customEditors = [];
+const extraSettings = {};
+const extraViews = [];
+const api = {
+  nls, V, kind, flag, not, and, editable, cpp, notCpp, dotnet,
+  /** Command: id without "drlove.", English title, optional codicon, whether it is shown in the Command Palette. */
+  command: (id, commandTitle, icon, palette) => commands.push([id, commandTitle, icon, palette]),
+  /** Solution Explorer context menu entry (view/item/context); `when` gets the view condition added. */
+  context: (command, when, group) => add(command, when, group),
+  /** Entry of a submenu: 'drlove.add', 'drlove.projectTools', 'drlove.analyzeMenu' (no view condition needed). */
+  menu: (menu, command, when, group) => addTo(menu, command, when, group),
+  /** Solution Explorer title bar entry: { command: 'drlove.x', when, group }. */
+  title: entry => title.push(entry),
+  keybinding: entry => keybindings.push(entry),
+  /** Designer: { viewType: 'drlove.x', displayName, filenamePattern: '*.resx' | ['*.a', '*.b'], priority: 'default' | 'option' }. */
+  customEditor: ({ viewType, displayName, filenamePattern, priority = 'default' }) => customEditors.push({
+    viewType, displayName: nls(`customEditor.${viewType.replace(/^drlove\./, '')}`, displayName),
+    selector: [].concat(filenamePattern).map(pattern => ({ filenamePattern: pattern })), priority
+  }),
+  /** Setting drlove.<name>: JSON schema whose description is English text (localized through package.nls). */
+  setting: (name, schema) => {
+    extraSettings[`drlove.${name}`] = { ...schema, ...schema.description ? { description: nls(`configuration.${name}`, schema.description) } : {} };
+  },
+  /** View in the Dr.Love container: { id, name (English), type?, when? }. */
+  view: ({ id, name, ...rest }) => extraViews.push({ id, name: nls(`view.${id}`, name), icon: 'media/activitybar.svg', contextualTitle: 'Dr.Love', ...rest })
+};
+const fragments = path.join(__dirname, 'manifest');
+for (const name of fs.readdirSync(fragments).filter(f => f.endsWith('.js')).sort()) require(path.join(fragments, name))(api);
+
 // ---- Manifest ---------------------------------------------------------------------------------------------------
 Object.assign(pkg, {
   name: 'drlove-solution-manager',
@@ -333,7 +367,8 @@ pkg.contributes = {
   views: { drlove: [
     { id: 'drloveSolutionExplorer', name: nls('view.name', 'Solution Explorer'), icon: 'media/activitybar.svg', contextualTitle: 'Dr.Love' },
     { id: 'drloveProperties', type: 'webview', name: nls('view.properties', 'Properties'), icon: 'media/activitybar.svg', contextualTitle: 'Dr.Love',
-      when: 'drlove.solutionLoaded' }
+      when: 'drlove.solutionLoaded' },
+    ...extraViews
   ] },
   viewsWelcome: [{
     view: 'drloveSolutionExplorer',
@@ -344,7 +379,9 @@ pkg.contributes = {
     command: `drlove.${id}`, title: nls(`command.${id}`, commandTitle), category: 'Dr.Love', ...icon ? { icon } : {},
     ...id === 'cancelBuild' ? { enablement: 'drlove.building' } : {}
   })),
-  submenus: [{ id: 'drlove.add', label: nls('submenu.add', 'Add') }, { id: 'drlove.projectOnly', label: nls('submenu.projectOnly', 'Project Only') }],
+  submenus: [{ id: 'drlove.add', label: nls('submenu.add', 'Add') }, { id: 'drlove.projectOnly', label: nls('submenu.projectOnly', 'Project Only') },
+    { id: 'drlove.projectTools', label: nls('submenu.projectTools', 'Project Tools') },
+    { id: 'drlove.analyzeMenu', label: nls('submenu.analyzeMenu', 'Analyze and Code Cleanup') }],
   menus: {
     commandPalette: commands.filter(([, , , palette]) => !palette).map(([id]) => ({ command: `drlove.${id}`, when: 'false' }))
       .concat([{ command: 'drlove.cancelBuild', when: 'drlove.building' }]),
@@ -353,6 +390,7 @@ pkg.contributes = {
     ...menus
   },
   keybindings,
+  ...customEditors.length ? { customEditors } : {},
   configuration: {
     title: nls('configuration.title', 'Dr.Love Solution Manager'),
     properties: {
@@ -372,7 +410,8 @@ pkg.contributes = {
           nls('configuration.dialogStyle.window', 'Graphical windows, like Visual Studio.'),
           nls('configuration.dialogStyle.quickPick', 'Quick picks in the Command Palette (keyboard only).')
         ]
-      }
+      },
+      ...extraSettings
     }
   },
   taskDefinitions: [{ type: 'drlove', required: ['project'], properties: { project: { type: 'string', description: nls('task.project', 'Project file being launched.') } } }]
@@ -384,7 +423,7 @@ pkg.capabilities = {
 };
 pkg.scripts = {
   ...pkg.scripts,
-  test: 'npm run compile && node --test test/menus.test.js test/l10n.test.js test/network.test.js test/core.test.js',
+  test: 'npm run compile && node --test test/menus.test.js test/l10n.test.js test/network.test.js test/core.test.js "test/unit/*.test.js"',
   manifest: 'node scripts/generate-manifest.js',
   l10n: 'node scripts/l10n.js',
   media: 'node scripts/render-media.js',

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { registerBuilds } from './builds';
 import { DragAndDrop, registerCommands } from './commands';
 import { shutdown } from './core/SolutionParser';
+import { registerFeatures } from './features';
 import { registerManagers } from './managers';
 import { registerStatusBar } from './statusBar';
 import { SolutionExplorer } from './views/SolutionExplorer';
@@ -37,6 +38,7 @@ export function activate(context: vscode.ExtensionContext): SolutionExplorer {
   registerBuilds(context, explorer);
   registerWindows(context, explorer, view);
   registerStatusBar(context, explorer);
+  registerFeatures(context, explorer, view);
 
   // Track Active Item (drlove.trackActiveItem): reveal the active editor's file in the tree, debounced.
   let tracking: NodeJS.Timeout | undefined;

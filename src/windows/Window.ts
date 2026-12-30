@@ -176,7 +176,8 @@ export class Window<State = unknown> {
     for (const subscription of this.subscriptions) subscription.dispose();
   }
 
-  private schedule(): void {
+  /** Reloads the state once things settle (external changes: file watcher, document edits, other commands). */
+  schedule(): void {
     if (this.disposed || this.pending) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {

@@ -670,6 +670,14 @@
       {
         "id": "drlove.projectOnly",
         "label": "%submenu.projectOnly%"
+      },
+      {
+        "id": "drlove.projectTools",
+        "label": "%submenu.projectTools%"
+      },
+      {
+        "id": "drlove.analyzeMenu",
+        "label": "%submenu.analyzeMenu%"
       }
     ],
     "menus": {
@@ -1132,6 +1140,16 @@
           "group": "4_manage@5"
         },
         {
+          "submenu": "drlove.analyzeMenu",
+          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|project)\\b/",
+          "group": "4_manage@6"
+        },
+        {
+          "submenu": "drlove.projectTools",
+          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|project)\\b/",
+          "group": "5_settings@0"
+        },
+        {
           "command": "drlove.renameSolutionFolder",
           "when": "view == drloveSolutionExplorer && viewItem =~ /^(solutionFolder)\\b/",
           "group": "6_edit@3"
@@ -1470,7 +1488,9 @@
           "when": "viewItem =~ /^(project)\\b/",
           "group": "1@3"
         }
-      ]
+      ],
+      "drlove.projectTools": [],
+      "drlove.analyzeMenu": []
     },
     "keybindings": [
       {
@@ -1611,7 +1631,7 @@
     "compile:core": "dotnet publish core/SolutionManager.csproj -c Release -o out/core/host --nologo",
     "compile": "npm run compile:core && tsc -p .",
     "watch": "npm run compile:core && tsc -watch -p .",
-    "test": "npm run compile && node --test test/menus.test.js test/l10n.test.js test/network.test.js test/core.test.js",
+    "test": "npm run compile && node --test test/menus.test.js test/l10n.test.js test/network.test.js test/core.test.js \"test/unit/*.test.js\"",
     "test:vscode": "npm run compile && node test/run.js",
     "vscode:prepublish": "npm run compile",
     "manifest": "node scripts/generate-manifest.js",
