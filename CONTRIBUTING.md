@@ -42,6 +42,19 @@ re-evaluates the project with MSBuild and restores the original files if the res
 3. Open it from the command when `useWindows()` is true, keeping the quick pick version as the fallback.
 4. Add a module in `test/windows/` that drives the page with `click` / `change` and checks the files written.
 
+### Feature areas
+
+Advanced features are grouped in seven areas (solution, projects, cpp, resources, services, analysis, diagnostics).
+Each area owns one file per layer, so areas evolve independently:
+
+| Layer | File | Contents |
+| --- | --- | --- |
+| Commands and windows | `src/features/<area>.ts` (+ `src/features/<area>/`) | `registerFeature(context, explorer, name, handler)`: the handler receives a `Target { solution, project?, file?, node? }` built from the tree node or passed by a window, another command or a test. `registerProjectTool` adds a window to the **Tools** group of the Project Property Pages. |
+| Designers | `src/windows/editors.ts` | `registerTextEditor` (text formats: the document stays the source of truth, edits go through `replaceDocument`, so undo, dirty state and save work) and `registerReadonlyEditor` (binary formats). |
+| Manifest | `scripts/manifest/<area>.js` | Commands, context menu entries, the **Add**, **Project Tools** and **Analyze and Code Cleanup** submenus, designers (`customEditors`), settings and views, merged by `generate-manifest.js`. |
+| .NET helper | `core/Features/<Area>Features.cs` | Actions with a free-form `Data` payload; read-only actions run concurrently, global actions do not open the solution. Called with `invoke(solution, { action, data })`. |
+| Tests | `test/windows/<area>-<feature>.js`, `test/unit/<area>.test.js` | Host tests (`designer(file, viewType)` opens a designer) and Node unit tests run by `npm test`. |
+
 ## Conventions
 
 - Code, comments and documentation are in **English**; UI text is written in English through the localization functions (see [Localization](#localization)), with Visual Studio's terminology (Build, Configuration Manager, Startup Project...).
@@ -54,7 +67,7 @@ re-evaluates the project with MSBuild and restores the original files if the res
 ## Tests
 
 ```powershell
-npm test                                  # core, menus and network tests (Node test runner, about 2 minutes)
+npm test                                  # core, menus, network and feature unit tests (Node test runner)
 $env:VSCODE_EXECUTABLE_PATH = "<path to Code.exe>"   # optional: reuse an installed VS Code
 npm run test:vscode                       # host suites: main, ui, debug, l10n and windows
 npm run test:vscode -- windows            # a single suite ($env:DRLOVE_WINDOWS = 'properties' for one window)
