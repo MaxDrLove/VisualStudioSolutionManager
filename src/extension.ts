@@ -3,7 +3,9 @@ import { registerBuilds } from './builds';
 import { DragAndDrop, registerCommands } from './commands';
 import { shutdown } from './core/SolutionParser';
 import { registerManagers } from './managers';
+import { registerStatusBar } from './statusBar';
 import { SolutionExplorer } from './views/SolutionExplorer';
+import { registerWindows } from './windows';
 
 // Files whose changes alter the tree structure (solutions, projects, MSBuild imports, filters, vcpkg/launch settings).
 const structural = /\.(slnx?|slnf|\w+proj|projitems|props|targets|filters)$|[\\/](vcpkg\.json|launchSettings\.json|Directory\.Packages\.props|global\.json)$/i;
@@ -33,6 +35,8 @@ export function activate(context: vscode.ExtensionContext): SolutionExplorer {
   registerCommands(context, explorer);
   registerManagers(context, explorer);
   registerBuilds(context, explorer);
+  registerWindows(context, explorer, view);
+  registerStatusBar(context, explorer);
 
   // Track Active Item (drlove.trackActiveItem): reveal the active editor's file in the tree, debounced.
   let tracking: NodeJS.Timeout | undefined;

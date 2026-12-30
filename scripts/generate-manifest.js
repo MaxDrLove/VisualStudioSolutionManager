@@ -66,6 +66,8 @@ const commands = [
   ['selectFramework', 'Displayed Target Framework...'],
   ['projectProperties', 'Properties...', '$(settings-gear)'],
   ['fileProperties', 'Properties...', '$(settings-gear)'],
+  ['propertyPages', 'Property Pages', '$(settings-gear)', true],
+  ['showProperties', 'Properties Window', '$(wrench)', true],
   ['newProject', 'New Project...', '$(new-folder)', true],
   ['addProject', 'Existing Project...'],
   ['importProjects', 'Import Projects from Folder...'],
@@ -185,6 +187,9 @@ add('deleteItem', `${kind('file|extraFile')} && ${editable} && ${not('link')}`, 
 add('deleteItem', `${kind('folder')} && ${flag('physical')} && ${not('virtual|readonly')}`, '6_edit@5');
 add('removeFilter', `${kind('folder')} && ${flag('filter')} && ${editable}`, '6_edit@5');
 add('fileProperties', `${kind('file')} && ${editable}`, '9_properties@1');
+// Properties: solution property pages, and the Properties window for the other items
+add('propertyPages', kind('solution'), '9_properties@1');
+add('showProperties', `${kind('file')} && ${flag('readonly|missing')} || ${V} && ${kind('folder|reference|package|solutionFolder|solutionFile|extraFile|unloaded')}`, '9_properties@2');
 // Dependencies and references
 add('addReference', `${kind('dependencies')} || ${V} && ${kind('group')} && ${flag('ProjectReference')}`, '3_add@1');
 add('addAssemblyReference', `${kind('dependencies')} && ${notCpp} || ${V} && ${kind('group')} && ${flag('Reference')}`, '3_add@2');
@@ -229,6 +234,7 @@ const title = [
   { command: 'drlove.hideAllFiles', when: `${V} && drlove.showAll`, group: 'navigation@4' },
   { command: 'drlove.clearScope', when: `${V} && drlove.scoped`, group: 'navigation@5' },
   { command: 'drlove.refresh', when: V, group: 'navigation@6' },
+  { command: 'drlove.showProperties', when: `${V} && drlove.solutionLoaded`, group: 'navigation@7' },
   { command: 'drlove.openSolution', when: V, group: '1_solution@1' },
   { command: 'drlove.newSolution', when: V, group: '1_solution@2' },
   { command: 'drlove.newProject', when: `${V} && drlove.solutionLoaded`, group: '1_solution@3' },
@@ -257,6 +263,7 @@ const keybindings = [
   { command: 'drlove.cut', key: 'ctrl+x', mac: 'cmd+x', when: focused },
   { command: 'drlove.paste', key: 'ctrl+v', mac: 'cmd+v', when: `${focused} && drlove.canPaste` },
   { command: 'drlove.properties', key: 'alt+enter', when: `${focused} && listHasSelectionOrFocus` },
+  { command: 'drlove.showProperties', key: 'f4', when: `${focused} && listHasSelectionOrFocus` },
   { command: 'drlove.buildSolution', key: 'ctrl+shift+b', mac: 'cmd+shift+b', when: `${vs} && drlove.solutionLoaded && !drlove.building` },
   { command: 'drlove.cancelBuild', key: 'ctrl+pausebreak', when: 'drlove.building' },
   { command: 'drlove.debugStartup', key: 'f5', when: `${vs} && drlove.startupDefined && !inDebugMode` },
@@ -323,7 +330,11 @@ Object.assign(pkg, {
 });
 pkg.contributes = {
   viewsContainers: { activitybar: [{ id: 'drlove', title: nls('container.title', 'Solution Explorer'), icon: 'media/activitybar.svg' }] },
-  views: { drlove: [{ id: 'drloveSolutionExplorer', name: nls('view.name', 'Solution Explorer'), icon: 'media/activitybar.svg', contextualTitle: 'Dr.Love' }] },
+  views: { drlove: [
+    { id: 'drloveSolutionExplorer', name: nls('view.name', 'Solution Explorer'), icon: 'media/activitybar.svg', contextualTitle: 'Dr.Love' },
+    { id: 'drloveProperties', type: 'webview', name: nls('view.properties', 'Properties'), icon: 'media/activitybar.svg', contextualTitle: 'Dr.Love',
+      when: 'drlove.solutionLoaded' }
+  ] },
   viewsWelcome: [{
     view: 'drloveSolutionExplorer',
     contents: nls('view.welcome', 'No Visual Studio solution (.sln, .slnx, .slnf) was found in this workspace.\n[Open Solution...](command:drlove.openSolution)\n[New Solution...](command:drlove.newSolution)\nNew here? [Get Started](command:drlove.gettingStarted)')
@@ -344,14 +355,25 @@ pkg.contributes = {
   keybindings,
   configuration: {
     title: nls('configuration.title', 'Dr.Love Solution Manager'),
-    properties: Object.fromEntries(Object.entries({
-      prefetch: [true, 'Evaluate loaded projects in the background when a solution is opened.'],
-      fileNesting: [true, 'Nest dependent files (DependentUpon, .designer, .xaml.cs, appsettings.*.json...).'],
-      trackActiveItem: [false, 'Automatically select the active document in Solution Explorer.'],
-      visualStudioKeybindings: [true, 'Enable Visual Studio shortcuts (F5, Ctrl+F5, Ctrl+Shift+B, Ctrl+Alt+L, Ctrl+;).'],
-      saveBeforeBuild: [true, 'Save modified files before building.']
-    }).map(([name, [value, description]]) =>
-      [`drlove.${name}`, { type: 'boolean', default: value, description: nls(`configuration.${name}`, description) }]))
+    properties: {
+      ...Object.fromEntries(Object.entries({
+        prefetch: [true, 'Evaluate loaded projects in the background when a solution is opened.'],
+        fileNesting: [true, 'Nest dependent files (DependentUpon, .designer, .xaml.cs, appsettings.*.json...).'],
+        trackActiveItem: [false, 'Automatically select the active document in Solution Explorer.'],
+        visualStudioKeybindings: [true, 'Enable Visual Studio shortcuts (F5, Ctrl+F5, Ctrl+Shift+B, Ctrl+Alt+L, Ctrl+;).'],
+        saveBeforeBuild: [true, 'Save modified files before building.'],
+        statusBar: [true, 'Show the solution configuration, startup project, Start and Build buttons in the status bar.']
+      }).map(([name, [value, description]]) =>
+        [`drlove.${name}`, { type: 'boolean', default: value, description: nls(`configuration.${name}`, description) }])),
+      'drlove.dialogStyle': {
+        type: 'string', enum: ['window', 'quickPick'], default: 'window',
+        description: nls('configuration.dialogStyle', 'How Visual Studio dialogs open: Property Pages, Configuration Manager, NuGet, Startup Projects, Batch Build...'),
+        enumDescriptions: [
+          nls('configuration.dialogStyle.window', 'Graphical windows, like Visual Studio.'),
+          nls('configuration.dialogStyle.quickPick', 'Quick picks in the Command Palette (keyboard only).')
+        ]
+      }
+    }
   },
   taskDefinitions: [{ type: 'drlove', required: ['project'], properties: { project: { type: 'string', description: nls('task.project', 'Project file being launched.') } } }]
 };

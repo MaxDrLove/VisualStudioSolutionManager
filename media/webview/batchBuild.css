@@ -1,0 +1,5 @@
+.batch-build { display: flex; flex: 1; min-height: 0; }
+.batch-build .content { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.section-title { font-weight: 600; }
+.side-buttons { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 10px 0; padding-top: calc(10px + 1.6em); }
+.side-buttons .button:nth-child(4) { margin-top: 12px; }

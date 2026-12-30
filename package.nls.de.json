@@ -23,6 +23,7 @@
   "extension.description": "Projektmappen-Explorer von Visual Studio 2026, 2022 und 2019 für VS Code: .sln/.slnx-Projektmappen, C#-, VB-, F#- und C++-Projekte, Konfigurationen, MSBuild-Builds, Debuggen, NuGet und vcpkg.",
   "container.title": "Projektmappen-Explorer",
   "view.name": "Projektmappen-Explorer",
+  "view.properties": "Eigenschaften",
   "view.welcome": "In diesem Arbeitsbereich wurde keine Visual Studio-Projektmappe (.sln, .slnx, .slnf) gefunden.\n[Projektmappe öffnen...](command:drlove.openSolution)\n[Neue Projektmappe...](command:drlove.newSolution)\nNeu hier? [Erste Schritte](command:drlove.gettingStarted)",
   "command.gettingStarted": "Erste Schritte",
   "command.openSolution": "Projektmappe öffnen...",
@@ -65,6 +66,8 @@
   "command.selectFramework": "Angezeigtes Zielframework...",
   "command.projectProperties": "Eigenschaften...",
   "command.fileProperties": "Eigenschaften...",
+  "command.propertyPages": "Eigenschaftenseiten",
+  "command.showProperties": "Eigenschaftenfenster",
   "command.newProject": "Neues Projekt...",
   "command.addProject": "Vorhandenes Projekt...",
   "command.importProjects": "Projekte aus Ordner importieren...",
@@ -121,6 +124,10 @@
   "configuration.trackActiveItem": "Das aktive Dokument automatisch im Projektmappen-Explorer auswählen.",
   "configuration.visualStudioKeybindings": "Visual Studio-Tastenkombinationen aktivieren (F5, Ctrl+F5, Ctrl+Shift+B, Ctrl+Alt+L, Ctrl+;).",
   "configuration.saveBeforeBuild": "Geänderte Dateien vor dem Erstellen speichern.",
+  "configuration.statusBar": "Projektmappenkonfiguration, Startprojekt sowie die Schaltflächen \"Starten\" und \"Erstellen\" in der Statusleiste anzeigen.",
+  "configuration.dialogStyle": "Wie Visual Studio-Dialogfelder geöffnet werden: Eigenschaftenseiten, Konfigurations-Manager, NuGet, Startprojekte, Batch erstellen...",
+  "configuration.dialogStyle.window": "Grafische Fenster wie in Visual Studio.",
+  "configuration.dialogStyle.quickPick": "Schnellauswahlen in der Befehlspalette (nur Tastatur).",
   "task.project": "Zu startende Projektdatei.",
   "capabilities.untrustedWorkspaces": "Die MSBuild-Auswertung kann Code aus Projektdateien ausführen und erfordert daher einen vertrauenswürdigen Arbeitsbereich."
 }

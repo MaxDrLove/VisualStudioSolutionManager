@@ -4,3 +4,4 @@ core/bin/
 core/obj/
 .vscode-test/
 *.vsix
+.net install tool/

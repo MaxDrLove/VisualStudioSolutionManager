@@ -154,12 +154,17 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
   constructor(private readonly state: vscode.Memento) {}
 
   busy = false;
+  /** True while a build runs (status bar Build/Cancel button). */
+  building = false;
   showAll = false;
   scope?: SolutionNode;
   current?: string;
   view?: vscode.TreeView<SolutionNode>;
   private readonly changed = new vscode.EventEmitter<SolutionNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
+  private readonly stateChanged = new vscode.EventEmitter<void>();
+  /** Fired when the current solution, its settings or the build state change (status bar, Properties view). */
+  readonly onDidChangeState = this.stateChanged.event;
   private readonly opened = new Map<string, vscode.Uri>();
   private readonly approved = new Set<string>();
   private readonly evaluations = new Map<string, Promise<Evaluation>>();
@@ -208,6 +213,13 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
     await vscode.commands.executeCommand('setContext', 'drlove.solutionLoaded', !!solution);
     await vscode.commands.executeCommand('setContext', 'drlove.showAll', this.showAll);
     await vscode.commands.executeCommand('setContext', 'drlove.scoped', !!this.scope);
+    this.stateChanged.fire();
+  }
+
+  async setBuilding(value: boolean): Promise<void> {
+    this.building = value;
+    await vscode.commands.executeCommand('setContext', 'drlove.building', value);
+    this.stateChanged.fire();
   }
 
   // Evaluating a project runs MSBuild code: files outside the workspace need explicit approval (once per session).
@@ -531,5 +543,8 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
     return true;
   }
 
-  dispose(): void { this.changed.dispose(); }
+  dispose(): void {
+    this.changed.dispose();
+    this.stateChanged.dispose();
+  }
 }

@@ -1,0 +1,14 @@
+/* NuGet Package Manager: details pane and audit banner (theme colors only). */
+.nuget .header { padding-top: 4px; padding-bottom: 0; }
+.nuget .header .tabs { border-bottom: none; padding: 0; }
+.nuget .header .title { font-size: 1.1em; }
+.nuget .empty { white-space: pre-wrap; }
+.nuget .list-item .name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nuget .list-item .tag { font-weight: normal; }
+.package-title { font-size: 1.25em; word-break: break-all; }
+.package-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.package-actions .dropdown { min-width: 160px; }
+.package-description { white-space: pre-wrap; word-break: break-word; }
+.audit { padding: 6px 14px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }
+.audit.warning { border-left: 3px solid var(--vscode-editorWarning-foreground); }
+.details .table { width: 100%; }

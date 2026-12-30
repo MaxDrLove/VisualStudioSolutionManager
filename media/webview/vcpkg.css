@@ -1,0 +1,9 @@
+/* vcpkg manager: details pane and manifest/tool information (theme colors only). */
+.vcpkg .header { padding-top: 4px; padding-bottom: 0; }
+.vcpkg .header .tabs { border-bottom: none; padding: 0; }
+.vcpkg .header .title { font-size: 1.1em; }
+.vcpkg .empty { white-space: pre-wrap; }
+.vcpkg-info { padding: 4px 14px; border-bottom: 1px solid var(--border); word-break: break-all; }
+.package-title { font-size: 1.25em; word-break: break-all; }
+.package-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.package-description { white-space: pre-wrap; word-break: break-word; }

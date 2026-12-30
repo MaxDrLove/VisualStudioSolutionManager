@@ -23,6 +23,7 @@
   "extension.description": "Explorateur de solutions Visual Studio 2026, 2022 et 2019 pour VS Code : solutions .sln/.slnx, projets C#, VB, F# et C++, configurations, générations MSBuild, débogage, NuGet et vcpkg.",
   "container.title": "Explorateur de solutions",
   "view.name": "Explorateur de solutions",
+  "view.properties": "Propriétés",
   "view.welcome": "Aucune solution Visual Studio (.sln, .slnx, .slnf) n'a été trouvée dans cet espace de travail.\n[Ouvrir une solution...](command:drlove.openSolution)\n[Nouvelle solution...](command:drlove.newSolution)\nNouveau ? [Bien démarrer](command:drlove.gettingStarted)",
   "command.gettingStarted": "Bien démarrer",
   "command.openSolution": "Ouvrir une solution...",
@@ -65,6 +66,8 @@
   "command.selectFramework": "Framework cible affiché...",
   "command.projectProperties": "Propriétés...",
   "command.fileProperties": "Propriétés...",
+  "command.propertyPages": "Pages de propriétés",
+  "command.showProperties": "Fenêtre Propriétés",
   "command.newProject": "Nouveau projet...",
   "command.addProject": "Projet existant...",
   "command.importProjects": "Importer des projets à partir d'un dossier...",
@@ -121,6 +124,10 @@
   "configuration.trackActiveItem": "Sélectionner automatiquement le document actif dans l'Explorateur de solutions.",
   "configuration.visualStudioKeybindings": "Activer les raccourcis Visual Studio (F5, Ctrl+F5, Ctrl+Shift+B, Ctrl+Alt+L, Ctrl+;).",
   "configuration.saveBeforeBuild": "Enregistrer les fichiers modifiés avant la génération.",
+  "configuration.statusBar": "Afficher la configuration de solution, le projet de démarrage et les boutons Démarrer et Générer dans la barre d'état.",
+  "configuration.dialogStyle": "Mode d'ouverture des boîtes de dialogue Visual Studio : Pages de propriétés, Gestionnaire de configurations, NuGet, Projets de démarrage, Génération par lots...",
+  "configuration.dialogStyle.window": "Fenêtres graphiques, comme dans Visual Studio.",
+  "configuration.dialogStyle.quickPick": "Choix rapides dans la palette de commandes (clavier uniquement).",
   "task.project": "Fichier projet en cours de lancement.",
   "capabilities.untrustedWorkspaces": "L'évaluation MSBuild peut exécuter du code issu des fichiers projet ; elle nécessite donc un espace de travail approuvé."
 }

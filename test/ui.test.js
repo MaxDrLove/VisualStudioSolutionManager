@@ -100,6 +100,8 @@ async function until(check, message, timeout = 30000) {
 exports.run = async () => {
   const extension = vscode.extensions.getExtension('drlove.drlove-solution-manager');
   const explorer = await extension.activate();
+  // This suite scripts the quick pick versions of the dialogs; the graphical windows have their own suite (windows).
+  await vscode.workspace.getConfiguration('drlove').update('dialogStyle', 'quickPick', vscode.ConfigurationTarget.Global);
   const root = vscode.Uri.file(process.env.DRLOVE_TEST_ROOT).fsPath;
   const file = (...parts) => path.join(root, ...parts);
   const read = (...parts) => fs.readFileSync(file(...parts), 'utf8');

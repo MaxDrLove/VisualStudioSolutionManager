@@ -7,6 +7,8 @@ import { createCppProject, createSolution, Edit, evaluateProject, projectChoices
 import { builtinItems, createFromTemplate, defaultItemName, identifier, listTemplates, namespaceFor, snapshot, Template } from './core/Templates';
 import { configurationLabel, isUnder, same, SolutionExplorer, SolutionNode } from './views/SolutionExplorer';
 import { applyEdit, askName, confirm, currentSolution, errorText, need, projectFiles, register } from './ui';
+import { openSolutionPropertyPages } from './windows/SolutionPropertyPages';
+import { useWindows } from './windows/Window';
 import { l10n } from './core/l10n';
 
 const projectExtensions = ['csproj', 'fsproj', 'vbproj', 'vcxproj', 'shproj', 'esproj', 'sqlproj', 'wapproj', 'pyproj', 'proj'];
@@ -262,6 +264,10 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
 
   r('setStartupProjects', async node => {
     const solution = await currentSolution(explorer, node);
+    if (useWindows()) {
+      await openSolutionPropertyPages(explorer, solution, 'startup');
+      return;
+    }
     const settings = explorer.settings(solution);
     const info = await explorer.info(solution);
     const current = settings.startup ?? [];
@@ -826,8 +832,14 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     await vscode.commands.executeCommand(`drlove.${command}`, target, nodes.filter(n => n.kind === target.kind));
   }, false);
 
+  // Alt+Enter, like Visual Studio: Property Pages for projects and solutions, the Properties window for other items
+  // (with drlove.dialogStyle = "quickPick": the quick pick property editors and the Configuration Manager).
   r('properties', async node => {
     const target = need(node);
+    if (useWindows()) {
+      await vscode.commands.executeCommand(['project', 'solution'].includes(target.kind) ? 'drlove.propertyPages' : 'drlove.showProperties', target);
+      return;
+    }
     const command = target.kind === 'file' ? 'fileProperties' : target.kind === 'project' ? 'projectProperties'
       : target.kind === 'solution' ? 'configurationManager' : undefined;
     if (!command) throw new Error(l10n.t('This item has no property pages.'));

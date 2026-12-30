@@ -6,6 +6,8 @@ import { debugConfiguration, debuggerExtension, defaultLaunchSettings, launchPla
 import { build, Configuration, evaluateProject, Settings, StartupEntry, Target } from './core/SolutionParser';
 import { configurationLabel, isUnloaded, same, SolutionExplorer, SolutionNode } from './views/SolutionExplorer';
 import { confirm, currentSolution, need, register } from './ui';
+import { openBatchBuild } from './windows/BatchBuild';
+import { useWindows } from './windows/Window';
 import { l10n } from './core/l10n';
 
 // Display names of the MSBuild targets (the Target values themselves are passed to MSBuild untranslated).
@@ -68,7 +70,7 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
     output.appendLine(`========== ${label} ==========`);
     const controller = new AbortController();
     running = controller;
-    await vscode.commands.executeCommand('setContext', 'drlove.building', true);
+    await explorer.setBuilding(true);
     const started = Date.now();
     try {
       const code = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: label, cancellable: true }, async (_, token) => {
@@ -93,7 +95,7 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
       return true;
     } finally {
       running = undefined;
-      await vscode.commands.executeCommand('setContext', 'drlove.building', false);
+      await explorer.setBuilding(false);
     }
   };
 
@@ -127,8 +129,34 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
   });
   context.subscriptions.push(vscode.commands.registerCommand('drlove.cancelBuild', () => running?.abort()));
 
+  // Builds the solution once per configuration (Batch Build). Returns false when cancelled; throws when some failed.
+  const batch = async (solution: string, configurations: Configuration[], target: Target): Promise<boolean> => {
+    const settings = explorer.settings(solution);
+    const failures: string[] = [];
+    output.clear();
+    diagnostics.clear();
+    for (const [index, configuration] of configurations.entries()) {
+      try {
+        if (!await runBuild(solution, undefined, target, { settings: { ...settings, active: configuration }, clear: false })) return false;
+      } catch {
+        failures.push(configurationLabel(configuration));
+      }
+      if (index < configurations.length - 1) output.appendLine('');
+    }
+    output.appendLine(l10n.t('Batch Build: {0} succeeded, {1} failed.', configurations.length - failures.length, failures.length));
+    if (failures.length) throw new Error(l10n.t('Batch Build failed for {0}.', failures.join(', ')));
+    void vscode.window.showInformationMessage(configurations.length === 1
+      ? l10n.t('Batch Build succeeded ({0} configuration).', configurations.length)
+      : l10n.t('Batch Build succeeded ({0} configurations).', configurations.length));
+    return true;
+  };
+
   r('batchBuild', async node => {
     const solution = await currentSolution(explorer, node);
+    if (useWindows()) {
+      await openBatchBuild(explorer, solution, batch);
+      return;
+    }
     const info = await explorer.info(solution);
     const settings = explorer.settings(solution);
     const active = configurationLabel(settings.active ?? info.active);
@@ -142,22 +170,7 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
       { label: targetLabels.Clean, value: 'Clean' as Target }
     ], { title: l10n.t('Batch Build: Select Action') });
     if (!target) return;
-    const failures: string[] = [];
-    output.clear();
-    diagnostics.clear();
-    for (const [index, choice] of picked.entries()) {
-      try {
-        if (!await runBuild(solution, undefined, target.value, { settings: { ...settings, active: choice.value }, clear: false })) return;
-      } catch {
-        failures.push(choice.label);
-      }
-      if (index < picked.length - 1) output.appendLine('');
-    }
-    output.appendLine(l10n.t('Batch Build: {0} succeeded, {1} failed.', picked.length - failures.length, failures.length));
-    if (failures.length) throw new Error(l10n.t('Batch Build failed for {0}.', failures.join(', ')));
-    void vscode.window.showInformationMessage(picked.length === 1
-      ? l10n.t('Batch Build succeeded ({0} configuration).', picked.length)
-      : l10n.t('Batch Build succeeded ({0} configurations).', picked.length));
+    await batch(solution, picked.map(p => p.value), target.value);
   });
 
   // ===== Start, debug and launch profiles =====

@@ -23,6 +23,7 @@
   "extension.description": "VS Code 用の Visual Studio 2026、2022、2019 ソリューション エクスプローラー: .sln/.slnx ソリューション、C#、VB、F#、C++ プロジェクト、構成、MSBuild ビルド、デバッグ、NuGet、vcpkg。",
   "container.title": "ソリューション エクスプローラー",
   "view.name": "ソリューション エクスプローラー",
+  "view.properties": "プロパティ",
   "view.welcome": "このワークスペースに Visual Studio ソリューション (.sln、.slnx、.slnf) が見つかりませんでした。\n[ソリューションを開く...](command:drlove.openSolution)\n[新しいソリューション...](command:drlove.newSolution)\n初めてお使いですか? [概要](command:drlove.gettingStarted)",
   "command.gettingStarted": "概要",
   "command.openSolution": "ソリューションを開く...",
@@ -65,6 +66,8 @@
   "command.selectFramework": "表示するターゲット フレームワーク...",
   "command.projectProperties": "プロパティ...",
   "command.fileProperties": "プロパティ...",
+  "command.propertyPages": "プロパティ ページ",
+  "command.showProperties": "プロパティ ウィンドウ",
   "command.newProject": "新しいプロジェクト...",
   "command.addProject": "既存のプロジェクト...",
   "command.importProjects": "フォルダーからプロジェクトをインポート...",
@@ -121,6 +124,10 @@
   "configuration.trackActiveItem": "ソリューション エクスプローラーでアクティブなドキュメントを自動的に選択します。",
   "configuration.visualStudioKeybindings": "Visual Studio のショートカット (F5、Ctrl+F5、Ctrl+Shift+B、Ctrl+Alt+L、Ctrl+;) を有効にします。",
   "configuration.saveBeforeBuild": "ビルドの前に変更されたファイルを保存します。",
+  "configuration.statusBar": "ソリューション構成、スタートアップ プロジェクト、開始ボタンとビルド ボタンをステータス バーに表示します。",
+  "configuration.dialogStyle": "Visual Studio のダイアログ (プロパティ ページ、構成マネージャー、NuGet、スタートアップ プロジェクト、バッチ ビルド...) の開き方。",
+  "configuration.dialogStyle.window": "Visual Studio と同様のグラフィカル ウィンドウ。",
+  "configuration.dialogStyle.quickPick": "コマンド パレットのクイック ピック (キーボードのみ)。",
   "task.project": "起動するプロジェクト ファイル。",
   "capabilities.untrustedWorkspaces": "MSBuild の評価ではプロジェクト ファイルのコードが実行される可能性があるため、信頼されたワークスペースが必要です。"
 }

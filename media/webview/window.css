@@ -1,0 +1,455 @@
+/* Dr.Love windows: Visual Studio dialog layouts drawn with the VS Code theme colors (light, dark and high contrast). */
+:root {
+  --border: var(--vscode-panel-border, var(--vscode-editorGroup-border, #8884));
+  --row-height: 24px;
+  --muted: var(--vscode-descriptionForeground);
+  --selection: var(--vscode-list-activeSelectionBackground);
+  --selection-foreground: var(--vscode-list-activeSelectionForeground);
+  --inactive-selection: var(--vscode-list-inactiveSelectionBackground);
+  --hover: var(--vscode-list-hoverBackground);
+  --header: var(--vscode-sideBarSectionHeader-background, var(--vscode-editorWidget-background));
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+body.view { background: var(--vscode-sideBar-background, var(--vscode-editor-background)); }
+
+#app {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+h1, h2, h3 { font-weight: 600; margin: 0; }
+h1 { font-size: 1.35em; }
+h2 { font-size: 1.1em; }
+
+.empty, .placeholder { color: var(--muted); }
+.empty { padding: 16px; }
+.spacer { flex: 1; }
+
+/* ----- Busy indicator and status bar ----- */
+.progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  overflow: hidden;
+  z-index: 10;
+  visibility: hidden;
+}
+.progress::before {
+  content: '';
+  position: absolute;
+  width: 30%;
+  height: 100%;
+  background: var(--vscode-progressBar-background);
+  animation: progress 1.2s ease-in-out infinite;
+}
+body.busy .progress { visibility: visible; }
+body.busy button, body.busy select, body.busy input { pointer-events: none; }
+body.busy #app { cursor: progress; }
+@keyframes progress { from { left: -30%; } to { left: 100%; } }
+
+.status {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--vscode-inputValidation-infoBorder, var(--border));
+  background: var(--vscode-inputValidation-infoBackground, var(--header));
+}
+.status.visible { display: flex; }
+.status.error {
+  border-color: var(--vscode-inputValidation-errorBorder);
+  background: var(--vscode-inputValidation-errorBackground);
+}
+.status-text { flex: 1; white-space: pre-wrap; }
+.status-dismiss {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ----- Window layout: header, body (navigation + content), footer ----- */
+.window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.header .title { display: flex; flex-direction: column; gap: 2px; margin-right: auto; min-width: 0; }
+.header .subtitle { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.scroll { flex: 1; overflow: auto; min-height: 0; }
+.padded { padding: 10px 14px; }
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+}
+.footer-left, .footer-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.toolbar .spacer { flex: 1; }
+
+/* ----- Navigation tree (property pages) ----- */
+.nav {
+  width: 220px;
+  min-width: 160px;
+  border-right: 1px solid var(--border);
+  overflow: auto;
+  padding: 4px 0;
+  outline: none;
+}
+.nav-header {
+  padding: 4px 10px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nav-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 3px 10px 3px 24px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nav-item:hover { background: var(--hover); }
+.nav-item.active { background: var(--selection); color: var(--selection-foreground); }
+.nav-item:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.nav-item .count { color: var(--muted); margin-left: 6px; }
+.nav-item.active .count { color: inherit; opacity: .8; }
+
+/* ----- Form controls ----- */
+.field { display: inline-flex; align-items: center; gap: 6px; }
+.field-label { white-space: nowrap; }
+.dialog-field.field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 8px 0; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 76px;
+  padding: 4px 12px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  font: inherit;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.button.primary:hover { background: var(--vscode-button-hoverBackground); }
+.button.secondary { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+.button.secondary:hover { background: var(--vscode-button-secondaryHoverBackground); }
+.button:disabled { opacity: .5; cursor: default; }
+.button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.button.small { min-width: 0; padding: 1px 8px; }
+.button .icon { font-size: 1.05em; }
+
+.dropdown, .textbox {
+  font: inherit;
+  height: 24px;
+  padding: 1px 4px;
+  border-radius: 2px;
+  min-width: 0;
+}
+.dropdown {
+  background: var(--vscode-dropdown-background);
+  color: var(--vscode-dropdown-foreground);
+  border: 1px solid var(--vscode-dropdown-border, var(--border));
+}
+.textbox {
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  border: 1px solid var(--vscode-input-border, var(--border));
+}
+.textbox::placeholder { color: var(--vscode-input-placeholderForeground); }
+.dropdown:focus, .textbox:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.textbox.search { min-width: 220px; }
+.header .dropdown { min-width: 150px; }
+
+.checkbox { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+input[type="checkbox"] { accent-color: var(--vscode-checkbox-background, var(--vscode-button-background)); margin: 0; }
+input[type="radio"] { margin: 0; }
+
+/* ----- Tabs ----- */
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--vscode-panelTitle-inactiveForeground, var(--muted));
+  font: inherit;
+  padding: 8px 12px 6px;
+  cursor: pointer;
+  text-transform: none;
+}
+.tab:hover { color: var(--vscode-panelTitle-activeForeground, var(--vscode-foreground)); }
+.tab.active {
+  color: var(--vscode-panelTitle-activeForeground, var(--vscode-foreground));
+  border-bottom-color: var(--vscode-panelTitle-activeBorder, var(--vscode-focusBorder));
+}
+.tab:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: .85em;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+
+/* ----- Property grid ----- */
+.grid {
+  flex: 1;
+  overflow: auto;
+  outline: none;
+  min-height: 0;
+}
+.grid-category {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--row-height);
+  padding: 0 6px;
+  font-weight: 600;
+  background: var(--header);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.grid-category:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.twistie { width: 14px; text-align: center; color: var(--muted); }
+.grid-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 42%) 1fr;
+  min-height: var(--row-height);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+}
+.grid-name {
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 22px;
+  border-right: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid-row.selected .grid-name { background: var(--selection); color: var(--selection-foreground); }
+.grid-row:not(.selected):hover .grid-name { background: var(--hover); }
+.grid-row.modified .grid-name, .grid-row.modified .grid-value .textbox, .grid-row.modified .grid-value .dropdown { font-weight: 700; }
+.grid-row.modified .grid-name::after { content: ' •'; color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
+.grid-value { display: flex; align-items: center; min-width: 0; padding: 0 2px; }
+.grid-value .dropdown, .grid-value .textbox {
+  width: 100%;
+  height: 22px;
+  border-color: transparent;
+  background: transparent;
+}
+.grid-value .dropdown:hover, .grid-value .textbox:hover { border-color: var(--vscode-dropdown-border, var(--border)); }
+.grid-value .dropdown:focus, .grid-value .textbox:focus { background: var(--vscode-input-background); }
+.grid-value .dropdown option { background: var(--vscode-dropdown-background); }
+.grid-text { padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.grid-row.readonly .grid-text { color: var(--muted); }
+.grid-empty { padding: 12px; color: var(--muted); }
+
+.description {
+  min-height: 64px;
+  max-height: 96px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--vscode-editorWidget-background, var(--header));
+  overflow: auto;
+}
+.description-title { font-weight: 600; margin-bottom: 2px; }
+.description-text { color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+
+/* ----- Tables (Configuration Manager, Batch Build, packages, startup projects) ----- */
+table.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  position: sticky;
+  top: 0;
+  text-align: left;
+  font-weight: 600;
+  padding: 4px 8px;
+  background: var(--header);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  z-index: 1;
+}
+.table td {
+  padding: 2px 8px;
+  height: var(--row-height);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  white-space: nowrap;
+}
+.table tr:hover td { background: var(--hover); }
+.table tr.selected td { background: var(--selection); color: var(--selection-foreground); }
+.table td.center, .table th.center { text-align: center; }
+.table td .dropdown { width: 100%; min-width: 110px; }
+.table td.wrap { white-space: normal; }
+
+/* ----- Lists with details (NuGet, vcpkg) ----- */
+.split { display: flex; flex: 1; min-height: 0; }
+.split > .list { flex: 3; min-width: 260px; overflow: auto; border-right: 1px solid var(--border); }
+.split > .details { flex: 2; min-width: 240px; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.list-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  cursor: pointer;
+}
+.list-item:hover { background: var(--hover); }
+.list-item.selected { background: var(--inactive-selection); }
+.list-item:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.list-item .name { font-weight: 600; }
+.list-item .meta { color: var(--muted); text-align: right; white-space: nowrap; }
+.list-item .summary { grid-column: 1 / -1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 2px;
+  font-size: .85em;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+.tag.warning { background: var(--vscode-editorWarning-foreground); color: var(--vscode-editor-background); }
+.tag.error { background: var(--vscode-editorError-foreground); color: var(--vscode-editor-background); }
+dl.properties { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+dl.properties dt { color: var(--muted); }
+dl.properties dd { margin: 0; word-break: break-word; }
+
+/* ----- Option groups (startup projects) ----- */
+.options { display: flex; flex-direction: column; gap: 10px; }
+.option { display: flex; align-items: center; gap: 8px; }
+.indent { margin-left: 26px; }
+.section { display: flex; flex-direction: column; gap: 8px; }
+.hint { color: var(--muted); }
+
+/* ----- Modal dialogs ----- */
+dialog.modal {
+  min-width: 360px;
+  max-width: 560px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--vscode-widget-border, var(--border));
+  border-radius: 4px;
+  color: var(--vscode-foreground);
+  background: var(--vscode-editorWidget-background);
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, #0006);
+}
+dialog.modal::backdrop { background: #0005; }
+.dialog-title { margin-bottom: 6px; }
+.dialog-message { color: var(--muted); margin: 4px 0 8px; white-space: pre-wrap; }
+.dialog-field .textbox, .dialog-field .dropdown { width: 100%; }
+.dialog-field.checkbox { margin: 8px 0; }
+.dialog-error { color: var(--vscode-errorForeground); min-height: 1.2em; margin-top: 4px; }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
+/* ----- Docked Properties view ----- */
+.object {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.object .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.object .type { color: var(--muted); white-space: nowrap; }
+.view-toolbar { display: flex; gap: 2px; padding: 2px 6px; border-bottom: 1px solid var(--border); }
+.tool {
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  cursor: pointer;
+}
+.tool:hover { background: var(--vscode-toolbar-hoverBackground, var(--hover)); }
+.tool.active { background: var(--vscode-inputOption-activeBackground); border-color: var(--vscode-inputOption-activeBorder, transparent); }
+.tool:disabled { opacity: .4; cursor: default; }
+.tool:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+body.view .grid-row { grid-template-columns: minmax(90px, 45%) 1fr; }
+body.view .grid-name { padding-left: 14px; }
+body.view .description { min-height: 52px; }

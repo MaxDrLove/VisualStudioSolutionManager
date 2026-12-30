@@ -2,6 +2,7 @@
 // It builds a demo "Aurora" solution (C#, F#, VB, C++ and xUnit projects), then starts VS Code with the extension and
 // scripts/screenshots.host.js, which drives the UI and captures the window with scripts/capture-window.ps1.
 // Usage: npm run compile; $env:VSCODE_EXECUTABLE_PATH = '<Code.exe>'; node scripts/screenshots.js
+// Optional: DRLOVE_SCENES=explorer,properties (subset of scenes), DRLOVE_SCREENSHOTS=<folder> (default media/screenshots).
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -235,7 +236,7 @@ async function main() {
       '--disable-updates', '--disable-telemetry',
       `--user-data-dir=${profile}`, `--extensions-dir=${path.join(repository, '.vscode-test', 'extensions-screenshots')}`,
       `--extensionDevelopmentPath=${repository}`, `--extensionTestsPath=${path.join(__dirname, 'screenshots.host.js')}`
-    ], { stdio: 'inherit', timeout: 900000, env: { ...process.env, DRLOVE_DEMO_ROOT: root, DRLOVE_SCREENSHOTS: path.join(repository, 'media', 'screenshots') } });
+    ], { stdio: 'inherit', timeout: 900000, env: { ...process.env, DRLOVE_DEMO_ROOT: root, DRLOVE_SCREENSHOTS: process.env.DRLOVE_SCREENSHOTS || path.join(repository, 'media', 'screenshots') } });
   } finally {
     shutdown();
     fs.rmSync(workspace, { recursive: true, force: true });

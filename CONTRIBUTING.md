@@ -20,7 +20,8 @@ Press **F5** in VS Code to start an Extension Development Host.
 
 | Part | Where | Role |
 | --- | --- | --- |
-| Extension | `src/` (TypeScript) | Tree view, commands, dialogs (Quick Picks), builds, launch and debug integration |
+| Extension | `src/` (TypeScript) | Tree view, commands, quick pick dialogs, builds, launch and debug integration, status bar toolbar |
+| Windows | `src/windows/`, `media/webview/` | Graphical windows (webviews): Property Pages, Properties view, Configuration Manager, Solution Property Pages, NuGet / vcpkg, Batch Build |
 | Core client | `src/core/` | JSON protocol client for the .NET helper, CLI wrappers (dotnet, NuGet, vcpkg), parsers |
 | .NET helper | `core/` (C#, .NET 8) | Persistent process: in-process MSBuild evaluation, Visual Studio/MSBuild discovery, transactional edits of `.sln`/`.slnx`/`.slnf`/project files, build runner |
 | Manifest | `scripts/generate-manifest.js` | Generates commands, menus, keybindings, walkthrough and settings in `package.json` |
@@ -28,6 +29,18 @@ Press **F5** in VS Code to start an Extension Development Host.
 
 Every edit goes through the helper: it writes the minimal XML change (comments, indentation, BOM and line endings are preserved),
 re-evaluates the project with MSBuild and restores the original files if the result is not exactly the expected one.
+
+### Adding a window
+
+1. Controller in `src/windows/<Name>.ts`: `Window.open(key, title, explorer, { page, strings, load, actions, free })`.
+   `load()` returns the state to render; each action performs one change with the existing functions (`applyEdit`,
+   `explorer.configure`, package helpers) and returns a value, or `CLOSE` to close the window. Pass every visible
+   text through `l10n.t` in `strings`.
+2. Page script in `media/webview/<page>.js` (and an optional `<page>.css`): `ui.page(render)` renders the state with the
+   controls of `media/webview/window.js` (property grid, drop-downs, tabs, prompts…) and calls `ui.run(action, args)`.
+   Give interactive elements stable ids and use only `--vscode-*` theme colors.
+3. Open it from the command when `useWindows()` is true, keeping the quick pick version as the fallback.
+4. Add a module in `test/windows/` that drives the page with `click` / `change` and checks the files written.
 
 ## Conventions
 
@@ -43,8 +56,8 @@ re-evaluates the project with MSBuild and restores the original files if the res
 ```powershell
 npm test                                  # core, menus and network tests (Node test runner, about 2 minutes)
 $env:VSCODE_EXECUTABLE_PATH = "<path to Code.exe>"   # optional: reuse an installed VS Code
-npm run test:vscode                       # host suites: main, ui and debug
-npm run test:vscode -- ui                 # a single suite
+npm run test:vscode                       # host suites: main, ui, debug, l10n and windows
+npm run test:vscode -- windows            # a single suite ($env:DRLOVE_WINDOWS = 'properties' for one window)
 ```
 
 - `test/core.test.js` builds real temporary solutions with the .NET CLI (SDK 10+ for `dotnet new sln --format`).

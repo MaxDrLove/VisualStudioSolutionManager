@@ -52,6 +52,7 @@
 | 🧠 **MSBuild, not regex** | Projects are evaluated by MSBuild: imports, conditions, globs, `Remove`, `.props`/`.targets`, shared projects — the tree shows exactly what Visual Studio shows. |
 | 🛠️ **Edit the structure safely** | Add, remove, rename and move projects, folders and files; references; drag and drop; cut/copy/paste. Every change is transactional and verified, then rolled back if anything looks wrong. |
 | ⚙️ **Configuration Manager** | Debug / Release / custom configurations × x86 / x64 / ARM64 / Any CPU, per-project mappings, Build / Deploy flags, conditional properties. |
+| 🪟 **Visual Studio windows** | Project **Property Pages**, a **Properties** window docked under Solution Explorer (F4), **Configuration Manager**, **Solution Property Pages** (startup projects, dependencies, build order), **NuGet Package Manager**, **vcpkg** and **Batch Build** open as real windows — plus a Visual Studio toolbar in the status bar. |
 | 🔨 **Build, run, debug** | Build / Rebuild / Clean / Restore / Publish / Test with the .NET CLI or Visual Studio MSBuild (picked with `vswhere`), errors in **Problems**, F5 / Ctrl+F5 on startup projects. |
 | 📦 **Packages** | NuGet manager (project and solution: browse, update, consolidate, audit) and vcpkg manifests for C++. |
 | 🌍 **Your language** | Follows the VS Code display language: English, Français, Deutsch, Italiano, 日本語 — with the terminology of the localized Visual Studio. |
@@ -60,14 +61,24 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="media/screenshots/configuration-manager.png" alt="Configuration Manager"><p align="center"><b>Configuration Manager</b> — active configuration, project contexts, new / rename / remove.</p></td>
-    <td width="50%"><img src="media/screenshots/properties.png" alt="Project properties"><p align="center"><b>Project properties</b> — Visual Studio property pages, evaluated by MSBuild for any configuration.</p></td>
+    <td width="50%"><img src="media/screenshots/properties-cpp.png" alt="C++ Property Pages"><p align="center"><b>Property Pages</b> — Configuration / Platform selectors, pages, property grid and description, OK / Cancel / Apply.</p></td>
+    <td width="50%"><img src="media/screenshots/configuration-manager.png" alt="Configuration Manager"><p align="center"><b>Configuration Manager</b> — active configuration and platform, project contexts, <i>&lt;New...&gt;</i> / <i>&lt;Edit...&gt;</i>.</p></td>
   </tr>
   <tr>
-    <td width="50%"><img src="media/screenshots/nuget.png" alt="NuGet package manager"><p align="center"><b>NuGet</b> — live search on nuget.org, versions, updates, vulnerabilities.</p></td>
+    <td width="50%"><img src="media/screenshots/properties.png" alt=".NET Property Pages"><p align="center"><b>.NET Property Pages</b> — values evaluated by MSBuild for any configuration, changes kept until applied.</p></td>
+    <td width="50%"><img src="media/screenshots/startup-projects.png" alt="Solution Property Pages"><p align="center"><b>Solution Property Pages</b> — single or multiple startup projects, project dependencies, build order.</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="media/screenshots/nuget.png" alt="NuGet Package Manager"><p align="center"><b>NuGet Package Manager</b> — Browse, Installed, Updates and Consolidate, versions, install / update / uninstall.</p></td>
+    <td width="50%"><img src="media/screenshots/batch-build.png" alt="Batch Build"><p align="center"><b>Batch Build</b> — build, rebuild or clean several configurations in one go.</p></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="media/screenshots/build.png" alt="Build output"><p align="center"><b>Build</b> — Visual Studio-style output, warnings and errors in the editor and in <b>Problems</b>.</p></td>
+    <td width="50%"><img src="media/screenshots/problems.png" alt="Problems panel"><p align="center"><b>Problems</b> — MSBuild errors and warnings with navigation to the line.</p></td>
   </tr>
 </table>
+
+The **Properties** window (bottom left in the first screenshot) follows the selection like in Visual Studio, and the status bar holds the standard toolbar: solution configuration, ▶ startup project, ▷ start without debugging and **Build** (which becomes **Cancel** while building).
 
 ## Visual Studio parity
 
@@ -81,7 +92,8 @@
 | | Add existing, remove, rename, move, unload / reload, set as startup project (single or multiple) | ✅ |
 | **Tree** | Folders and sub-folders, C++ filters, links, missing files, file nesting, Show All Files | ✅ |
 | | Dependencies / References: projects, packages (with transitive), frameworks, assemblies, COM, analyzers, shared projects, vcpkg, build dependencies | ✅ |
-| | Context menus (65 entries), drag and drop, cut / copy / paste, search, Scope to This, sync with active document, auto-refresh | ✅ |
+| | Context menus (67 entries), drag and drop, cut / copy / paste, search, Scope to This, sync with active document, auto-refresh | ✅ |
+| **Windows** | Property Pages, Properties window (F4) following the selection, Configuration Manager, Solution Property Pages, NuGet Package Manager, Batch Build as graphical windows; standard toolbar (configurations, Start, Build / Cancel) | ✅ |
 | **Files** | New Item (built-in and `dotnet new` item templates), Existing Item, Add As Link, rename, exclude, delete, Include In Project | ✅ |
 | | File properties: Build Action, Copy to Output Directory, Custom Tool, `DependentUpon`, Excluded From Build (C++) | ✅ |
 | **References** | Project, assembly, framework and COM references (cycles refused), broken reference analysis | ✅ |
@@ -154,6 +166,26 @@ New here? Run **Dr.Love: Get Started** from the Command Palette for a guided wal
 - Automatic refresh when solutions, projects, `.props`, `.targets`, `.filters`, `vcpkg.json` or `launchSettings.json` change, and when files are created or deleted (except in `bin`, `obj`, `.git`, `.vs`).
 </details>
 
+<details open>
+<summary><b>Windows and toolbar</b></summary>
+
+The dialogs that Visual Studio shows as windows open as graphical windows that follow the VS Code theme (light, dark, high contrast). Every change goes through the same verified edits as the commands.
+
+| Window | Opens with | What it does |
+| --- | --- | --- |
+| **Properties** (docked under Solution Explorer) | **F4**, the wrench button of the view, **Properties…** on files | Follows the selection: solution, project, file, folder or reference properties in a categorized / alphabetical grid with a description pane. File properties (Build Action, Copy to Output / Publish Directory, Custom Tool, Depends Upon, Excluded From Build) apply immediately. |
+| **Property Pages** | **Alt+Enter** or **Properties…** on a project | Configuration and Platform selectors (*All Configurations* or one configuration), page list, searchable property grid, `<Edit...>` and `<inherit from parent or project defaults>`, description, **Edit Project File**, **Add Property…**, **OK / Cancel / Apply**. Changes stay pending (in bold) until applied. |
+| **Solution Property Pages** | **Alt+Enter** on the solution, **Configure Startup Projects…**, **Project Dependencies…**, **Project Build Order…** | Startup Project (single, or multiple with Start / Start without debugging and launch order), Project Dependencies, Build Order and Configuration pages. |
+| **Configuration Manager** | **Configuration Manager…** | Active solution configuration and platform with `<New...>` / `<Edit...>`, and the project contexts grid (configuration, platform, Build, Deploy). |
+| **NuGet Package Manager** | **Manage NuGet Packages…** (project or solution) | Browse / Installed / Updates / Consolidate tabs, search with prerelease, version choice, install / update / uninstall in one or several projects, vulnerability audit. |
+| **vcpkg** | **Manage vcpkg Packages…** (C++) | Installed ports of the `vcpkg.json` manifest, port search, add / remove, manifest mode switch. |
+| **Batch Build** | **Batch Build…** | Check configurations, then Build / Rebuild / Clean; Select All / Deselect All. |
+
+The **status bar** holds Visual Studio's standard toolbar while a solution is open: the solution configuration (click to change it), ▶ the startup project (F5, or *Select Startup Item…*), ▷ Start Without Debugging and **Build**, which turns into a **Cancel** button while a build runs (`drlove.statusBar`).
+
+Prefer the keyboard? Set `drlove.dialogStyle` to `quickPick` to use the Command Palette versions of these dialogs.
+</details>
+
 <details>
 <summary><b>Solution structure</b></summary>
 
@@ -219,7 +251,9 @@ New here? Run **Dr.Love: Get Started** from the Command Palette for a guided wal
 | **Ctrl+Pause/Break** | Cancel Build |
 | **Ctrl+Alt+L** | Show Solution Explorer |
 | **Ctrl+;** | Search Solution Explorer |
-| **F2**, **Delete**, **Ctrl+X/C/V**, **Alt+Enter** | Rename, delete, cut / copy / paste, properties (in the view) |
+| **Alt+Enter** | Property Pages (project, solution) or Properties window (other items) |
+| **F4** | Properties window for the selected item (in the view) |
+| **F2**, **Delete**, **Ctrl+X/C/V** | Rename, delete, cut / copy / paste (in the view) |
 
 ## Settings
 
@@ -230,6 +264,8 @@ New here? Run **Dr.Love: Get Started** from the Command Palette for a guided wal
 | `drlove.fileNesting` | `true` | Nest dependent files (`DependentUpon`, `.designer`, `.xaml.cs`, `appsettings.*.json`…). |
 | `drlove.trackActiveItem` | `false` | Automatically select the active document in Solution Explorer. |
 | `drlove.saveBeforeBuild` | `true` | Save modified files before building. |
+| `drlove.dialogStyle` | `window` | `window`: Property Pages, Configuration Manager, NuGet, Startup Projects, Batch Build… open as graphical windows. `quickPick`: keyboard-only Command Palette versions. |
+| `drlove.statusBar` | `true` | Show the solution configuration, startup project, Start and Build buttons in the status bar. |
 
 The active configuration, target frameworks, startup projects, launch profiles and unloaded projects are stored **per solution in the workspace state**; they never modify the solution files.
 
@@ -258,9 +294,12 @@ flowchart LR
   subgraph code["VS Code extension (TypeScript)"]
     tree["Solution Explorer<br/>TreeDataProvider"]
     ui["Commands and dialogs<br/>commands · managers · builds"]
+    windows["Windows (webviews)<br/>Property Pages · Properties<br/>Configuration Manager · NuGet…"]
     client["SolutionParser.ts<br/>JSON-lines client"]
     tree --> client
     ui --> client
+    ui --> windows
+    windows --> client
   end
   subgraph core[".NET helper (out/core/host)"]
     program["Program.cs<br/>request loop"]
@@ -276,6 +315,7 @@ flowchart LR
 - One .NET helper process runs per solution folder; the extension sends one JSON request per line and receives one JSON reply per line.
 - Solutions are read and written with [`Microsoft.VisualStudio.SolutionPersistence`](https://github.com/microsoft/vs-solutionpersistence), the library used by Visual Studio itself.
 - Projects are evaluated in-process with the MSBuild of the .NET SDK selected for the solution (`global.json` aware). When that is not possible, evaluation falls back to the MSBuild command line.
+- The windows are plain HTML/CSS/JavaScript webviews (no framework, strict Content Security Policy) styled with the VS Code theme variables. The page only renders the state sent by the extension and requests named actions; the extension performs every change with the same verified edits as the commands, then sends the new state.
 
 ## Safety of edits
 
@@ -311,7 +351,7 @@ Press **F5** in VS Code to start an Extension Development Host.
 | --- | --- |
 | `npm run compile` | Build the .NET helper and the TypeScript extension |
 | `npm test` | Core, menu and network test suites |
-| `npm run test:vscode` | Integration suites in an isolated VS Code (`main`, `ui`, `debug`) |
+| `npm run test:vscode` | Integration suites in an isolated VS Code (`main`, `ui`, `debug`, `l10n`, `windows`) |
 | `npm run manifest` | Regenerate the `contributes` section of `package.json` (and `package.nls.json`) from `scripts/generate-manifest.js` |
 | `npm run l10n` | Extract the translatable messages into `l10n/bundle.l10n.json` and check the fr / de / it / ja translations |
 | `npm run media` | Render `media/icon.png` and `media/banner.png` from their SVG sources |
@@ -326,11 +366,15 @@ src/
   extension.ts            activation, file watcher, editor tracking
   views/SolutionExplorer.ts  tree provider, nodes, icons, workspace state
   commands.ts             structure, files, references, clipboard, search
-  managers.ts             Configuration Manager, properties, NuGet, vcpkg, templates, tools
+  managers.ts             Configuration Manager, properties, NuGet, vcpkg, templates, tools (quick pick versions)
   builds.ts               build / run / debug, startup projects, launch profiles
+  statusBar.ts            Visual Studio toolbar in the status bar
+  properties.ts           property page definitions (.NET and C++), build actions
+  windows/                graphical windows: Window base class, Property Pages, Properties view, Configuration
+                          Manager, Solution Property Pages, NuGet / vcpkg, Batch Build
   core/                   JSON-lines client and CLI helpers (NuGet, templates, launch, build output)
 core/                     .NET helper: solution persistence, MSBuild evaluation, transactional editor, builds
-media/                    icons, banner, screenshots
+media/                    icons, banner, screenshots, webview/ (window runtime, styles and page scripts)
 scripts/                  manifest generator, media renderer, screenshot tooling
 test/                     core, menus, network and VS Code integration suites
 ```
@@ -347,7 +391,8 @@ The tests create temporary solutions with the .NET CLI (SDK 10 or later for `dot
   - `test/network.test.js` (Internet required): NuGet search and versions, `dotnet new` lists and creation, template package install / uninstall, vcpkg detection, manifest creation and port search.
 - **`npm run test:vscode`** (or `npm run test:vscode -- ui debug`) — isolated VS Code host (profile `.vscode-test/user-<suite>`, AI features off). Set `VSCODE_EXECUTABLE_PATH` to avoid downloading VS Code.
   - `main`: activation, tree, nesting, Show All Files, locate, unload, copy/paste, analysis, tools report, auto-refresh, per-solution settings, C# diagnostics and startup.
-  - `ui`: every dialog-driven command with scripted answers — solution structure, Configuration Manager, project and file properties, New Item, drag and drop, New Project, references (project, framework, assembly, COM), NuGet (project and solution), templates, C++ and vcpkg, shortcuts, search, launch profiles, batch build, publish, tests, migration and new solution.
+  - `ui`: every dialog-driven command with scripted answers (with `drlove.dialogStyle` = `quickPick`) — solution structure, Configuration Manager, project and file properties, New Item, drag and drop, New Project, references (project, framework, assembly, COM), NuGet (project and solution), templates, C++ and vcpkg, shortcuts, search, launch profiles, batch build, publish, tests, migration and new solution.
+  - `windows`: the graphical windows driven like a user (clicks and edits in the page) — Property Pages (pending changes, Apply / OK / Cancel, configurations, custom properties), the Properties window (selection tracking, immediate file property edits), Configuration Manager, Solution Property Pages, NuGet, vcpkg and Batch Build — checking the files written. `DRLOVE_WINDOWS=properties,nuget` runs a subset.
   - `debug`: F5 with the real `coreclr` and `cppvsdbg` debuggers (breakpoint hit, call stack, continue, end of session). The C# and C/C++ extensions are installed in `.vscode-test/extensions` when needed.
   - `l10n`: VS Code in French (language pack installed in `.vscode-test/extensions-l10n`, `--locale=fr`): translated manifest, tree and .NET helper messages.
 

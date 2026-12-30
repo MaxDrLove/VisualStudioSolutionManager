@@ -23,6 +23,7 @@
   "extension.description": "Visual Studio 2026, 2022 and 2019 Solution Explorer for VS Code: .sln/.slnx solutions, C#, VB, F# and C++ projects, configurations, MSBuild builds, debugging, NuGet and vcpkg.",
   "container.title": "Solution Explorer",
   "view.name": "Solution Explorer",
+  "view.properties": "Properties",
   "view.welcome": "No Visual Studio solution (.sln, .slnx, .slnf) was found in this workspace.\n[Open Solution...](command:drlove.openSolution)\n[New Solution...](command:drlove.newSolution)\nNew here? [Get Started](command:drlove.gettingStarted)",
   "command.gettingStarted": "Get Started",
   "command.openSolution": "Open Solution...",
@@ -65,6 +66,8 @@
   "command.selectFramework": "Displayed Target Framework...",
   "command.projectProperties": "Properties...",
   "command.fileProperties": "Properties...",
+  "command.propertyPages": "Property Pages",
+  "command.showProperties": "Properties Window",
   "command.newProject": "New Project...",
   "command.addProject": "Existing Project...",
   "command.importProjects": "Import Projects from Folder...",
@@ -121,6 +124,10 @@
   "configuration.trackActiveItem": "Automatically select the active document in Solution Explorer.",
   "configuration.visualStudioKeybindings": "Enable Visual Studio shortcuts (F5, Ctrl+F5, Ctrl+Shift+B, Ctrl+Alt+L, Ctrl+;).",
   "configuration.saveBeforeBuild": "Save modified files before building.",
+  "configuration.statusBar": "Show the solution configuration, startup project, Start and Build buttons in the status bar.",
+  "configuration.dialogStyle": "How Visual Studio dialogs open: Property Pages, Configuration Manager, NuGet, Startup Projects, Batch Build...",
+  "configuration.dialogStyle.window": "Graphical windows, like Visual Studio.",
+  "configuration.dialogStyle.quickPick": "Quick picks in the Command Palette (keyboard only).",
   "task.project": "Project file being launched.",
   "capabilities.untrustedWorkspaces": "MSBuild evaluation can run code from project files, so it requires a trusted workspace."
 }

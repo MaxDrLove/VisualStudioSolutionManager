@@ -6,9 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [0.9.0] — 2026-12-31
 
 ### Added
+- **Graphical windows, like Visual Studio** (`drlove.dialogStyle`, default `window`; `quickPick` keeps the Command
+  Palette versions):
+  - **Property Pages** of projects: Configuration / Platform selectors, page list, searchable property grid with
+    `<Edit...>` and `<inherit from parent or project defaults>`, description pane, Edit Project File, Add Property, and
+    OK / Cancel / Apply with pending changes kept per configuration.
+  - **Properties** window docked under Solution Explorer (F4): follows the selection, categorized or alphabetical,
+    editable file properties applied immediately, Property Pages button.
+  - **Solution Property Pages**: Startup Project (single or multiple, action and launch order), Project Dependencies,
+    Build Order and Configuration pages.
+  - **Configuration Manager** with `<New...>` / `<Edit...>` and the project contexts grid; **Batch Build**;
+    **NuGet Package Manager** (Browse, Installed, Updates, Consolidate) for a project or the solution; **vcpkg**.
+- **Visual Studio toolbar in the status bar**: solution configuration, startup project (Start Debugging), Start
+  Without Debugging and Build / Cancel Build (`drlove.statusBar`).
+- Commands **Property Pages** and **Properties Window**; Alt+Enter opens the property pages of projects and solutions;
+  a Properties button in the Solution Explorer title bar.
+- Host test suite `windows` driving every window through its page.
 - **Localization in the G7 languages**: English, French, German, Italian and Japanese. Dr.Love follows the VS Code
   display language automatically, with the official terminology of the localized Visual Studio. Commands, menus,
-  settings, the walkthrough, dialogs, tree labels, notifications, build summaries, property pages and the messages of
+  settings, the walkthrough, dialogs, graphical windows, tree labels, notifications, build summaries, property pages and the messages of
   the .NET helper are translated.
 - `npm run l10n` extracts every translatable message (`l10n.t` in TypeScript, `L.T` in C#) into
   `l10n/bundle.l10n.json` and checks the translations; `package.nls.json` is generated with the manifest.

@@ -38,10 +38,16 @@ const suites = {
     write('Debug.slnx', '<Solution>\n  <Configurations><Platform Name="x64" /></Configurations>\n  <Project Path="Lib/Lib.csproj" />\n</Solution>\n');
   },
   // French display language (language pack + --locale=fr): manifest, tree and .NET helper messages are translated.
-  l10n() {}
+  l10n() {},
+  // Graphical windows (webviews) driven through their pages: test/windows/*.js (DRLOVE_WINDOWS=a,b runs a subset).
+  windows(data) {
+    const { write } = data;
+    writeBuildProject(data);
+    write('Lib/data.json', '{}');
+  }
 };
 
-const tests = { main: 'vscode.test.js', ui: 'ui.test.js', debug: 'debug.test.js', l10n: 'l10n.host.test.js' };
+const tests = { main: 'vscode.test.js', ui: 'ui.test.js', debug: 'debug.test.js', l10n: 'l10n.host.test.js', windows: 'windows.test.js' };
 // Extensions each suite needs, installed in its own isolated extensions folder.
 const required = {
   debug: ['ms-dotnettools.csharp', ...process.platform === 'win32' ? ['ms-vscode.cpptools'] : []],
@@ -67,7 +73,8 @@ async function launch(executable, name) {
     // The language pack lives in its own folder so that the other suites keep an English UI.
     const extensionsDirectory = path.join(profile, name === 'l10n' ? 'extensions-l10n' : 'extensions');
     if (required[name]) installExtensions(executable, extensionsDirectory, required[name]);
-    const user = path.join(profile, `user-${name}`);
+    // DRLOVE_TEST_PROFILE gives concurrent runs of the same suite their own VS Code profile.
+    const user = path.join(profile, `user-${name}${process.env.DRLOVE_TEST_PROFILE ? `-${process.env.DRLOVE_TEST_PROFILE}` : ''}`);
     // A quiet, deterministic profile: the built-in AI/agent features of recent builds slow down the first start.
     const settings = path.join(user, 'User', 'settings.json');
     if (!fs.existsSync(settings)) {

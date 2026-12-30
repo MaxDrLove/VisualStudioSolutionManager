@@ -23,6 +23,7 @@
   "extension.description": "Esplora soluzioni di Visual Studio 2026, 2022 e 2019 per VS Code: soluzioni .sln/.slnx, progetti C#, VB, F# e C++, configurazioni, compilazioni MSBuild, debug, NuGet e vcpkg.",
   "container.title": "Esplora soluzioni",
   "view.name": "Esplora soluzioni",
+  "view.properties": "Proprietà",
   "view.welcome": "Nessuna soluzione di Visual Studio (.sln, .slnx, .slnf) trovata in questa area di lavoro.\n[Apri soluzione...](command:drlove.openSolution)\n[Nuova soluzione...](command:drlove.newSolution)\nPrimo utilizzo? [Introduzione](command:drlove.gettingStarted)",
   "command.gettingStarted": "Introduzione",
   "command.openSolution": "Apri soluzione...",
@@ -65,6 +66,8 @@
   "command.selectFramework": "Framework di destinazione visualizzato...",
   "command.projectProperties": "Proprietà...",
   "command.fileProperties": "Proprietà...",
+  "command.propertyPages": "Pagine delle proprietà",
+  "command.showProperties": "Finestra Proprietà",
   "command.newProject": "Nuovo progetto...",
   "command.addProject": "Progetto esistente...",
   "command.importProjects": "Importa progetti da cartella...",
@@ -121,6 +124,10 @@
   "configuration.trackActiveItem": "Seleziona automaticamente il documento attivo in Esplora soluzioni.",
   "configuration.visualStudioKeybindings": "Abilita i tasti di scelta rapida di Visual Studio (F5, Ctrl+F5, Ctrl+Shift+B, Ctrl+Alt+L, Ctrl+;).",
   "configuration.saveBeforeBuild": "Salva i file modificati prima della compilazione.",
+  "configuration.statusBar": "Mostra la configurazione della soluzione, il progetto di avvio e i pulsanti Avvia e Compila nella barra di stato.",
+  "configuration.dialogStyle": "Modalità di apertura delle finestre di dialogo di Visual Studio: Pagine delle proprietà, Gestione configurazione, NuGet, Progetti di avvio, Compilazione batch...",
+  "configuration.dialogStyle.window": "Finestre grafiche, come in Visual Studio.",
+  "configuration.dialogStyle.quickPick": "Selezioni rapide nel riquadro comandi (solo tastiera).",
   "task.project": "File di progetto da avviare.",
   "capabilities.untrustedWorkspaces": "La valutazione MSBuild può eseguire codice dai file di progetto, pertanto richiede un'area di lavoro attendibile."
 }
