@@ -5,6 +5,7 @@ import { nest } from '../core/Nesting';
 import {
   Configuration, evaluateProject, Evaluation, parseSolution, ProjectFile, ProjectInfo, Reference, Settings, SolutionInfo, StartupEntry
 } from '../core/SolutionParser';
+import { l10n } from '../core/l10n';
 
 export type Kind = 'solution' | 'solutionFolder' | 'solutionFile' | 'project' | 'unloaded' | 'folder' | 'file' | 'extraFile' |
   'dependencies' | 'group' | 'reference' | 'package' | 'issues' | 'error';
@@ -23,8 +24,9 @@ const referenceIcons: Record<string, string> = {
 };
 // Labels of the groups under the Dependencies (.NET) / References (C++) node, keyed by reference kind.
 export const groups: Record<string, string> = {
-  ProjectReference: 'Projects', PackageReference: 'Packages', FrameworkReference: 'Frameworks', Reference: 'Assemblies',
-  COMReference: 'COM', Analyzer: 'Analyzers', SharedProject: 'Shared Projects', Vcpkg: 'vcpkg Packages', Solution: 'Build Dependencies'
+  ProjectReference: l10n.t('Projects'), PackageReference: l10n.t('Packages'), FrameworkReference: l10n.t('Frameworks'), Reference: l10n.t('Assemblies'),
+  COMReference: 'COM', Analyzer: l10n.t('Analyzers'), SharedProject: l10n.t('Shared Projects'), Vcpkg: l10n.t('{0} Packages', 'vcpkg'),
+  Solution: l10n.t('Build Dependencies')
 };
 const expandable: Kind[] = ['solution', 'solutionFolder', 'project', 'folder', 'dependencies', 'group'];
 
@@ -89,7 +91,7 @@ export class SolutionNode extends vscode.TreeItem {
       this.resourceUri = vscode.Uri.file(options.file);
       this.tooltip = options.file;
       if (['file', 'solutionFile', 'extraFile'].includes(kind) && !this.flags.includes('missing'))
-        this.command = { command: 'vscode.open', title: 'Open', arguments: [this.resourceUri] };
+        this.command = { command: 'vscode.open', title: l10n.t('Open'), arguments: [this.resourceUri] };
     }
   }
 
@@ -129,7 +131,7 @@ const rank = (node: SolutionNode) => node.kind === 'issues' ? -1 : node.kind ===
   : ['solutionFolder', 'folder', 'group'].includes(node.kind) ? 1 : 2;
 
 function byName(a: SolutionNode, b: SolutionNode): number {
-  return rank(a) - rank(b) || a.name.localeCompare(b.name, 'en', { numeric: true });
+  return rank(a) - rank(b) || a.name.localeCompare(b.name, vscode.env.language, { numeric: true });
 }
 
 export function configurationLabel(active: Configuration): string {
@@ -210,12 +212,12 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
 
   // Evaluating a project runs MSBuild code: files outside the workspace need explicit approval (once per session).
   async approve(file: string): Promise<boolean> {
-    if (!vscode.workspace.isTrusted) throw new Error('This workspace is not trusted.');
+    if (!vscode.workspace.isTrusted) throw new Error(l10n.t('This workspace is not trusted.'));
     if (vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file)) || this.approved.has(file)) return true;
     const choice = await vscode.window.showWarningMessage(
-      `File outside the workspace: ${file}`,
-      { modal: true, detail: 'MSBuild can run code. Only allow files you trust for this session.' },
-      'Allow'
+      l10n.t('File outside the workspace: {0}', file),
+      { modal: true, detail: l10n.t('MSBuild can run code. Only allow files you trust for this session.') },
+      l10n.t('Allow')
     );
     if (!choice) return false;
     this.approved.add(file);
@@ -265,7 +267,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
       return attach(undefined, list.map(file => {
         const root = new SolutionNode('solution', file, path.basename(file), { file, flags: [path.extname(file).slice(1).toLowerCase()] });
         const active = this.settings(file).active;
-        root.description = active ? configurationLabel(active) : 'Default';
+        root.description = active ? configurationLabel(active) : l10n.t('Default');
         if (root.collapsibleState !== undefined && list.length === 1) root.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
         return root;
       }));
@@ -275,7 +277,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
         case 'solution': {
           const settings = this.settings(node.solution);
           const info = await this.info(node.solution);
-          node.tooltip = [node.solution, info.filter ? `Solution filter of ${info.path}` : '', info.buildTypes.join(', '),
+          node.tooltip = [node.solution, info.filter ? l10n.t('Solution filter of {0}', info.path) : '', info.buildTypes.join(', '),
             info.platforms.join(', ')].filter(Boolean).join('\n');
           const children = this.solutionChildren(node, info, settings);
           this.prefetch(node.solution, info, settings);
@@ -283,7 +285,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
         }
         case 'project': {
           const project = node.project!;
-          if (!await this.approve(project.path)) return attach(node, [new SolutionNode('error', node.solution, 'Project evaluation not allowed')]);
+          if (!await this.approve(project.path)) return attach(node, [new SolutionNode('error', node.solution, l10n.t('Project evaluation not allowed'))]);
           const evaluation = await this.evaluation(node.solution, project.path);
           return attach(node, this.projectChildren(node, evaluation).sort(byName));
         }
@@ -297,7 +299,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const failed = new SolutionNode('error', node.solution, `Unable to load: ${message.split('\n')[0]}`);
+      const failed = new SolutionNode('error', node.solution, l10n.t('Unable to load: {0}', message.split('\n')[0]));
       failed.tooltip = message;
       return attach(node, [failed]);
     }
@@ -319,7 +321,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
     const node = new SolutionNode('package', parent.solution, entry?.name ?? name, {
       project: parent.project, reference, evaluation, collapsible: !!entry?.dependencies.length, flags: ['transitive', evaluation.language]
     });
-    node.description = entry ? `${entry.version}${entry.type === 'project' ? ' · project' : ''}` : 'unresolved';
+    node.description = entry ? entry.type === 'project' ? l10n.t('{0} · project', entry.version) : entry.version : l10n.t('unresolved');
     return node;
   }
 
@@ -335,7 +337,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
           file, folder: folder.path, flags: fs.existsSync(file) ? [] : ['missing']
         });
         if (!fs.existsSync(file)) {
-          item.description = 'Not found';
+          item.description = l10n.t('Not found');
           item.iconPath = new vscode.ThemeIcon('warning');
         }
         node.children.push(item);
@@ -355,13 +357,13 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
       if (unloaded) flags.push(project.filtered ? 'unloadedLocal' : 'outsideFilter');
       if (!project.exists) flags.push('missing');
       const node = new SolutionNode(loaded ? 'project' : 'unloaded', solution, project.name, { project, file: project.path, flags });
-      if (!project.exists) node.description = 'Project not found';
-      else if (unloaded) node.description = project.filtered ? 'Unloaded' : 'Outside filter (unloaded)';
+      if (!project.exists) node.description = l10n.t('Project not found');
+      else if (unloaded) node.description = project.filtered ? l10n.t('Unloaded') : l10n.t('Outside filter (unloaded)');
       else node.description = [
-        start ? (start.action === 'start' ? 'Startup' : 'Startup (without debugging)') : '',
-        !project.supported ? 'read-only' : '',
+        start ? (start.action === 'start' ? l10n.t('Startup') : l10n.t('Startup (without debugging)')) : '',
+        !project.supported ? l10n.t('read-only') : '',
         configurationLabel(project.mapping), settings.frameworks?.[project.path],
-        project.build ? '' : 'not built'
+        project.build ? '' : l10n.t('not built')
       ].filter(Boolean).join(' · ');
       if (start) node.iconPath = new vscode.ThemeIcon('debug-start');
       children(project.folder).push(node);
@@ -383,12 +385,13 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
     const common = { project, evaluation: result };
     const roots: SolutionNode[] = [];
     if (result.issues.length) {
-      const issues = new SolutionNode('issues', solution, `${result.issues.length} problem${result.issues.length === 1 ? '' : 's'} detected`, common);
-      issues.tooltip = result.issues.map(i => `${i.severity === 'error' ? 'Error' : 'Warning'}: ${i.message}`).join('\n');
-      issues.command = { command: 'drlove.analyze', title: 'Analyze', arguments: [parent] };
+      const issues = new SolutionNode('issues', solution, result.issues.length === 1
+        ? l10n.t('{0} problem detected', result.issues.length) : l10n.t('{0} problems detected', result.issues.length), common);
+      issues.tooltip = result.issues.map(i => i.severity === 'error' ? l10n.t('Error: {0}', i.message) : l10n.t('Warning: {0}', i.message)).join('\n');
+      issues.command = { command: 'drlove.analyze', title: l10n.t('Analyze'), arguments: [parent] };
       roots.push(issues);
     }
-    const dependencies = new SolutionNode('dependencies', solution, cpp ? 'References' : 'Dependencies', { ...common, flags: [result.language] });
+    const dependencies = new SolutionNode('dependencies', solution, cpp ? l10n.t('References') : l10n.t('Dependencies'), { ...common, flags: [result.language] });
     dependencies.description = [result.configuration, result.platform, result.targetFramework].filter(Boolean).join(' · ');
     const grouped = new Map<string, SolutionNode>();
     const group = (kind: string) => {
@@ -411,7 +414,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
       if (reference.kind === 'PackageReference') node.iconPath = new vscode.ThemeIcon('package');
       const resolved = result.packages.find(p => p.name.toLowerCase() === reference.name.toLowerCase())?.version;
       node.description = [reference.version && resolved && resolved !== reference.version ? `${reference.version} → ${resolved}` : reference.version ?? resolved,
-        reference.implicit ? 'implicit' : '', reference.exists ? '' : 'not found'].filter(Boolean).join(' · ');
+        reference.implicit ? l10n.t('implicit') : '', reference.exists ? '' : l10n.t('not found')].filter(Boolean).join(' · ');
       if (!reference.exists) node.iconPath = new vscode.ThemeIcon('warning');
       node.command = undefined;
       group(reference.kind).children.push(node);
@@ -423,7 +426,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
     for (const file of project.dependencies) {
       const reference: Reference = { kind: 'Solution', name: path.basename(file, path.extname(file)), path: file, version: null, exists: true, implicit: false };
       const node = new SolutionNode('reference', solution, reference.name, { ...common, reference, file, flags: ['Solution', result.language, 'hasFile'] });
-      node.description = 'Solution build dependency';
+      node.description = l10n.t('Solution build dependency');
       group('Solution').children.push(node);
     }
     if (dependencies.children.length || result.engine !== 'folder') roots.push(dependencies);
@@ -464,13 +467,13 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
       const flags = [result.language, item.kind, item.link ? 'link' : 'local', item.exists ? 'present' : 'missing'];
       if (result.engine === 'folder') flags.push('readonly');
       const node = new SolutionNode('file', solution, name, { ...common, file: item.path, item, logical: item.logicalPath, flags });
-      node.tooltip = `${item.path}\n${item.kind}${item.link ? ' (link)' : ''}`;
-      if (item.link) node.description = 'link';
+      node.tooltip = `${item.path}\n${item.link ? l10n.t('{0} (link)', item.kind) : item.kind}`;
+      if (item.link) node.description = l10n.t('link');
       if (!item.exists) {
-        node.description = 'not found';
+        node.description = l10n.t('not found');
         node.iconPath = new vscode.ThemeIcon('warning');
       }
-      if (cpp && item.metadata.ExcludedFromBuild?.toLowerCase() === 'true') node.description = 'excluded from build';
+      if (cpp && item.metadata.ExcludedFromBuild?.toLowerCase() === 'true') node.description = l10n.t('excluded from build');
       fileNodes.set(target, [...fileNodes.get(target) ?? [], node]);
       target.push(node);
     }
@@ -482,7 +485,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
         const node = new SolutionNode('extraFile', solution, name, {
           ...common, file: path.join(projectDirectory, ...relative.split('/')), flags: [result.language]
         });
-        node.description = 'not included';
+        node.description = l10n.t('not included');
         target.push(node);
       }
     }

@@ -14,19 +14,19 @@ static class Templates
     // The .vcxproj, its .filters file and the starter sources are written in a single transaction.
     public static async Task<object> CreateCppProject(Request request)
     {
-        var file = Path.GetFullPath(request.File ?? throw new ArgumentException("The project path is missing."));
+        var file = Path.GetFullPath(request.File ?? throw new ArgumentException(L.T("The project path is missing.")));
         var name = Path.GetFileNameWithoutExtension(file);
         if (!file.EndsWith(".vcxproj", StringComparison.OrdinalIgnoreCase) || name.Length == 0 ||
             name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.IndexOfAny([';', '%', '$', '@', '\'', '"']) >= 0)
-            throw new ArgumentException("The C++ project name is invalid.");
+            throw new ArgumentException(L.T("The C++ project name is invalid."));
         var directory = Path.GetDirectoryName(file)!;
         if (Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
-            throw new IOException($"The project folder \"{directory}\" is not empty.");
-        var tools = (await Tools.CppToolsets()) as CppTools ?? throw new InvalidOperationException("The C++ build tools cannot be found.");
+            throw new IOException(L.T("The project folder \"{0}\" is not empty.", directory));
+        var tools = (await Tools.CppToolsets()) as CppTools ?? throw new InvalidOperationException(L.T("The C++ build tools cannot be found."));
         var toolset = request.Value ?? tools.Toolsets.FirstOrDefault()
-            ?? throw new InvalidOperationException("No C++ platform toolset (v143 or later) is installed.");
+            ?? throw new InvalidOperationException(L.T("No C++ platform toolset ({0} or later) is installed.", "v143"));
         var platforms = request.Projects is { Length: > 0 } wanted ? wanted : tools.Platforms;
-        if (platforms.Length == 0) throw new InvalidOperationException("No C++ platform is installed.");
+        if (platforms.Length == 0) throw new InvalidOperationException(L.T("No C++ platform is installed."));
         var kind = request.Kind ?? "console";
         var (type, subsystem, defines) = kind switch
         {
@@ -34,7 +34,7 @@ static class Templates
             "windows" => ("Application", "Windows", "_WINDOWS"),
             "dll" => ("DynamicLibrary", "Windows", $"_WINDOWS;_USRDLL;{Identifier(name).ToUpperInvariant()}_EXPORTS"),
             "static" => ("StaticLibrary", "", "_LIB"),
-            _ => throw new ArgumentException("The C++ project type is not recognized.")
+            _ => throw new ArgumentException(L.T("The C++ project type is not recognized."))
         };
         var files = kind switch
         {

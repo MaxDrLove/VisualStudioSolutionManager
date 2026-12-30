@@ -36,15 +36,21 @@ const suites = {
     writeBuildProject(data);
     write('Lib/Class1.cs', 'var message = "Dr.Love";\nSystem.Console.WriteLine(message);\n');
     write('Debug.slnx', '<Solution>\n  <Configurations><Platform Name="x64" /></Configurations>\n  <Project Path="Lib/Lib.csproj" />\n</Solution>\n');
-  }
+  },
+  // French display language (language pack + --locale=fr): manifest, tree and .NET helper messages are translated.
+  l10n() {}
 };
 
-const tests = { main: 'vscode.test.js', ui: 'ui.test.js', debug: 'debug.test.js' };
-const debuggers = ['ms-dotnettools.csharp', ...process.platform === 'win32' ? ['ms-vscode.cpptools'] : []];
+const tests = { main: 'vscode.test.js', ui: 'ui.test.js', debug: 'debug.test.js', l10n: 'l10n.host.test.js' };
+// Extensions each suite needs, installed in its own isolated extensions folder.
+const required = {
+  debug: ['ms-dotnettools.csharp', ...process.platform === 'win32' ? ['ms-vscode.cpptools'] : []],
+  l10n: ['ms-ceintl.vscode-language-pack-fr']
+};
 
-function installDebuggers(executable, directory) {
+function installExtensions(executable, directory, ids) {
   const installed = fs.existsSync(directory) ? fs.readdirSync(directory).map(name => name.toLowerCase()) : [];
-  const missing = debuggers.filter(id => !installed.some(name => name.startsWith(`${id}-`)));
+  const missing = ids.filter(id => !installed.some(name => name.startsWith(`${id}-`)));
   if (!missing.length) return;
   const cli = resolveCliPathFromVSCodeExecutablePath(executable);
   execFileSync(`"${cli}"`, [`"--extensions-dir=${directory}"`, ...missing.flatMap(id => ['--install-extension', id])],
@@ -57,8 +63,10 @@ async function launch(executable, name) {
   const profile = path.resolve(__dirname, '..', '.vscode-test');
   try {
     suites[name](data);
-    const extensions = name === 'debug' || process.env.DRLOVE_TEST_EXTENSIONS === '1';
-    if (name === 'debug') installDebuggers(executable, path.join(profile, 'extensions'));
+    const extensions = !!required[name] || process.env.DRLOVE_TEST_EXTENSIONS === '1';
+    // The language pack lives in its own folder so that the other suites keep an English UI.
+    const extensionsDirectory = path.join(profile, name === 'l10n' ? 'extensions-l10n' : 'extensions');
+    if (required[name]) installExtensions(executable, extensionsDirectory, required[name]);
     const user = path.join(profile, `user-${name}`);
     // A quiet, deterministic profile: the built-in AI/agent features of recent builds slow down the first start.
     const settings = path.join(user, 'User', 'settings.json');
@@ -70,10 +78,11 @@ async function launch(executable, name) {
       }, null, 2));
     }
     execFileSync(executable, [
-      root, ...extensions ? [] : ['--disable-extensions'], '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes',
+      root, ...extensions ? [] : ['--disable-extensions'], ...name === 'l10n' ? ['--locale=fr'] : [],
+      '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes',
       '--disable-updates', '--disable-telemetry', '--disable-gpu',
       `--user-data-dir=${user}`,
-      `--extensions-dir=${path.join(profile, 'extensions')}`,
+      `--extensions-dir=${extensionsDirectory}`,
       `--extensionDevelopmentPath=${path.resolve(__dirname, '..')}`,
       `--extensionTestsPath=${path.join(__dirname, tests[name])}`
     ], { stdio: 'inherit', timeout: 900000, env: { ...process.env, DRLOVE_TEST_ROOT: root } });

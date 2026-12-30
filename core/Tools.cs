@@ -16,7 +16,7 @@ static class Tools
             start.Environment["DOTNET_NOLOGO"] = "1";
             return (await Evaluation.Run(start, 60)).Trim();
         }
-        catch (Exception error) { return $"Error: {Host.Message(error)}"; }
+        catch (Exception error) { return L.T("Error: {0}", Host.Message(error)); }
     }
 
     // Platform toolsets and platforms of the preferred Visual Studio instance, keeping only the platforms whose

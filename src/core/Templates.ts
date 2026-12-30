@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { check, run } from './Cli';
+import { l10n } from './l10n';
 
 export interface Template {
   name: string;
@@ -93,6 +94,7 @@ export function namespaceFor(rootNamespace: string, projectDirectory: string, di
 // `companion` is a second file created next to the first one (C++ class .h + .cpp).
 export interface ItemTemplate {
   label: string;
+  baseName: string;
   description: string;
   extension: string;
   type?: string;
@@ -100,58 +102,63 @@ export interface ItemTemplate {
   companion?: { extension: string; content(namespace: string, name: string): string };
 }
 
+// Default file name of a built-in item in a new folder, e.g. Class1.cs.
+export function defaultItemName(template: ItemTemplate): string {
+  return `${template.baseName}1${template.extension}`;
+}
+
 const csharp = (kind: string, extra = '') => (ns: string, name: string) =>
   `namespace ${ns};\n\npublic ${kind} ${name}${extra}\n{\n}\n`;
 
-// Labels use Visual Studio's item names. The Add New Item command derives the default file name from the
-// first word of the label (e.g. "Class" -> Class1.cs, "Text File" -> Text1.txt), so keep that word meaningful.
+// Labels use Visual Studio's item names and are translated. The default file name comes from the untranslated
+// baseName instead (e.g. "Class" -> Class1.cs, "Text" -> Text1.txt), so it is the same in every language.
 export function builtinItems(language: string): ItemTemplate[] {
   const text: ItemTemplate[] = [
-    { label: 'Text File', description: '.txt', extension: '.txt', content: () => '' },
-    { label: 'JSON File', description: '.json', extension: '.json', content: () => '{\n}\n' },
-    { label: 'XML File', description: '.xml', extension: '.xml', content: () => '<?xml version="1.0" encoding="utf-8"?>\n<root />\n' },
-    { label: 'Markdown File', description: '.md', extension: '.md', content: (_, name) => `# ${name}\n` }
+    { label: l10n.t('Text File'), baseName: 'Text', description: '.txt', extension: '.txt', content: () => '' },
+    { label: l10n.t('JSON File'), baseName: 'JSON', description: '.json', extension: '.json', content: () => '{\n}\n' },
+    { label: l10n.t('XML File'), baseName: 'XML', description: '.xml', extension: '.xml', content: () => '<?xml version="1.0" encoding="utf-8"?>\n<root />\n' },
+    { label: l10n.t('Markdown File'), baseName: 'Markdown', description: '.md', extension: '.md', content: (_, name) => `# ${name}\n` }
   ];
   switch (language) {
     case 'cs':
     case 'shared':
       return [
-        { label: 'Class', description: 'C#', extension: '.cs', content: csharp('class') },
-        { label: 'Interface', description: 'C#', extension: '.cs', content: csharp('interface') },
-        { label: 'Enum', description: 'C#', extension: '.cs', content: csharp('enum') },
-        { label: 'Record', description: 'C#', extension: '.cs', content: (ns, name) => `namespace ${ns};\n\npublic record ${name}();\n` },
-        { label: 'Struct', description: 'C#', extension: '.cs', content: csharp('struct') },
-        { label: 'Resources File', description: '.resx', extension: '.resx', content: () => resx },
-        { label: 'App Settings File', description: 'appsettings.json', extension: '.json', content: () => '{\n}\n' },
+        { label: l10n.t('Class'), baseName: 'Class', description: 'C#', extension: '.cs', content: csharp('class') },
+        { label: l10n.t('Interface'), baseName: 'Interface', description: 'C#', extension: '.cs', content: csharp('interface') },
+        { label: l10n.t('Enum'), baseName: 'Enum', description: 'C#', extension: '.cs', content: csharp('enum') },
+        { label: l10n.t('Record'), baseName: 'Record', description: 'C#', extension: '.cs', content: (ns, name) => `namespace ${ns};\n\npublic record ${name}();\n` },
+        { label: l10n.t('Struct'), baseName: 'Struct', description: 'C#', extension: '.cs', content: csharp('struct') },
+        { label: l10n.t('Resources File'), baseName: 'Resources', description: '.resx', extension: '.resx', content: () => resx },
+        { label: l10n.t('App Settings File'), baseName: 'App', description: 'appsettings.json', extension: '.json', content: () => '{\n}\n' },
         ...text
       ];
     case 'vb':
       return [
-        { label: 'Class', description: 'Visual Basic', extension: '.vb', content: (ns, name) => `Public Class ${name}\n\nEnd Class\n` },
-        { label: 'Module', description: 'Visual Basic', extension: '.vb', content: (ns, name) => `Public Module ${name}\n\nEnd Module\n` },
-        { label: 'Interface', description: 'Visual Basic', extension: '.vb', content: (ns, name) => `Public Interface ${name}\n\nEnd Interface\n` },
+        { label: l10n.t('Class'), baseName: 'Class', description: 'Visual Basic', extension: '.vb', content: (ns, name) => `Public Class ${name}\n\nEnd Class\n` },
+        { label: l10n.t('Module'), baseName: 'Module', description: 'Visual Basic', extension: '.vb', content: (ns, name) => `Public Module ${name}\n\nEnd Module\n` },
+        { label: l10n.t('Interface'), baseName: 'Interface', description: 'Visual Basic', extension: '.vb', content: (ns, name) => `Public Interface ${name}\n\nEnd Interface\n` },
         ...text
       ];
     case 'fs':
       return [
-        { label: 'Module', description: 'F#', extension: '.fs', content: (ns, name) => `module ${ns}.${name}\n\nlet value = 0\n` },
-        { label: 'Type', description: 'F#', extension: '.fs', content: (ns, name) => `namespace ${ns}\n\ntype ${name}() =\n    member _.Value = 0\n` },
-        { label: 'Script', description: 'F#', extension: '.fsx', type: 'None', content: () => '' },
+        { label: l10n.t('Module'), baseName: 'Module', description: 'F#', extension: '.fs', content: (ns, name) => `module ${ns}.${name}\n\nlet value = 0\n` },
+        { label: l10n.t('Type'), baseName: 'Type', description: 'F#', extension: '.fs', content: (ns, name) => `namespace ${ns}\n\ntype ${name}() =\n    member _.Value = 0\n` },
+        { label: l10n.t('Script'), baseName: 'Script', description: 'F#', extension: '.fsx', type: 'None', content: () => '' },
         ...text
       ];
     case 'cpp':
       return [
         {
-          label: 'Class', description: 'C++ (.h + .cpp)', extension: '.h',
+          label: l10n.t('Class'), baseName: 'Class', description: 'C++ (.h + .cpp)', extension: '.h',
           content: (_, name) => `#pragma once\n\nclass ${name}\n{\npublic:\n    ${name}();\n    ~${name}();\n};\n`,
           companion: { extension: '.cpp', content: (_, name) => `#include "${name}.h"\n\n${name}::${name}()\n{\n}\n\n${name}::~${name}()\n{\n}\n` }
         },
-        // VS names this "C++ File (.cpp)", but a leading "C++" would give the default file name "C1.cpp".
-        { label: 'Source File', description: 'C++ (.cpp)', extension: '.cpp', content: () => '' },
-        { label: 'Header File', description: '.h', extension: '.h', content: () => '#pragma once\n' },
-        { label: 'Module Interface Unit', description: 'C++ (.ixx)', extension: '.ixx', content: (_, name) => `export module ${identifier(name)};\n` },
-        { label: 'Resource File', description: '.rc', extension: '.rc', content: () => '' },
-        { label: 'Debugger Visualization File', description: '.natvis', extension: '.natvis',
+        // VS names this "C++ File (.cpp)"; "Source File" (base name Source) keeps the default file name Source1.cpp.
+        { label: l10n.t('Source File'), baseName: 'Source', description: 'C++ (.cpp)', extension: '.cpp', content: () => '' },
+        { label: l10n.t('Header File'), baseName: 'Header', description: '.h', extension: '.h', content: () => '#pragma once\n' },
+        { label: l10n.t('Module Interface Unit'), baseName: 'Module', description: 'C++ (.ixx)', extension: '.ixx', content: (_, name) => `export module ${identifier(name)};\n` },
+        { label: l10n.t('Resource File'), baseName: 'Resource', description: '.rc', extension: '.rc', content: () => '' },
+        { label: l10n.t('Debugger Visualization File'), baseName: 'Debugger', description: '.natvis', extension: '.natvis',
           content: () => '<?xml version="1.0" encoding="utf-8"?>\n<AutoVisualizer xmlns="http://schemas.microsoft.com/vstudio/debugger/natvis/2010">\n</AutoVisualizer>\n' },
         ...text
       ];

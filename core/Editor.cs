@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.SolutionPersistence.Model;
 // MSBuild and rolled back when the evaluation does not show the expected result (e.g. a glob still includes a file).
 static partial class Editor
 {
-    const string Rejected = "Change rolled back: the MSBuild re-evaluation did not show the expected result.";
+    static string Rejected => L.T("Change rolled back: the MSBuild re-evaluation did not show the expected result.");
     // Where one solution configuration/platform maps in a project: project configuration, project platform, Build and Deploy.
     record struct Row(string Type, string Platform, bool Build, bool Deploy);
 
@@ -37,7 +37,7 @@ static partial class Editor
     {
         CheckName(name);
         if (!Path.GetExtension(from).Equals(Path.GetExtension(name), StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Enter a simple name that keeps the same extension.");
+            throw new ArgumentException(L.T("Enter a simple name that keeps the same extension."));
         return Path.Combine(Path.GetDirectoryName(from)!, name!);
     }
 
@@ -47,7 +47,7 @@ static partial class Editor
     {
         if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             name.IndexOfAny(['/', '\\', ';', '%', '$', '@', '*', '?', '"', '|']) >= 0 || name != name.Trim() || name.EndsWith('.'))
-            throw new ArgumentException("Enter a simple name without reserved characters.");
+            throw new ArgumentException(L.T("Enter a simple name without reserved characters."));
     }
 
     // Default item type (Build Action) of a file added to a project, as chosen by Visual Studio.
@@ -74,14 +74,14 @@ static partial class Editor
 
     // The files targeted by a request: `Files`, or the single `File`.
     static IEnumerable<string> Files(Request request) =>
-        request.Files ?? (request.File != null ? [request.File] : throw new ArgumentException("No file was specified."));
+        request.Files ?? (request.File != null ? [request.File] : throw new ArgumentException(L.T("No file was specified.")));
 
     // Path of `path` relative to `root`; rejects paths outside `root`.
     static string Under(string root, string path)
     {
         var relative = Path.GetRelativePath(root, path);
         if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar))
-            throw new InvalidOperationException($"This operation only applies to items in the project folder, but \"{path}\" is outside it.");
+            throw new InvalidOperationException(L.T("This operation only applies to items in the project folder, but \"{0}\" is outside it.", path));
         return relative;
     }
 
@@ -92,7 +92,7 @@ static partial class Editor
     {
         var path = Path.GetFullPath(request.Solution);
         if (Path.GetExtension(path).ToLowerInvariant() is not (".sln" or ".slnx"))
-            throw new ArgumentException("Choose the .sln or .slnx extension.");
+            throw new ArgumentException(L.T("Choose the .sln or .slnx extension."));
         CheckName(Path.GetFileName(path));
         var model = new SolutionModel();
         model.AddBuildType("Debug");
@@ -141,7 +141,7 @@ static partial class Editor
             var actual = Table(model, project);
             foreach (var (key, row) in table)
                 if (!actual.TryGetValue(key, out var value) || value != row)
-                    throw new InvalidOperationException($"The configuration mapping of \"{project.FilePath}\" for {key.Type}|{key.Platform} could not be applied.");
+                    throw new InvalidOperationException(L.T("The configuration mapping of \"{0}\" for {1}|{2} could not be applied.", project.FilePath, key.Type, key.Platform));
         }
     }
 
@@ -208,9 +208,9 @@ static partial class Editor
         var name = CheckConfigurationName(request.Name);
         var existing = platform ? model.Platforms : model.BuildTypes;
         if (existing.Any(v => ConfigurationPair.DisplayPlatform(v).Equals(ConfigurationPair.DisplayPlatform(name), StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException($"\"{name}\" already exists.");
+            throw new InvalidOperationException(L.T("\"{0}\" already exists.", name));
         if (request.Source != null && !existing.Contains(request.Source))
-            throw new InvalidOperationException("The configuration or platform to copy settings from was not found.");
+            throw new InvalidOperationException(L.T("The configuration or platform to copy settings from was not found."));
         var tables = model.SolutionProjects.ToDictionary(p => p, p => Table(model, p));
         if (platform) model.AddPlatform(name);
         else model.AddBuildType(name);
@@ -260,11 +260,11 @@ static partial class Editor
     static void RenameDimension(Solution solution, Request request, bool platform)
     {
         var model = solution.Model;
-        var from = request.Source ?? throw new ArgumentException("No current name was specified.");
+        var from = request.Source ?? throw new ArgumentException(L.T("No current name was specified."));
         var to = CheckConfigurationName(request.Name);
         var existing = platform ? model.Platforms : model.BuildTypes;
-        if (!existing.Contains(from)) throw new InvalidOperationException("The solution configuration or platform was not found.");
-        if (existing.Contains(to)) throw new InvalidOperationException($"\"{to}\" already exists.");
+        if (!existing.Contains(from)) throw new InvalidOperationException(L.T("The solution configuration or platform was not found."));
+        if (existing.Contains(to)) throw new InvalidOperationException(L.T("\"{0}\" already exists.", to));
         var tables = model.SolutionProjects.ToDictionary(p => p, p => Table(model, p).ToDictionary(
             e => platform ? (e.Key.Type, e.Key.Platform == from ? to : e.Key.Platform) : (e.Key.Type == from ? to : e.Key.Type, e.Key.Platform),
             e => e.Value));
@@ -286,8 +286,8 @@ static partial class Editor
     {
         var model = solution.Model;
         var existing = platform ? model.Platforms : model.BuildTypes;
-        if (name == null || !existing.Contains(name)) throw new InvalidOperationException("The solution configuration or platform was not found.");
-        if (existing.Count == 1) throw new InvalidOperationException("A solution must keep at least one configuration and one platform.");
+        if (name == null || !existing.Contains(name)) throw new InvalidOperationException(L.T("The solution configuration or platform was not found."));
+        if (existing.Count == 1) throw new InvalidOperationException(L.T("A solution must keep at least one configuration and one platform."));
         var tables = model.SolutionProjects.ToDictionary(p => p, p => Table(model, p)
             .Where(e => (platform ? e.Key.Platform : e.Key.Type) != name).ToDictionary(e => e.Key, e => e.Value));
         if (platform) model.RemovePlatform(name);
@@ -345,7 +345,7 @@ static partial class Editor
         {
             if (state.GetValueOrDefault(project) == 2) return;
             if (state.GetValueOrDefault(project) == 1)
-                throw new InvalidOperationException($"A dependency cycle was detected involving {project.ActualDisplayName}.");
+                throw new InvalidOperationException(L.T("A dependency cycle was detected involving {0}.", project.ActualDisplayName));
             state[project] = 1;
             foreach (var next in graph[project]) Visit(next);
             state[project] = 2;
@@ -377,11 +377,11 @@ static partial class Editor
     static async Task AddProjects(Solution solution, Request request, SolutionFolderModel? folder)
     {
         var model = solution.Model;
-        foreach (var path in request.Files ?? [request.Project ?? throw new ArgumentException("No project was specified.")])
+        foreach (var path in request.Files ?? [request.Project ?? throw new ArgumentException(L.T("No project was specified."))])
         {
             if (!Solution.Supported(path) || !File.Exists(path) ||
                 model.SolutionProjects.Any(p => Solution.Paths.Equals(solution.FullPath(p), path)))
-                throw new InvalidOperationException($"The project \"{path}\" is not supported, was not found, or is already in the solution.");
+                throw new InvalidOperationException(L.T("The project \"{0}\" is not supported, was not found, or is already in the solution.", path));
             var added = model.AddProject(Path.GetRelativePath(solution.Directory, path), folder: folder);
             try
             {
@@ -400,7 +400,7 @@ static partial class Editor
         var changes = new Changes();
         var model = solution.Model;
         var folder = request.Folder == null || ProjectActions.Contains(request.Action) ? null : model.FindFolder(request.Folder)
-            ?? throw new InvalidOperationException("The solution folder was not found.");
+            ?? throw new InvalidOperationException(L.T("The solution folder was not found."));
         switch (request.Action)
         {
             case "addProject":
@@ -411,22 +411,22 @@ static partial class Editor
             {
                 CheckName(request.Name);
                 var path = (folder?.Path ?? "/") + request.Name + "/";
-                if (model.FindFolder(path) != null) throw new InvalidOperationException("A solution folder with this name already exists.");
+                if (model.FindFolder(path) != null) throw new InvalidOperationException(L.T("A solution folder with this name already exists."));
                 model.AddFolder(path);
                 break;
             }
             case "renameFolder":
             {
-                if (folder == null) throw new ArgumentException("No folder was specified.");
+                if (folder == null) throw new ArgumentException(L.T("No folder was specified."));
                 CheckName(request.Name);
                 var path = (folder.Parent?.Path ?? "/") + request.Name + "/";
-                if (model.FindFolder(path) != null) throw new InvalidOperationException("A solution folder with this name already exists.");
+                if (model.FindFolder(path) != null) throw new InvalidOperationException(L.T("A solution folder with this name already exists."));
                 folder.Name = request.Name!;
                 break;
             }
             case "removeFolder":
             {
-                if (folder == null) throw new ArgumentException("No folder was specified.");
+                if (folder == null) throw new ArgumentException(L.T("No folder was specified."));
                 // Like Visual Studio, removing a solution folder also removes the projects it contains from the solution.
                 var folders = Descendants(model, folder).ToList();
                 foreach (var project in model.SolutionProjects.Where(p => p.Parent != null && folders.Contains(p.Parent)).ToList())
@@ -436,13 +436,13 @@ static partial class Editor
             }
             case "moveFolder":
             {
-                if (folder == null) throw new ArgumentException("No folder was specified.");
+                if (folder == null) throw new ArgumentException(L.T("No folder was specified."));
                 var parent = request.Destination == null ? null : model.FindFolder(request.Destination)
-                    ?? throw new InvalidOperationException("The destination folder was not found.");
+                    ?? throw new InvalidOperationException(L.T("The destination folder was not found."));
                 if (parent != null && parent.Path.StartsWith(folder.Path, StringComparison.Ordinal))
-                    throw new InvalidOperationException("A folder cannot be moved into itself.");
+                    throw new InvalidOperationException(L.T("A folder cannot be moved into itself."));
                 if (model.FindFolder((parent?.Path ?? "/") + folder.Name + "/") != null)
-                    throw new InvalidOperationException("A folder with the same name already exists at this location.");
+                    throw new InvalidOperationException(L.T("A folder with the same name already exists at this location."));
                 folder.MoveToFolder(parent);
                 break;
             }
@@ -451,17 +451,17 @@ static partial class Editor
                 var target = folder ?? model.FindFolder("/Solution Items/") ?? model.AddFolder("/Solution Items/");
                 foreach (var file in Files(request))
                 {
-                    if (!File.Exists(file)) throw new FileNotFoundException($"The file \"{file}\" was not found.");
+                    if (!File.Exists(file)) throw new FileNotFoundException(L.T("The file \"{0}\" was not found.", file));
                     var relative = Path.GetRelativePath(solution.Directory, file);
                     if ((target.Files ?? []).Any(f => Solution.Paths.Equals(Solution.Resolve(solution.Directory, f), file)))
-                        throw new InvalidOperationException($"\"{file}\" is already a solution item of this folder.");
+                        throw new InvalidOperationException(L.T("\"{0}\" is already a solution item of this folder.", file));
                     target.AddFile(relative);
                 }
                 break;
             }
             case "removeSolutionItem":
             {
-                if (folder == null) throw new ArgumentException("No folder was specified.");
+                if (folder == null) throw new ArgumentException(L.T("No folder was specified."));
                 var removed = false;
                 foreach (var file in (folder.Files ?? []).ToArray())
                     if (Files(request).Any(f => Solution.Paths.Equals(Solution.Resolve(solution.Directory, file), f)))
@@ -469,7 +469,7 @@ static partial class Editor
                         folder.RemoveFile(file);
                         removed = true;
                     }
-                if (!removed) throw new InvalidOperationException("The solution item was not found.");
+                if (!removed) throw new InvalidOperationException(L.T("The solution item was not found."));
                 break;
             }
             case "addConfiguration": await AddDimension(solution, request, changes, false); break;
@@ -484,10 +484,10 @@ static partial class Editor
                 var destination = request.Destination ?? Path.ChangeExtension(solution.FilePath, ".slnx");
                 if (!solution.FilePath.EndsWith(".sln", StringComparison.OrdinalIgnoreCase) ||
                     !destination.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("Migration converts a .sln solution to .slnx.");
+                    throw new InvalidOperationException(L.T("Migration converts a .sln solution to .slnx."));
                 // The .sln was read with errors (damaged format), so the model may not reflect the file.
                 if (model.SerializerExtension?.Tarnished == true)
-                    throw new InvalidDataException("Repair the solution in Visual Studio before migrating it.");
+                    throw new InvalidDataException(L.T("Repair the solution in Visual Studio before migrating it."));
                 var bytes = await Solution.Serialize(destination, model);
                 var check = await Solution.Parse(destination, bytes);
                 var copy = new Solution(destination, bytes, check, null, null, null, null);
@@ -498,35 +498,35 @@ static partial class Editor
                 {
                     static bool SameSet(IEnumerable<string> a, IEnumerable<string> b) =>
                         a.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(b);
-                    if (projects.Count != model.SolutionProjects.Count) return $"{model.SolutionProjects.Count} projects → {projects.Count}";
+                    if (projects.Count != model.SolutionProjects.Count) return L.T("{0} projects → {1}", model.SolutionProjects.Count, projects.Count);
                     if (!SameSet(model.BuildTypes, check.BuildTypes))
-                        return $"configurations {string.Join(", ", model.BuildTypes)} → {string.Join(", ", check.BuildTypes)}";
+                        return L.T("configurations {0} → {1}", string.Join(", ", model.BuildTypes), string.Join(", ", check.BuildTypes));
                     if (!SameSet(model.Platforms.Select(ConfigurationPair.DisplayPlatform), check.Platforms.Select(ConfigurationPair.DisplayPlatform)))
-                        return $"platforms {string.Join(", ", model.Platforms)} → {string.Join(", ", check.Platforms)}";
+                        return L.T("platforms {0} → {1}", string.Join(", ", model.Platforms), string.Join(", ", check.Platforms));
                     foreach (var p in model.SolutionProjects)
                     {
                         var name = Path.GetFileNameWithoutExtension(p.FilePath);
-                        if (!projects.TryGetValue(solution.FullPath(p), out var saved)) return $"project {name} is missing";
-                        if (p.Parent?.Path != saved.Parent?.Path) return $"folder of {name}: {p.Parent?.Path ?? "/"} → {saved.Parent?.Path ?? "/"}";
+                        if (!projects.TryGetValue(solution.FullPath(p), out var saved)) return L.T("project {0} is missing", name);
+                        if (p.Parent?.Path != saved.Parent?.Path) return L.T("folder of {0}: {1} → {2}", name, p.Parent?.Path ?? "/", saved.Parent?.Path ?? "/");
                         foreach (var t in model.BuildTypes)
                         foreach (var pl in model.Platforms)
                             if (Normalize(p.GetProjectConfiguration(t, pl)) is var before && Normalize(saved.GetProjectConfiguration(t, pl)) is var after &&
                                 before != after)
-                                return $"{name} in {t}|{pl}: {before} → {after}";
+                                return L.T("{0} in {1}|{2}: {3} → {4}", name, t, pl, before, after);
                     }
                     return null;
                 }
                 if (Difference() is { } difference)
-                    throw new InvalidDataException($"Migration refused: the converted solution differs from the original one ({difference}).");
+                    throw new InvalidDataException(L.T("Migration refused: the converted solution differs from the original one ({0}).", difference));
                 changes.Create(destination, bytes);
                 await changes.Commit();
                 return new { path = destination };
             }
             case "saveFilter":
             {
-                var destination = request.Destination ?? throw new ArgumentException("No solution filter file was specified.");
+                var destination = request.Destination ?? throw new ArgumentException(L.T("No solution filter file was specified."));
                 if (!destination.EndsWith(".slnf", StringComparison.OrdinalIgnoreCase))
-                    throw new ArgumentException("A solution filter file must have the .slnf extension.");
+                    throw new ArgumentException(L.T("A solution filter file must have the .slnf extension."));
                 var projects = (request.Projects ?? []).ToList();
                 // Throws if a project is not part of the solution.
                 foreach (var project in projects) solution.Project(project);
@@ -570,14 +570,14 @@ static partial class Editor
             {
                 var scope = request.Scope ?? solution.Active;
                 if (!model.BuildTypes.Contains(scope.ConfigurationName) || !model.Platforms.Contains(scope.Platform))
-                    throw new InvalidOperationException("The solution configuration was not found.");
+                    throw new InvalidOperationException(L.T("The solution configuration was not found."));
                 var table = Table(model, entry);
                 var row = table[(scope.ConfigurationName, scope.Platform)];
                 if (request.Mapping is { } mapping)
                 {
                     var choices = await Choices(solution, entry);
                     if (choices != null && !choices.Contains(mapping) || choices == null && Solution.Supported(path) && File.Exists(path))
-                        throw new InvalidOperationException("This project configuration is not available.");
+                        throw new InvalidOperationException(L.T("This project configuration is not available."));
                     row = row with { Type = mapping.ConfigurationName, Platform = mapping.Platform };
                 }
                 if (request.Flag is { } build) row = row with { Build = build };
@@ -595,7 +595,7 @@ static partial class Editor
             case "renameProject":
             {
                 var to = Destination(path, request.Name);
-                if (!Solution.Supported(path)) throw new InvalidOperationException("This project type is not supported.");
+                if (!Solution.Supported(path)) throw new InvalidOperationException(L.T("This project type is not supported."));
                 // Update the ProjectReferences of the other projects before moving the file.
                 await Repath(solution, changes, full => Solution.Paths.Equals(full, path) ? to : null, true, Path.GetFileName(path), path);
                 solution.RenameItem(path, to);
@@ -610,21 +610,21 @@ static partial class Editor
             case "setDependencies":
             {
                 var targets = (request.Projects ?? []).Select(solution.Project).Distinct().ToList();
-                if (targets.Contains(entry)) throw new InvalidOperationException("A project cannot depend on itself.");
+                if (targets.Contains(entry)) throw new InvalidOperationException(L.T("A project cannot depend on itself."));
                 // The list replaces the current dependencies: clear them first so that the cycle check ignores them.
                 foreach (var dependency in (entry.Dependencies ?? []).ToList()) entry.RemoveDependency(dependency);
                 var graph = await Graph(solution);
                 foreach (var target in targets)
                 {
                     if (Reaches(graph, target, entry))
-                        throw new InvalidOperationException($"Circular dependency: {target.ActualDisplayName} already depends on {entry.ActualDisplayName}.");
+                        throw new InvalidOperationException(L.T("Circular dependency: {0} already depends on {1}.", target.ActualDisplayName, entry.ActualDisplayName));
                     entry.AddDependency(target);
                     graph[entry].Add(target);
                 }
                 break;
             }
             default:
-                throw new ArgumentException("Unknown operation.");
+                throw new ArgumentException(L.T("Unknown operation."));
         }
     }
 
@@ -654,7 +654,7 @@ static partial class Editor
                 // Nothing to rewrite in the project file itself: make sure the reference does not come from an import.
                 var evaluated = await Evaluation.Read(solution, entry, ignoreFramework: true);
                 if (evaluated.References.Any(r => r.Kind == "ProjectReference" && r.Path != null && map(r.Path) != null))
-                    throw new InvalidOperationException($"\"{path}\" references this project through an imported file; update that reference manually.");
+                    throw new InvalidOperationException(L.T("\"{0}\" references this project through an imported file; update that reference manually.", path));
             }
             if (!project && File.Exists(path + ".filters"))
             {
@@ -716,7 +716,7 @@ static partial class Editor
         var target = Evaluation.EditTarget(project);
         var root = Path.GetDirectoryName(target)!;
         var before = await Evaluation.Read(solution, entry, extra: request.Property);
-        if (before.Engine == "folder") throw new InvalidOperationException("This project type is read-only.");
+        if (before.Engine == "folder") throw new InvalidOperationException(L.T("This project type is read-only."));
         var cpp = before.Language == "cpp";
         var changes = new Changes();
         ProjectXml? xmlValue = null, filtersValue = null;
@@ -732,10 +732,10 @@ static partial class Editor
             {
                 var files = Files(request).ToList();
                 var pending = files.Where(f => !Has(before, f)).ToList();
-                if (pending.Count == 0) throw new InvalidOperationException("The item is already included by MSBuild.");
+                if (pending.Count == 0) throw new InvalidOperationException(L.T("The item is already included by MSBuild."));
                 foreach (var file in pending)
                 {
-                    if (!File.Exists(file)) throw new FileNotFoundException($"The file \"{file}\" was not found.");
+                    if (!File.Exists(file)) throw new FileNotFoundException(L.T("The file \"{0}\" was not found.", file));
                     var type = request.Item ?? ItemType(project, file);
                     // Add as Link: the file stays where it is and is shown in the `Link` folder (the project root when empty).
                     var metadata = request.Link is { } link
@@ -750,7 +750,7 @@ static partial class Editor
             }
             case "createFile":
             {
-                var file = request.File ?? throw new ArgumentException("No file was specified.");
+                var file = request.File ?? throw new ArgumentException(L.T("No file was specified."));
                 Under(root, file);
                 CheckName(Path.GetFileName(file));
                 var missing = new Stack<string>();
@@ -774,7 +774,7 @@ static partial class Editor
                 var files = Files(request).ToList();
                 foreach (var file in files)
                 {
-                    if (!Has(before, file)) throw new InvalidOperationException("The item is not part of the project.");
+                    if (!Has(before, file)) throw new InvalidOperationException(L.T("The item is not part of the project."));
                     Xml().Forget(full => Solution.Paths.Equals(full, file));
                     if (cpp && File.Exists(project + ".filters")) FiltersXml().Forget(full => Solution.Paths.Equals(full, file));
                 }
@@ -799,10 +799,10 @@ static partial class Editor
             }
             case "renameFile":
             {
-                var file = request.File ?? throw new ArgumentException("No file was specified.");
+                var file = request.File ?? throw new ArgumentException(L.T("No file was specified."));
                 Under(root, file);
                 if (Solution.Supported(file) || Path.GetExtension(file).ToLowerInvariant() is ".sln" or ".slnx" or ".slnf" or ".props" or ".targets")
-                    throw new InvalidOperationException("Only local project files can be renamed here (not projects, solutions, .props or .targets files).");
+                    throw new InvalidOperationException(L.T("Only local project files can be renamed here (not projects, solutions, .props or .targets files)."));
                 var destination = Destination(file, request.Name);
                 // The paths in every project of the solution, the DependentUpon of nested files (e.g. Form1.Designer.cs)
                 // and matching solution items follow the rename.
@@ -824,23 +824,23 @@ static partial class Editor
                 // Moving inside the project rewrites the item paths in place. Copying, or moving to another project (the
                 // source project then forgets the items), includes the files in the receiving project afterwards.
                 var copy = request.Action == "copyFiles";
-                var destination = request.Destination ?? throw new ArgumentException("No destination was specified.");
+                var destination = request.Destination ?? throw new ArgumentException(L.T("No destination was specified."));
                 var receiver = request.Target == null ? entry : solution.Project(request.Target);
                 var receiverPath = solution.FullPath(receiver);
                 var receiverRoot = Path.GetDirectoryName(Evaluation.EditTarget(receiverPath))!;
-                if (!Directory.Exists(destination)) throw new DirectoryNotFoundException($"The folder \"{destination}\" was not found.");
+                if (!Directory.Exists(destination)) throw new DirectoryNotFoundException(L.T("The folder \"{0}\" was not found.", destination));
                 Under(receiverRoot, destination);
                 var moved = new List<(string From, string To, string Kind)>();
                 var opened = new Dictionary<string, ProjectXml>(Solution.Paths);
                 foreach (var source in Files(request).Select(Path.TrimEndingDirectorySeparator))
                 {
-                    if (!Path.Exists(source)) throw new FileNotFoundException($"The item \"{source}\" was not found.");
+                    if (!Path.Exists(source)) throw new FileNotFoundException(L.T("The item \"{0}\" was not found.", source));
                     var to = copy ? Unique(destination, Path.GetFileName(source)) : Path.Combine(destination, Path.GetFileName(source));
                     if (!copy && Solution.Paths.Equals(to, source)) continue;
                     if (ProjectXml.Under(destination, source, source) != null)
-                        throw new InvalidOperationException("A folder cannot be placed inside itself.");
+                        throw new InvalidOperationException(L.T("A folder cannot be placed inside itself."));
                     if (Directory.Exists(source) && solution.Model.SolutionProjects.Any(p => ProjectXml.Under(solution.FullPath(p), source, source) != null))
-                        throw new InvalidOperationException("This folder contains a project of the solution.");
+                        throw new InvalidOperationException(L.T("This folder contains a project of the solution."));
                     foreach (var file in Expand(source))
                     {
                         var moved_to = ProjectXml.Under(file, source, to)!;
@@ -902,11 +902,11 @@ static partial class Editor
             }
             case "createFolder":
             {
-                var directory = Path.TrimEndingDirectorySeparator(request.Destination ?? throw new ArgumentException("No folder was specified."));
+                var directory = Path.TrimEndingDirectorySeparator(request.Destination ?? throw new ArgumentException(L.T("No folder was specified.")));
                 Under(root, directory);
                 CheckName(Path.GetFileName(directory));
-                if (Path.Exists(directory)) throw new IOException($"The folder \"{directory}\" already exists.");
-                if (!Directory.Exists(Path.GetDirectoryName(directory))) throw new DirectoryNotFoundException("The parent folder was not found.");
+                if (Path.Exists(directory)) throw new IOException(L.T("The folder \"{0}\" already exists.", directory));
+                if (!Directory.Exists(Path.GetDirectoryName(directory))) throw new DirectoryNotFoundException(L.T("The parent folder was not found."));
                 changes.CreateDirectory(directory);
                 // A Folder item keeps an empty folder visible in .NET projects; C++ projects use filters instead.
                 if (!cpp)
@@ -918,13 +918,13 @@ static partial class Editor
             }
             case "renameDirectory":
             {
-                var directory = Path.TrimEndingDirectorySeparator(request.File ?? throw new ArgumentException("No folder was specified."));
+                var directory = Path.TrimEndingDirectorySeparator(request.File ?? throw new ArgumentException(L.T("No folder was specified.")));
                 Under(root, directory);
                 CheckName(request.Name);
-                if (!Directory.Exists(directory)) throw new DirectoryNotFoundException($"The folder \"{directory}\" was not found.");
+                if (!Directory.Exists(directory)) throw new DirectoryNotFoundException(L.T("The folder \"{0}\" was not found.", directory));
                 var to = Path.Combine(Path.GetDirectoryName(directory)!, request.Name!);
                 if (solution.Model.SolutionProjects.Any(p => ProjectXml.Under(solution.FullPath(p), directory, directory) != null))
-                    throw new InvalidOperationException("This folder contains a project of the solution. Rename it outside Dr.Love.");
+                    throw new InvalidOperationException(L.T("This folder contains a project of the solution. Rename it outside Dr.Love."));
                 await Repath(solution, changes, full => ProjectXml.Under(full, directory, to), false, Path.GetFileName(directory));
                 if (solution.RenameItem(directory, to)) await solution.Save(changes);
                 changes.Move(directory, to);
@@ -936,31 +936,31 @@ static partial class Editor
             }
             case "createFilter":
             {
-                if (!cpp) throw new InvalidOperationException("Filters are only available in C++ projects.");
+                if (!cpp) throw new InvalidOperationException(L.T("Filters are only available in C++ projects."));
                 CheckName(request.Name);
                 var path = string.IsNullOrEmpty(request.Folder) ? request.Name! : request.Folder.TrimEnd('/') + "/" + request.Name;
                 if (before.Filters.Any(f => f.Equals(path, StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("This filter already exists.");
+                    throw new InvalidOperationException(L.T("This filter already exists."));
                 FiltersXml().AddFilter(path);
                 done = e => e.Filters.Any(f => f.Equals(path, StringComparison.OrdinalIgnoreCase));
                 break;
             }
             case "renameFilter":
             {
-                if (!cpp || request.Folder == null) throw new InvalidOperationException("No C++ filter was specified.");
+                if (!cpp || request.Folder == null) throw new InvalidOperationException(L.T("No C++ filter was specified."));
                 CheckName(request.Name);
                 var parent = request.Folder.Contains('/') ? request.Folder[..request.Folder.LastIndexOf('/')] + "/" : "";
                 var path = parent + request.Name;
                 if (before.Filters.Any(f => f.Equals(path, StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("This filter already exists.");
-                if (!FiltersXml().RenameFilter(request.Folder, path)) throw new InvalidOperationException("The filter was not found.");
+                    throw new InvalidOperationException(L.T("This filter already exists."));
+                if (!FiltersXml().RenameFilter(request.Folder, path)) throw new InvalidOperationException(L.T("The filter was not found."));
                 done = e => !e.Files.Any(f => f.LogicalPath.StartsWith(request.Folder + "/", StringComparison.OrdinalIgnoreCase));
                 break;
             }
             case "removeFilter":
             {
-                if (!cpp || request.Folder == null) throw new InvalidOperationException("No C++ filter was specified.");
-                if (!FiltersXml().RemoveFilter(request.Folder)) throw new InvalidOperationException("The filter was not found.");
+                if (!cpp || request.Folder == null) throw new InvalidOperationException(L.T("No C++ filter was specified."));
+                if (!FiltersXml().RemoveFilter(request.Folder)) throw new InvalidOperationException(L.T("The filter was not found."));
                 // Removing a filter keeps its files in the project.
                 var count = before.Files.Count(f => f.Kind != "Folder");
                 done = e => e.Files.Count(f => f.Kind != "Folder") == count &&
@@ -969,7 +969,7 @@ static partial class Editor
             }
             case "setFilter":
             {
-                if (!cpp) throw new InvalidOperationException("Filters are only available in C++ projects.");
+                if (!cpp) throw new InvalidOperationException(L.T("Filters are only available in C++ projects."));
                 var filter = string.IsNullOrEmpty(request.Folder) ? null : request.Folder;
                 if (filter != null && !before.Filters.Any(f => f.Equals(filter, StringComparison.OrdinalIgnoreCase)))
                     FiltersXml().AddFilter(filter);
@@ -983,13 +983,13 @@ static partial class Editor
             }
             case "setItemType":
             {
-                var type = request.Item ?? throw new ArgumentException("No item type was specified.");
-                if (!Evaluation.FileTypes.Contains(type) || type == "Folder") throw new ArgumentException("This Build Action is not supported.");
+                var type = request.Item ?? throw new ArgumentException(L.T("No item type was specified."));
+                if (!Evaluation.FileTypes.Contains(type) || type == "Folder") throw new ArgumentException(L.T("This Build Action is not supported."));
                 var files = Files(request).ToList();
                 foreach (var file in files)
                 {
                     var current = kinds(file);
-                    if (current.Count == 0) throw new InvalidOperationException("The item is not part of the project.");
+                    if (current.Count == 0) throw new InvalidOperationException(L.T("The item is not part of the project."));
                     foreach (var kind in current.Where(k => k != type))
                     {
                         // No literal element to retype (e.g. the item comes from a glob): remove it from its type and include it in the new one.
@@ -1011,17 +1011,17 @@ static partial class Editor
                 // C++ projects exclude a file with ExcludedFromBuild metadata; .NET projects with a Remove item conditioned on
                 // the configuration, which is why an excluded file (no longer evaluated) falls back to its default item type.
                 var exclude = request.Action == "excludeFromConfiguration";
-                var name = exclude ? "ExcludedFromBuild" : request.Metadata ?? throw new ArgumentException("No metadata name was specified.");
-                if (!EditableMetadata.Contains(name)) throw new ArgumentException("This metadata is not supported.");
+                var name = exclude ? "ExcludedFromBuild" : request.Metadata ?? throw new ArgumentException(L.T("No metadata name was specified."));
+                if (!EditableMetadata.Contains(name)) throw new ArgumentException(L.T("This metadata is not supported."));
                 var scope = request.Scope;
-                if (exclude && scope == null) throw new ArgumentException("No configuration was specified.");
+                if (exclude && scope == null) throw new ArgumentException(L.T("No configuration was specified."));
                 var condition = scope?.Condition();
                 var value = exclude ? (request.Flag == false ? null : "true") : string.IsNullOrEmpty(request.Value) ? null : request.Value;
                 var files = Files(request).ToList();
                 foreach (var file in files)
                 foreach (var kind in kinds(file).DefaultIfEmpty(exclude && !cpp ? ItemType(project, file) : ""))
                 {
-                    if (kind.Length == 0) throw new InvalidOperationException("The item is not part of the project.");
+                    if (kind.Length == 0) throw new InvalidOperationException(L.T("The item is not part of the project."));
                     if (exclude && !cpp)
                     {
                         if (request.Flag == false) Xml().RemoveConditional(kind, "Remove", file, condition!);
@@ -1043,14 +1043,14 @@ static partial class Editor
             }
             case "setProperty":
             {
-                var name = request.Property ?? throw new ArgumentException("No property name was specified.");
-                if (!PropertyName().IsMatch(name)) throw new ArgumentException("The MSBuild property name is invalid.");
+                var name = request.Property ?? throw new ArgumentException(L.T("No property name was specified."));
+                if (!PropertyName().IsMatch(name)) throw new ArgumentException(L.T("The MSBuild property name is invalid."));
                 var value = request.Value;
                 var condition = request.Scope?.Condition();
                 // `Kind` names an item definition (e.g. ClCompile) whose default metadata is edited instead of a property.
                 if (request.Kind is { } definition)
                 {
-                    if (!cpp || !Evaluation.DefinitionMetadata.ContainsKey(definition)) throw new ArgumentException("This item definition is not supported.");
+                    if (!cpp || !Evaluation.DefinitionMetadata.ContainsKey(definition)) throw new ArgumentException(L.T("This item definition is not supported."));
                     Xml().SetDefinition(definition, name, value, condition);
                 }
                 else if (cpp && CppGlobals.Contains(name))
@@ -1079,12 +1079,12 @@ static partial class Editor
             }
             case "addReference":
             {
-                var file = request.File ?? throw new ArgumentException("No project was specified.");
+                var file = request.File ?? throw new ArgumentException(L.T("No project was specified."));
                 if (before.References.Any(r => r.Kind == "ProjectReference" && Solution.Paths.Equals(r.Path, file)))
-                    throw new InvalidOperationException("The item is already included by MSBuild.");
+                    throw new InvalidOperationException(L.T("The item is already included by MSBuild."));
                 var referenced = solution.Project(file);
                 var graph = await Graph(solution);
-                if (Reaches(graph, referenced, entry)) throw new InvalidOperationException("This reference would create a dependency cycle.");
+                if (Reaches(graph, referenced, entry)) throw new InvalidOperationException(L.T("This reference would create a dependency cycle."));
                 // Like Visual Studio, record the referenced project's GUID when it declares one.
                 Guid? id = null;
                 try { id = new ProjectXml(file).GuidValue; }
@@ -1099,17 +1099,17 @@ static partial class Editor
                 // are compared without version or culture).
                 var kind = request.Kind ?? "ProjectReference";
                 var identity = kind is "ProjectReference" or "Analyzer" ? request.File : request.Name;
-                if (identity == null) throw new ArgumentException("No reference was specified.");
+                if (identity == null) throw new ArgumentException(L.T("No reference was specified."));
                 bool Present(Evaluation e) => e.References.Any(r => r.Kind == kind && (kind is "ProjectReference" or "Analyzer"
                     ? Solution.Paths.Equals(r.Path, identity)
                     : r.Name.Split(',')[0].Trim().Equals(identity.Split(',')[0].Trim(), StringComparison.OrdinalIgnoreCase)));
-                if (!Present(before)) throw new InvalidOperationException("The item is not part of the project.");
+                if (!Present(before)) throw new InvalidOperationException(L.T("The item is not part of the project."));
                 Xml().ForgetReference(kind, identity);
                 // A reference still present is defined outside the project file: path-based ones can be cancelled with a Remove item.
                 after = () => Ensure(solution, entry, e => !Present(e), (_, xml, _) =>
                 {
                     if (kind is "ProjectReference" or "Analyzer") xml.Append(kind, "Remove", identity);
-                    else throw new InvalidOperationException($"The reference \"{identity}\" is defined outside the project; remove it manually.");
+                    else throw new InvalidOperationException(L.T("The reference \"{0}\" is defined outside the project; remove it manually.", identity));
                 });
                 break;
             }
@@ -1117,13 +1117,13 @@ static partial class Editor
             {
                 var file = request.File;
                 var name = request.Name ?? (file == null ? null : Path.GetFileNameWithoutExtension(file))
-                    ?? throw new ArgumentException("No assembly was specified.");
+                    ?? throw new ArgumentException(L.T("No assembly was specified."));
                 if (before.References.Any(r => r.Kind == "Reference" && r.Name.Split(',')[0].Trim().Equals(name, StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("This reference already exists.");
+                    throw new InvalidOperationException(L.T("This reference already exists."));
                 var metadata = new Dictionary<string, string>();
                 if (file != null)
                 {
-                    if (!File.Exists(file)) throw new FileNotFoundException($"The assembly \"{file}\" was not found.");
+                    if (!File.Exists(file)) throw new FileNotFoundException(L.T("The assembly \"{0}\" was not found.", file));
                     metadata["HintPath"] = Xml().Relative(file);
                 }
                 Xml().AppendReference("Reference", name, metadata);
@@ -1132,9 +1132,9 @@ static partial class Editor
             }
             case "addFrameworkReference":
             {
-                var name = request.Name ?? throw new ArgumentException("No framework was specified.");
+                var name = request.Name ?? throw new ArgumentException(L.T("No framework was specified."));
                 if (before.References.Any(r => r.Kind == "FrameworkReference" && r.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("This reference already exists.");
+                    throw new InvalidOperationException(L.T("This reference already exists."));
                 Xml().AppendReference("FrameworkReference", name, []);
                 done = e => e.References.Any(r => r.Kind == "FrameworkReference" && r.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
                 break;
@@ -1142,11 +1142,11 @@ static partial class Editor
             case "addComReference":
             {
                 // `Value` is the type library GUID, `Metadata` its "major.minor" version and `Kind` its LCID.
-                var name = request.Name ?? throw new ArgumentException("No COM library was specified.");
-                if (!Guid.TryParse(request.Value, out var guid)) throw new ArgumentException("The COM library GUID is invalid.");
+                var name = request.Name ?? throw new ArgumentException(L.T("No COM library was specified."));
+                if (!Guid.TryParse(request.Value, out var guid)) throw new ArgumentException(L.T("The COM library GUID is invalid."));
                 var version = (request.Metadata ?? "1.0").Split('.');
                 if (before.References.Any(r => r.Kind == "COMReference" && r.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("This reference already exists.");
+                    throw new InvalidOperationException(L.T("This reference already exists."));
                 // Same metadata as a COM reference added by Visual Studio.
                 Xml().AppendReference("COMReference", name, new()
                 {
@@ -1157,7 +1157,7 @@ static partial class Editor
                 break;
             }
             default:
-                throw new ArgumentException("Unknown operation.");
+                throw new ArgumentException(L.T("Unknown operation."));
         }
         xmlValue?.Save(changes);
         filtersValue?.Save(changes);

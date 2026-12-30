@@ -27,7 +27,7 @@ class ProjectXml
         shared = file.EndsWith(".projitems", StringComparison.OrdinalIgnoreCase);
         if (root.Name.LocalName != "Project" || document.DocumentType != null ||
             document.Declaration?.Encoding is { } enc && !enc.Equals("utf-8", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"Cannot edit \"{file}\": only UTF-8 XML project files can be modified.");
+            throw new InvalidDataException(L.T("Cannot edit \"{0}\": only UTF-8 XML project files can be modified.", file));
     }
 
     // Opens the .vcxproj.filters file of a C++ project, or stages an empty one when it does not exist yet.
@@ -70,7 +70,7 @@ class ProjectXml
     {
         var relative = Path.GetRelativePath(directory, path);
         if (relative.IndexOfAny([';', '%', '$', '@', '*', '?']) >= 0)
-            throw new InvalidOperationException($"The path \"{relative}\" contains MSBuild special characters and cannot be written literally.");
+            throw new InvalidOperationException(L.T("The path \"{0}\" contains MSBuild special characters and cannot be written literally.", relative));
         if (style != null && style.Contains('/') && !style.Contains('\\')) relative = relative.Replace('\\', '/');
         if (style != null && (style.EndsWith('\\') || style.EndsWith('/'))) relative += style[^1];
         return (shared || style?.StartsWith(ThisDirectory, StringComparison.OrdinalIgnoreCase) == true ? ThisDirectory : "") + relative;
@@ -176,7 +176,7 @@ class ProjectXml
             if (full == null)
             {
                 if (project || attr.Value.Contains(hint, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException($"The computed reference \"{attr.Value}\" in \"{file}\" must be updated manually.");
+                    throw new InvalidOperationException(L.T("The computed reference \"{0}\" in \"{1}\" must be updated manually.", attr.Value, file));
                 continue;
             }
             if (map(full) is not { } target) continue;

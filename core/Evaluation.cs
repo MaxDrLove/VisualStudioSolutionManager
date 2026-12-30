@@ -116,7 +116,7 @@ class Evaluation
         start.CreateNoWindow = true;
         start.RedirectStandardOutput = start.RedirectStandardError = true;
         start.RedirectStandardInput = true;
-        using var process = Process.Start(start) ?? throw new IOException($"Unable to start \"{start.FileName}\".");
+        using var process = Process.Start(start) ?? throw new IOException(L.T("Unable to start \"{0}\".", start.FileName));
         process.StandardInput.Close();
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
@@ -125,7 +125,7 @@ class Evaluation
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            throw new TimeoutException($"{Path.GetFileName(start.FileName)} timed out.");
+            throw new TimeoutException(L.T("{0} timed out.", Path.GetFileName(start.FileName)));
         }
         var result = await stdout;
         var errors = await stderr;
@@ -166,7 +166,7 @@ class Evaluation
     public static async Task<string?> FindNativeMsBuild() => (await instances.Value).FirstOrDefault()?.Path;
 
     public static async Task<string> NativeMsBuild() => await FindNativeMsBuild()
-        ?? throw new InvalidOperationException("Install Visual Studio or Build Tools (MSBuild 17.8 or later), with the C++ tools if needed.");
+        ?? throw new InvalidOperationException(L.T("Install Visual Studio or Build Tools (MSBuild {0} or later), with the C++ tools if needed.", "17.8"));
 
     // Projects that the .NET SDK cannot build use Visual Studio MSBuild when available:
     // C++, legacy (non-SDK) projects and COM references (ResolveComReference fails with MSB4803 under dotnet build).
@@ -215,7 +215,7 @@ class Evaluation
         var all = await instances.Value;
         var candidates = all.Where(i => !cpp || i.Cpp && toolsets!.All(t => HasToolset(i, t))).ToList();
         if (cpp && candidates.Count == 0 && all.Any(i => i.Cpp))
-            return (null, $"no Visual Studio instance provides the C++ platform toolsets {string.Join(", ", toolsets!)}.");
+            return (null, L.T("no Visual Studio instance provides the C++ platform toolsets {0}.", string.Join(", ", toolsets!)));
         if (candidates.Count == 0) return (null, null);
         string version;
         Version? minimum = null;
@@ -232,9 +232,11 @@ class Evaluation
         catch (Exception error) when (error is InvalidOperationException or IOException or TimeoutException) { return (candidates[0].Path, null); }
         if (minimum == null) return (candidates[0].Path, null);
         if (candidates.FirstOrDefault(i => i.Version >= minimum) is { } match) return (match.Path, null);
-        return (null, $"Visual Studio MSBuild {candidates[0].Version} cannot load .NET SDK {version} " +
-            $"(requires MSBuild {minimum} or later{(cpp ? $" with {string.Join(", ", toolsets!)}" : "")}). " +
-            "Update Visual Studio or Build Tools, or pin a compatible SDK in global.json.");
+        return (null, cpp
+            ? L.T("Visual Studio MSBuild {0} cannot load .NET SDK {1} (requires MSBuild {2} or later with {3}). Update Visual Studio or Build Tools, or pin a compatible SDK in global.json.",
+                candidates[0].Version, version, minimum, string.Join(", ", toolsets!))
+            : L.T("Visual Studio MSBuild {0} cannot load .NET SDK {1} (requires MSBuild {2} or later). Update Visual Studio or Build Tools, or pin a compatible SDK in global.json.",
+                candidates[0].Version, version, minimum));
     }
 
     // Global properties Visual Studio passes when it builds a project of the solution.
@@ -262,7 +264,7 @@ class Evaluation
     {
         var file = solution.FullPath(project);
         if (!Solution.Supported(file) || !File.Exists(file))
-            throw new InvalidDataException($"The project \"{file}\" is not supported or cannot be found.");
+            throw new InvalidDataException(L.T("The project \"{0}\" is not supported or cannot be found.", file));
         var nativeBuild = await UsesNativeMsBuild(file);
         var start = new ProcessStartInfo(nativeBuild ? await NativeMsBuildFor(file) : Environment.ProcessPath!)
         {
@@ -391,7 +393,7 @@ class Evaluation
         var import = XDocument.Load(file).Descendants().FirstOrDefault(e => e.Name.LocalName == "Import" &&
             e.Attribute("Project")?.Value.EndsWith(".projitems", StringComparison.OrdinalIgnoreCase) == true);
         var value = import?.Attribute("Project")?.Value.Replace("$(MSBuildThisFileDirectory)", "")
-            ?? throw new InvalidDataException("No .projitems file was found in the shared project.");
+            ?? throw new InvalidDataException(L.T("No .projitems file was found in the shared project."));
         return Solution.Resolve(Path.GetDirectoryName(file)!, value);
     }
 
@@ -406,9 +408,9 @@ class Evaluation
         string? extra = null, ConfigurationPair? configuration = null)
     {
         var file = solution.FullPath(project);
-        if (!Path.Exists(file)) throw new FileNotFoundException($"The project \"{file}\" cannot be found.");
+        if (!Path.Exists(file)) throw new FileNotFoundException(L.T("The project \"{0}\" cannot be found.", file));
         if (!Solution.Supported(file) || Directory.Exists(file))
-            return FolderView(file, "This project type is shown read-only (folder contents).");
+            return FolderView(file, L.T("This project type is shown read-only (folder contents)."));
         var language = LanguageOf(file);
         var target = EditTarget(file);
         var directory = Path.GetDirectoryName(file)!;
@@ -425,14 +427,14 @@ class Evaluation
         }
         catch (Exception error) when (language == "other")
         {
-            return FolderView(file, $"MSBuild evaluation failed; showing the folder contents instead. {error.Message}");
+            return FolderView(file, L.T("MSBuild evaluation failed; showing the folder contents instead. {0}", error.Message));
         }
         string Value(string key) => raw.Properties.GetValueOrDefault(key) ?? "";
         var frameworks = Values(Value("TargetFrameworks"));
         if (frameworks.Length == 0) frameworks = Values(Value("TargetFramework"));
         var selected = ignoreFramework ? null : solution.Framework(file);
         if (selected != null && !frameworks.Contains(selected))
-            throw new InvalidDataException($"Target framework {selected} is not available. Choose another framework for {file}.");
+            throw new InvalidDataException(L.T("Target framework {0} is not available. Choose another framework for {1}.", selected, file));
         if (frameworks.Length > 0 && (selected ?? frameworks[0]) != Value("TargetFramework"))
         {
             globals["TargetFramework"] = selected ?? frameworks[0];
@@ -532,7 +534,7 @@ class Evaluation
         if (assets.Length == 0 || !File.Exists(assets))
         {
             if (packages.Count > 0)
-                evaluation.Issues.Add(new("warning", "NuGet packages are not restored. Run Restore.", null));
+                evaluation.Issues.Add(new("warning", L.T("NuGet packages are not restored. Run Restore."), null));
             return;
         }
         using var document = JsonDocument.Parse(File.ReadAllBytes(assets));
@@ -558,7 +560,7 @@ class Evaluation
         }
         foreach (var package in packages)
             if (!evaluation.Packages.Any(p => p.Name.Equals(package.Name, StringComparison.OrdinalIgnoreCase)))
-                evaluation.Issues.Add(new("warning", $"The package {package.Name} is not restored.", null));
+                evaluation.Issues.Add(new("warning", L.T("The package {0} is not restored.", package.Name), null));
         if (root.TryGetProperty("logs", out var logs))
         foreach (var log in logs.EnumerateArray())
         {
@@ -588,7 +590,7 @@ class Evaluation
                 }
                 catch (Exception error) when (error is JsonException or KeyNotFoundException)
                 {
-                    evaluation.Issues.Add(new("error", $"vcpkg.json is invalid: {error.Message}", manifest));
+                    evaluation.Issues.Add(new("error", L.T("vcpkg.json is invalid: {0}", error.Message), manifest));
                 }
                 return;
             }
@@ -605,11 +607,11 @@ class Evaluation
         {
             if (!reference.Exists)
                 evaluation.Issues.Add(new(reference.Kind == "ProjectReference" ? "error" : "warning",
-                    $"The reference \"{reference.Path}\" ({reference.Kind}) cannot be found.", reference.Path));
+                    L.T("The reference \"{0}\" ({1}) cannot be found.", reference.Path ?? "", reference.Kind), reference.Path));
             else if (reference.Kind == "ProjectReference" && reference.Path != null && !projects.Contains(reference.Path))
-                evaluation.Issues.Add(new("warning", $"The referenced project \"{reference.Path}\" is not part of the solution.", reference.Path));
+                evaluation.Issues.Add(new("warning", L.T("The referenced project \"{0}\" is not part of the solution.", reference.Path), reference.Path));
         }
         foreach (var item in evaluation.Files.Where(f => !f.Exists && f.Kind != "Folder"))
-            evaluation.Issues.Add(new("warning", $"The file \"{item.Path}\" cannot be found.", item.Path));
+            evaluation.Issues.Add(new("warning", L.T("The file \"{0}\" cannot be found.", item.Path), item.Path));
     }
 }

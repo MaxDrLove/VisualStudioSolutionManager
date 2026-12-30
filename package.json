@@ -1,8 +1,8 @@
 {
   "name": "drlove-solution-manager",
-  "displayName": "Dr.Love Solution Manager",
-  "description": "Visual Studio 2026, 2022 and 2019 Solution Explorer for VS Code: .sln/.slnx solutions, C#, VB, F# and C++ projects, configurations, MSBuild builds, debugging, NuGet and vcpkg.",
-  "version": "0.8.0",
+  "displayName": "%extension.displayName%",
+  "description": "%extension.description%",
+  "version": "0.9.0",
   "publisher": "drlove",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -46,10 +46,11 @@
     "workspaceContains:**/*.{sln,slnx,slnf}"
   ],
   "main": "./out/extension.js",
+  "l10n": "./l10n",
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
-      "description": "MSBuild evaluation can run code from project files, so it requires a trusted workspace."
+      "description": "%capabilities.untrustedWorkspaces%"
     },
     "virtualWorkspaces": false
   },
@@ -58,7 +59,7 @@
       "activitybar": [
         {
           "id": "drlove",
-          "title": "Solution Explorer",
+          "title": "%container.title%",
           "icon": "media/activitybar.svg"
         }
       ]
@@ -67,7 +68,7 @@
       "drlove": [
         {
           "id": "drloveSolutionExplorer",
-          "name": "Solution Explorer",
+          "name": "%view.name%",
           "icon": "media/activitybar.svg",
           "contextualTitle": "Dr.Love"
         }
@@ -76,22 +77,22 @@
     "viewsWelcome": [
       {
         "view": "drloveSolutionExplorer",
-        "contents": "No Visual Studio solution (.sln, .slnx, .slnf) was found in this workspace.\n[Open Solution...](command:drlove.openSolution)\n[New Solution...](command:drlove.newSolution)\nNew here? [Get Started](command:drlove.gettingStarted)"
+        "contents": "%view.welcome%"
       }
     ],
     "walkthroughs": [
       {
         "id": "gettingStarted",
-        "title": "Get Started with Dr.Love Solution Manager",
-        "description": "Use Visual Studio 2026, 2022 and 2019 solutions in VS Code: browse, edit, build and debug them like in Solution Explorer.",
+        "title": "%walkthrough.title%",
+        "description": "%walkthrough.description%",
         "steps": [
           {
             "id": "open",
-            "title": "Open a Visual Studio solution",
-            "description": "Solutions (.sln, .slnx, .slnf) in the workspace are detected automatically.\n[Open Solution...](command:drlove.openSolution)\n[New Solution...](command:drlove.newSolution)",
+            "title": "%walkthrough.open.title%",
+            "description": "%walkthrough.open.description%",
             "media": {
               "image": "media/screenshots/explorer.png",
-              "altText": "Solution Explorer showing a C#, C++ and F# solution"
+              "altText": "%walkthrough.open.altText%"
             },
             "completionEvents": [
               "onCommand:drlove.openSolution",
@@ -101,11 +102,11 @@
           },
           {
             "id": "explore",
-            "title": "Browse like in Solution Explorer",
-            "description": "Solution folders, projects, dependencies, filters and nested files. Use **Show All Files**, **Scope to This** and **Ctrl+;** to search.\n[Search Solution Explorer](command:drlove.search)",
+            "title": "%walkthrough.explore.title%",
+            "description": "%walkthrough.explore.description%",
             "media": {
               "image": "media/screenshots/explorer.png",
-              "altText": "Project tree with dependencies and nested files"
+              "altText": "%walkthrough.explore.altText%"
             },
             "completionEvents": [
               "onCommand:drlove.search",
@@ -114,11 +115,11 @@
           },
           {
             "id": "configure",
-            "title": "Configurations and startup projects",
-            "description": "Pick Debug/Release and x86/x64/ARM64/Any CPU, map project configurations and choose one or several startup projects.\n[Configuration Manager...](command:drlove.configurationManager)\n[Configure Startup Projects...](command:drlove.setStartupProjects)",
+            "title": "%walkthrough.configure.title%",
+            "description": "%walkthrough.configure.description%",
             "media": {
               "image": "media/screenshots/configuration-manager.png",
-              "altText": "Configuration Manager"
+              "altText": "%walkthrough.configure.altText%"
             },
             "completionEvents": [
               "onCommand:drlove.configurationManager",
@@ -127,11 +128,11 @@
           },
           {
             "id": "build",
-            "title": "Build, run and debug",
-            "description": "**Ctrl+Shift+B** builds the solution with dotnet or Visual Studio MSBuild; errors land in **Problems**. **F5** debugs, **Ctrl+F5** runs.\n[Build Solution](command:drlove.buildSolution)",
+            "title": "%walkthrough.build.title%",
+            "description": "%walkthrough.build.description%",
             "media": {
               "image": "media/screenshots/build.png",
-              "altText": "Build output and Problems panel"
+              "altText": "%walkthrough.build.altText%"
             },
             "completionEvents": [
               "onCommand:drlove.buildSolution",
@@ -140,11 +141,11 @@
           },
           {
             "id": "packages",
-            "title": "NuGet, vcpkg and templates",
-            "description": "Browse, install, update and consolidate NuGet packages, manage vcpkg ports for C++ and dotnet new templates.\n[Manage NuGet Packages for Solution...](command:drlove.manageSolutionNuGet)",
+            "title": "%walkthrough.packages.title%",
+            "description": "%walkthrough.packages.description%",
             "media": {
               "image": "media/screenshots/nuget.png",
-              "altText": "NuGet package manager"
+              "altText": "%walkthrough.packages.altText%"
             },
             "completionEvents": [
               "onCommand:drlove.manageSolutionNuGet",
@@ -153,11 +154,11 @@
           },
           {
             "id": "tools",
-            "title": "Properties, tools and diagnostics",
-            "description": "Edit project properties per configuration, see detected .NET SDKs, MSBuild and Visual Studio instances, C++ toolsets and vcpkg, and find broken references.\n[Detected SDKs and Compilers](command:drlove.showTools)\n[Analyze Broken References](command:drlove.analyze)",
+            "title": "%walkthrough.tools.title%",
+            "description": "%walkthrough.tools.description%",
             "media": {
               "image": "media/screenshots/properties.png",
-              "altText": "Project property pages"
+              "altText": "%walkthrough.tools.altText%"
             },
             "completionEvents": [
               "onCommand:drlove.showTools",
@@ -171,484 +172,484 @@
     "commands": [
       {
         "command": "drlove.gettingStarted",
-        "title": "Get Started",
+        "title": "%command.gettingStarted%",
         "category": "Dr.Love",
         "icon": "$(book)"
       },
       {
         "command": "drlove.openSolution",
-        "title": "Open Solution...",
+        "title": "%command.openSolution%",
         "category": "Dr.Love",
         "icon": "$(folder-opened)"
       },
       {
         "command": "drlove.newSolution",
-        "title": "New Solution...",
+        "title": "%command.newSolution%",
         "category": "Dr.Love",
         "icon": "$(new-file)"
       },
       {
         "command": "drlove.refresh",
-        "title": "Refresh",
+        "title": "%command.refresh%",
         "category": "Dr.Love",
         "icon": "$(refresh)"
       },
       {
         "command": "drlove.search",
-        "title": "Search Solution Explorer...",
+        "title": "%command.search%",
         "category": "Dr.Love",
         "icon": "$(search)"
       },
       {
         "command": "drlove.syncWithActiveDocument",
-        "title": "Sync with Active Document",
+        "title": "%command.syncWithActiveDocument%",
         "category": "Dr.Love",
         "icon": "$(target)"
       },
       {
         "command": "drlove.showAllFiles",
-        "title": "Show All Files",
+        "title": "%command.showAllFiles%",
         "category": "Dr.Love",
         "icon": "$(eye)"
       },
       {
         "command": "drlove.hideAllFiles",
-        "title": "Hide Files Not in Project",
+        "title": "%command.hideAllFiles%",
         "category": "Dr.Love",
         "icon": "$(eye-closed)"
       },
       {
         "command": "drlove.scopeToThis",
-        "title": "Scope to This",
+        "title": "%command.scopeToThis%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.clearScope",
-        "title": "Back to Full View",
+        "title": "%command.clearScope%",
         "category": "Dr.Love",
         "icon": "$(home)"
       },
       {
         "command": "drlove.selectConfiguration",
-        "title": "Select Solution Configuration...",
+        "title": "%command.selectConfiguration%",
         "category": "Dr.Love",
         "icon": "$(gear)"
       },
       {
         "command": "drlove.configurationManager",
-        "title": "Configuration Manager...",
+        "title": "%command.configurationManager%",
         "category": "Dr.Love",
         "icon": "$(settings)"
       },
       {
         "command": "drlove.projectDependencies",
-        "title": "Project Dependencies...",
+        "title": "%command.projectDependencies%",
         "category": "Dr.Love",
         "icon": "$(references)"
       },
       {
         "command": "drlove.buildOrder",
-        "title": "Project Build Order...",
+        "title": "%command.buildOrder%",
         "category": "Dr.Love",
         "icon": "$(list-ordered)"
       },
       {
         "command": "drlove.build",
-        "title": "Build",
+        "title": "%command.build%",
         "category": "Dr.Love",
         "icon": "$(tools)"
       },
       {
         "command": "drlove.rebuild",
-        "title": "Rebuild",
+        "title": "%command.rebuild%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.clean",
-        "title": "Clean",
+        "title": "%command.clean%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.restore",
-        "title": "Restore NuGet Packages",
+        "title": "%command.restore%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.publish",
-        "title": "Publish",
+        "title": "%command.publish%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.test",
-        "title": "Run Tests",
+        "title": "%command.test%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.buildProjectOnly",
-        "title": "Build Only This Project",
+        "title": "%command.buildProjectOnly%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.rebuildProjectOnly",
-        "title": "Rebuild Only This Project",
+        "title": "%command.rebuildProjectOnly%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.cleanProjectOnly",
-        "title": "Clean Only This Project",
+        "title": "%command.cleanProjectOnly%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.buildSolution",
-        "title": "Build Solution",
+        "title": "%command.buildSolution%",
         "category": "Dr.Love",
         "icon": "$(tools)"
       },
       {
         "command": "drlove.rebuildSolution",
-        "title": "Rebuild Solution",
+        "title": "%command.rebuildSolution%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.cleanSolution",
-        "title": "Clean Solution",
+        "title": "%command.cleanSolution%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.batchBuild",
-        "title": "Batch Build...",
+        "title": "%command.batchBuild%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.cancelBuild",
-        "title": "Cancel Build",
+        "title": "%command.cancelBuild%",
         "category": "Dr.Love",
         "icon": "$(debug-stop)",
         "enablement": "drlove.building"
       },
       {
         "command": "drlove.debugStartup",
-        "title": "Start Debugging",
+        "title": "%command.debugStartup%",
         "category": "Dr.Love",
         "icon": "$(debug-start)"
       },
       {
         "command": "drlove.runStartup",
-        "title": "Start Without Debugging",
+        "title": "%command.runStartup%",
         "category": "Dr.Love",
         "icon": "$(run)"
       },
       {
         "command": "drlove.debugProject",
-        "title": "Debug: Start New Instance",
+        "title": "%command.debugProject%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.runProject",
-        "title": "Debug: Start Without Debugging",
+        "title": "%command.runProject%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.setStartup",
-        "title": "Set as Startup Project",
+        "title": "%command.setStartup%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.chooseStartup",
-        "title": "Choose Startup Project...",
+        "title": "%command.chooseStartup%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.setStartupProjects",
-        "title": "Configure Startup Projects...",
+        "title": "%command.setStartupProjects%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.selectLaunchProfile",
-        "title": "Launch Profile...",
+        "title": "%command.selectLaunchProfile%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.openLaunchSettings",
-        "title": "Open launchSettings.json",
+        "title": "%command.openLaunchSettings%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.mapProject",
-        "title": "Project Configuration in Solution...",
+        "title": "%command.mapProject%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.selectFramework",
-        "title": "Displayed Target Framework...",
+        "title": "%command.selectFramework%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.projectProperties",
-        "title": "Properties...",
+        "title": "%command.projectProperties%",
         "category": "Dr.Love",
         "icon": "$(settings-gear)"
       },
       {
         "command": "drlove.fileProperties",
-        "title": "Properties...",
+        "title": "%command.fileProperties%",
         "category": "Dr.Love",
         "icon": "$(settings-gear)"
       },
       {
         "command": "drlove.newProject",
-        "title": "New Project...",
+        "title": "%command.newProject%",
         "category": "Dr.Love",
         "icon": "$(new-folder)"
       },
       {
         "command": "drlove.addProject",
-        "title": "Existing Project...",
+        "title": "%command.addProject%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.importProjects",
-        "title": "Import Projects from Folder...",
+        "title": "%command.importProjects%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.newSolutionFolder",
-        "title": "New Solution Folder...",
+        "title": "%command.newSolutionFolder%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.addSolutionItem",
-        "title": "Existing Solution Item...",
+        "title": "%command.addSolutionItem%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.renameSolutionFolder",
-        "title": "Rename...",
+        "title": "%command.renameSolutionFolder%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.removeSolutionFolder",
-        "title": "Remove...",
+        "title": "%command.removeSolutionFolder%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.removeSolutionItem",
-        "title": "Remove from Solution",
+        "title": "%command.removeSolutionItem%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.migrateSolution",
-        "title": "Migrate to .slnx...",
+        "title": "%command.migrateSolution%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.saveSolutionFilter",
-        "title": "Save as Solution Filter (.slnf)...",
+        "title": "%command.saveSolutionFilter%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.moveProject",
-        "title": "Move to Solution Folder...",
+        "title": "%command.moveProject%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.removeProject",
-        "title": "Remove",
+        "title": "%command.removeProject%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.renameProject",
-        "title": "Rename...",
+        "title": "%command.renameProject%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.unloadProject",
-        "title": "Unload Project",
+        "title": "%command.unloadProject%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.reloadProject",
-        "title": "Reload Project",
+        "title": "%command.reloadProject%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.newItem",
-        "title": "New Item...",
+        "title": "%command.newItem%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.addFile",
-        "title": "Existing Item...",
+        "title": "%command.addFile%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.addLink",
-        "title": "Existing Item as Link...",
+        "title": "%command.addLink%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.newFolder",
-        "title": "New Folder / Filter...",
+        "title": "%command.newFolder%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.includeInProject",
-        "title": "Include In Project",
+        "title": "%command.includeInProject%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.removeFile",
-        "title": "Exclude From Project",
+        "title": "%command.removeFile%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.deleteItem",
-        "title": "Delete",
+        "title": "%command.deleteItem%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.renameFile",
-        "title": "Rename...",
+        "title": "%command.renameFile%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.renameFolder",
-        "title": "Rename...",
+        "title": "%command.renameFolder%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.removeFilter",
-        "title": "Delete Filter",
+        "title": "%command.removeFilter%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.addReference",
-        "title": "Project Reference...",
+        "title": "%command.addReference%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.addAssemblyReference",
-        "title": "Assembly Reference...",
+        "title": "%command.addAssemblyReference%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.addFrameworkReference",
-        "title": "Framework Reference...",
+        "title": "%command.addFrameworkReference%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.addComReference",
-        "title": "COM Reference...",
+        "title": "%command.addComReference%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.removeReference",
-        "title": "Remove Reference",
+        "title": "%command.removeReference%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.manageNuGet",
-        "title": "Manage NuGet Packages...",
+        "title": "%command.manageNuGet%",
         "category": "Dr.Love",
         "icon": "$(package)"
       },
       {
         "command": "drlove.manageSolutionNuGet",
-        "title": "Manage NuGet Packages for Solution...",
+        "title": "%command.manageSolutionNuGet%",
         "category": "Dr.Love",
         "icon": "$(package)"
       },
       {
         "command": "drlove.manageVcpkg",
-        "title": "Manage vcpkg Packages...",
+        "title": "%command.manageVcpkg%",
         "category": "Dr.Love",
         "icon": "$(package)"
       },
       {
         "command": "drlove.manageTemplates",
-        "title": "Manage Project Templates...",
+        "title": "%command.manageTemplates%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.showTools",
-        "title": "Detected SDKs and Compilers",
+        "title": "%command.showTools%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.analyze",
-        "title": "Analyze Broken References",
+        "title": "%command.analyze%",
         "category": "Dr.Love",
         "icon": "$(warning)"
       },
       {
         "command": "drlove.openDefinition",
-        "title": "Open File",
+        "title": "%command.openDefinition%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.openToSide",
-        "title": "Open to the Side",
+        "title": "%command.openToSide%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.openInTerminal",
-        "title": "Open in Integrated Terminal",
+        "title": "%command.openInTerminal%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.revealInOS",
-        "title": "Reveal in File Explorer",
+        "title": "%command.revealInOS%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.copyPath",
-        "title": "Copy Full Path",
+        "title": "%command.copyPath%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.copyRelativePath",
-        "title": "Copy Relative Path",
+        "title": "%command.copyRelativePath%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.copy",
-        "title": "Copy",
+        "title": "%command.copy%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.cut",
-        "title": "Cut",
+        "title": "%command.cut%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.paste",
-        "title": "Paste",
+        "title": "%command.paste%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.rename",
-        "title": "Rename",
+        "title": "%command.rename%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.properties",
-        "title": "Properties",
+        "title": "%command.properties%",
         "category": "Dr.Love"
       },
       {
         "command": "drlove.delete",
-        "title": "Delete / Remove",
+        "title": "%command.delete%",
         "category": "Dr.Love"
       }
     ],
     "submenus": [
       {
         "id": "drlove.add",
-        "label": "Add"
+        "label": "%submenu.add%"
       },
       {
         "id": "drlove.projectOnly",
-        "label": "Project Only"
+        "label": "%submenu.projectOnly%"
       }
     ],
     "menus": {
@@ -1504,32 +1505,32 @@
       }
     ],
     "configuration": {
-      "title": "Dr.Love Solution Manager",
+      "title": "%configuration.title%",
       "properties": {
         "drlove.prefetch": {
           "type": "boolean",
           "default": true,
-          "description": "Evaluate loaded projects in the background when a solution is opened."
+          "description": "%configuration.prefetch%"
         },
         "drlove.fileNesting": {
           "type": "boolean",
           "default": true,
-          "description": "Nest dependent files (DependentUpon, .designer, .xaml.cs, appsettings.*.json...)."
+          "description": "%configuration.fileNesting%"
         },
         "drlove.trackActiveItem": {
           "type": "boolean",
           "default": false,
-          "description": "Automatically select the active document in Solution Explorer."
+          "description": "%configuration.trackActiveItem%"
         },
         "drlove.visualStudioKeybindings": {
           "type": "boolean",
           "default": true,
-          "description": "Enable Visual Studio shortcuts (F5, Ctrl+F5, Ctrl+Shift+B, Ctrl+Alt+L, Ctrl+;)."
+          "description": "%configuration.visualStudioKeybindings%"
         },
         "drlove.saveBeforeBuild": {
           "type": "boolean",
           "default": true,
-          "description": "Save modified files before building."
+          "description": "%configuration.saveBeforeBuild%"
         }
       }
     },
@@ -1542,7 +1543,7 @@
         "properties": {
           "project": {
             "type": "string",
-            "description": "Project file being launched."
+            "description": "%task.project%"
           }
         }
       }
@@ -1552,13 +1553,14 @@
     "compile:core": "dotnet publish core/SolutionManager.csproj -c Release -o out/core/host --nologo",
     "compile": "npm run compile:core && tsc -p .",
     "watch": "npm run compile:core && tsc -watch -p .",
-    "test": "npm run compile && node --test test/menus.test.js test/network.test.js test/core.test.js",
+    "test": "npm run compile && node --test test/menus.test.js test/l10n.test.js test/network.test.js test/core.test.js",
     "test:vscode": "npm run compile && node test/run.js",
     "vscode:prepublish": "npm run compile",
     "manifest": "node scripts/generate-manifest.js",
     "media": "node scripts/render-media.js",
     "package": "vsce package",
-    "screenshots": "node scripts/screenshots.js"
+    "screenshots": "node scripts/screenshots.js",
+    "l10n": "node scripts/l10n.js"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",

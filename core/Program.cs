@@ -15,7 +15,7 @@ if (args is ["--server", ..])
 try
 {
     var request = JsonSerializer.Deserialize<Request>(Console.ReadLine() ?? "", Host.Options)
-        ?? throw new InvalidDataException("The request is missing.");
+        ?? throw new InvalidDataException(L.T("The request is missing."));
     Locator.Root = Path.GetDirectoryName(Path.GetFullPath(request.Solution));
     if (request.Action == "build")
         return await Build.Execute(await Solution.Open(request.Solution, request.Settings), request);
@@ -106,7 +106,7 @@ static class Host
                 {
                     using (var document = JsonDocument.Parse(line))
                         if (document.RootElement.TryGetProperty("id", out var value)) id = value.GetInt64();
-                    var request = JsonSerializer.Deserialize<Request>(line, Options) ?? throw new InvalidDataException("The request is empty.");
+                    var request = JsonSerializer.Deserialize<Request>(line, Options) ?? throw new InvalidDataException(L.T("The request is empty."));
                     reply = JsonSerializer.Serialize(new { id, result = await Handle(request) }, Options);
                 }
                 catch (Exception error)
@@ -185,7 +185,7 @@ class Solution(string path, byte[] source, SolutionModel model, Settings? settin
 
     public SolutionProjectModel Project(string? file) =>
         model.SolutionProjects.SingleOrDefault(p => Paths.Equals(FullPath(p), file))
-        ?? throw new InvalidOperationException("The project is no longer part of the solution.");
+        ?? throw new InvalidOperationException(L.T("The project is no longer part of the solution."));
 
     // MSBuild project files (*proj), except setup (.vdproj) and pre-2010 C++ (.vcproj) projects, which MSBuild cannot load.
     public static bool Supported(string file)
@@ -201,7 +201,7 @@ class Solution(string path, byte[] source, SolutionModel model, Settings? settin
         {
             ".sln" => await SolutionSerializers.SlnFileV12.OpenAsync(input, default),
             ".slnx" => await SolutionSerializers.SlnXml.OpenAsync(input, default),
-            _ => throw new InvalidDataException("This solution format is not supported.")
+            _ => throw new InvalidDataException(L.T("This solution format is not supported."))
         };
     }
 
@@ -226,9 +226,9 @@ class Solution(string path, byte[] source, SolutionModel model, Settings? settin
             filterPath = file;
             filterBytes = await File.ReadAllBytesAsync(file);
             var root = JsonNode.Parse(filterBytes, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })
-                ?["solution"] ?? throw new InvalidDataException("Invalid solution filter: the \"solution\" property is missing.");
+                ?["solution"] ?? throw new InvalidDataException(L.T("Invalid solution filter: the \"{0}\" property is missing.", "solution"));
             file = Resolve(Path.GetDirectoryName(filterPath)!, root["path"]?.GetValue<string>()
-                ?? throw new InvalidDataException("Invalid solution filter: the solution path is missing."));
+                ?? throw new InvalidDataException(L.T("Invalid solution filter: the solution path is missing.")));
             filter = (root["projects"]?.AsArray() ?? []).Select(p => Resolve(Path.GetDirectoryName(file)!, p!.GetValue<string>()))
                 .ToHashSet(Paths);
         }
@@ -236,7 +236,7 @@ class Solution(string path, byte[] source, SolutionModel model, Settings? settin
         var solution = new Solution(file, bytes, await Parse(file, bytes), settings, filterPath, filterBytes, filter);
         if (settings?.Active is { } active && (!solution.Model.BuildTypes.Contains(active.ConfigurationName) ||
             !solution.Model.Platforms.Contains(active.Platform)))
-            throw new InvalidDataException("The selected configuration is not available. Choose another solution configuration.");
+            throw new InvalidDataException(L.T("The selected configuration is not available. Choose another solution configuration."));
         return solution;
     }
 
@@ -261,7 +261,7 @@ class Solution(string path, byte[] source, SolutionModel model, Settings? settin
     public async Task Save(Changes changes, Request? request = null)
     {
         if (model.SerializerExtension?.Tarnished == true)
-            throw new InvalidDataException("Repair the solution in Visual Studio before modifying it.");
+            throw new InvalidDataException(L.T("Repair the solution in Visual Studio before modifying it."));
         // .slnx files may omit the implicit Debug/Release and Any CPU dimensions; the serializer writes them back.
         if (model.BuildTypes.Count == 0)
         {
@@ -273,28 +273,32 @@ class Solution(string path, byte[] source, SolutionModel model, Settings? settin
         var check = await Parse(path, bytes);
         var projects = check.SolutionProjects.ToDictionary(FullPath, Paths);
         if (request?.Mapping is { } expected && request.Action == "mapProject" && ResolveConfiguration(projects[request.Project!]) != expected)
-            throw new InvalidDataException("The solution format did not preserve the project configuration mapping.");
+            throw new InvalidDataException(L.T("The solution format did not preserve the project configuration mapping."));
         // An empty list stands for the implicit Debug/Release and Any CPU dimensions.
         static HashSet<string> Dimension(IEnumerable<string> values, params string[] defaults)
         {
             var set = values.Select(ConfigurationPair.DisplayPlatform).ToHashSet();
             return set.Count == 0 ? [.. defaults] : set;
         }
-        var reason = check.SerializerExtension?.Tarnished == true ? "damaged format"
-            : projects.Count != model.SolutionProjects.Count ? $"projects ({model.SolutionProjects.Count} → {projects.Count})"
+        var reason = check.SerializerExtension?.Tarnished == true ? L.T("Unable to validate the modified solution: damaged format.")
+            : projects.Count != model.SolutionProjects.Count
+                ? L.T("Unable to validate the modified solution: projects ({0} → {1}).", model.SolutionProjects.Count, projects.Count)
             : !Dimension(check.BuildTypes, "Debug", "Release").SetEquals(Dimension(model.BuildTypes, "Debug", "Release"))
-                ? $"configurations ({string.Join(", ", model.BuildTypes)} → {string.Join(", ", check.BuildTypes)})"
+                ? L.T("Unable to validate the modified solution: configurations ({0} → {1}).",
+                    string.Join(", ", model.BuildTypes), string.Join(", ", check.BuildTypes))
             : !Dimension(check.Platforms, "Any CPU").SetEquals(Dimension(model.Platforms, "Any CPU"))
-                ? $"platforms ({string.Join(", ", model.Platforms)} → {string.Join(", ", check.Platforms)})"
+                ? L.T("Unable to validate the modified solution: platforms ({0} → {1}).",
+                    string.Join(", ", model.Platforms), string.Join(", ", check.Platforms))
             : !check.SolutionFolders.Select(f => f.Path).ToHashSet().SetEquals(model.SolutionFolders.Select(f => f.Path))
-                ? $"folders ({string.Join(", ", model.SolutionFolders.Select(f => f.Path))} → {string.Join(", ", check.SolutionFolders.Select(f => f.Path))})"
+                ? L.T("Unable to validate the modified solution: folders ({0} → {1}).",
+                    string.Join(", ", model.SolutionFolders.Select(f => f.Path)), string.Join(", ", check.SolutionFolders.Select(f => f.Path)))
             : model.SolutionProjects.FirstOrDefault(p => !projects.TryGetValue(FullPath(p), out var saved) ||
                 p.Parent?.Path != saved.Parent?.Path ||
                 !(p.Dependencies ?? []).Select(FullPath).ToHashSet(Paths).SetEquals((saved.Dependencies ?? []).Select(FullPath))) is { } changed
-                ? $"project {changed.FilePath}"
+                ? L.T("Unable to validate the modified solution: project {0}.", changed.FilePath)
             : null;
         if (reason != null)
-            throw new InvalidDataException($"Unable to validate the modified solution: {reason}.");
+            throw new InvalidDataException(reason);
         foreach (var project in model.SolutionProjects)
         foreach (var type in model.BuildTypes)
         foreach (var platform in model.Platforms)
@@ -304,7 +308,8 @@ class Solution(string path, byte[] source, SolutionModel model, Settings? settin
             if (before.Platform != null) before.Platform = ConfigurationPair.DisplayPlatform(before.Platform);
             if (after.Platform != null) after.Platform = ConfigurationPair.DisplayPlatform(after.Platform);
             if (before != after)
-                throw new InvalidDataException($"The project configuration mapping of {project.FilePath} ({type}|{platform}) was not preserved: {before} → {after}.");
+                throw new InvalidDataException(L.T("The project configuration mapping of {0} ({1}|{2}) was not preserved: {3} → {4}.",
+                    project.FilePath, type, platform, before, after));
         }
         if (!bytes.SequenceEqual(source)) changes.Replace(path, source, bytes);
         if (filterChanged && filterPath != null && filter != null)

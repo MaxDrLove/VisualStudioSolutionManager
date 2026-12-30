@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Edit, editSolution, Settings } from './core/SolutionParser';
 import { same, SolutionExplorer, SolutionNode } from './views/SolutionExplorer';
+import { l10n } from './core/l10n';
 
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -18,7 +19,7 @@ export function register(context: vscode.ExtensionContext, explorer: SolutionExp
     const nodes = Array.isArray(all) && all.every(n => n instanceof SolutionNode) && all.length ? all as SolutionNode[]
       : arg === undefined ? [...selected] : node ? [node] : [];
     if (node?.solution) explorer.current = node.solution;
-    if (exclusive && explorer.busy) return vscode.window.showWarningMessage('A Dr.Love operation is already running.');
+    if (exclusive && explorer.busy) return vscode.window.showWarningMessage(l10n.t('A Dr.Love operation is already running.'));
     if (exclusive) explorer.busy = true;
     try {
       return await handler(node, nodes);
@@ -32,7 +33,7 @@ export function register(context: vscode.ExtensionContext, explorer: SolutionExp
 
 // Returns the target node, or throws when the command was invoked without a node of one of the expected kinds.
 export function need(node: SolutionNode | undefined, ...kinds: string[]): SolutionNode {
-  if (!node || kinds.length && !kinds.includes(node.kind)) throw new Error('Use the Dr.Love Solutions context menu.');
+  if (!node || kinds.length && !kinds.includes(node.kind)) throw new Error(l10n.t('Use the Dr.Love Solutions context menu.'));
   return node;
 }
 
@@ -42,10 +43,10 @@ export async function currentSolution(explorer: SolutionExplorer, node?: Solutio
   const list = await explorer.solutions();
   if (explorer.current && list.includes(explorer.current)) return explorer.current;
   if (list.length === 1) return list[0];
-  if (!list.length) throw new Error('No solution found. Open or create a solution.');
+  if (!list.length) throw new Error(l10n.t('No solution found. Open or create a solution.'));
   const choice = await vscode.window.showQuickPick(list.map(file => ({ label: path.basename(file), description: file, file })),
-    { title: 'Select Solution' });
-  if (!choice) throw new Error('Operation cancelled.');
+    { title: l10n.t('Select Solution') });
+  if (!choice) throw new Error(l10n.t('Operation cancelled.'));
   explorer.current = choice.file;
   return choice.file;
 }
@@ -56,7 +57,7 @@ export function checkSaved(files: Iterable<string>): void {
   const paths = new Set(Array.from(files, key));
   const dirty = vscode.workspace.textDocuments.find(doc => doc.isDirty &&
     (paths.has(key(doc.uri.fsPath)) || paths.has(key(doc.uri.fsPath.replace(/\.(filters|user)$/i, '')))));
-  if (dirty) throw new Error(`Save ${dirty.uri.fsPath} first.`);
+  if (dirty) throw new Error(l10n.t('Save {0} first.', dirty.uri.fsPath));
 }
 
 // Runs a core edit after checking write approval and unsaved changes for every affected file, then refreshes the tree.
@@ -76,7 +77,7 @@ export async function applyEdit<T = { success: true; path?: string }>(explorer: 
     if (!await explorer.approve(file)) return undefined;
   }
   checkSaved(files);
-  const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: options.title ?? 'Updating solution...' },
+  const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: options.title ?? l10n.t('Updating solution...') },
     () => editSolution<T>(solution, edit, settings));
   explorer.refresh();
   return result;
@@ -89,7 +90,7 @@ export async function confirm(message: string, detail: string, action: string): 
 export async function askName(title: string, value = '', prompt?: string, select?: [number, number]): Promise<string | undefined> {
   const name = await vscode.window.showInputBox({
     title, value, prompt, valueSelection: select,
-    validateInput: text => !text.trim() ? 'A name is required.' : /[\\/:*?"<>|;%$@]/.test(text) ? 'Reserved characters are not allowed.' : undefined
+    validateInput: text => !text.trim() ? l10n.t('A name is required.') : /[\\/:*?"<>|;%$@]/.test(text) ? l10n.t('Reserved characters are not allowed.') : undefined
   });
   return name?.trim() || undefined;
 }
@@ -97,7 +98,7 @@ export async function askName(title: string, value = '', prompt?: string, select
 // Expands a selection (folders included) into the files it covers; all nodes must belong to the same project.
 export function projectFiles(nodes: SolutionNode[]): { project: string; files: string[] } {
   const project = nodes[0]?.project?.path;
-  if (!project || nodes.some(n => !same(n.project?.path, project))) throw new Error('Select items from the same project.');
+  if (!project || nodes.some(n => !same(n.project?.path, project))) throw new Error(l10n.t('Select items from the same project.'));
   const files = new Set<string>();
   for (const node of nodes) {
     if (node.kind === 'folder' && node.evaluation) {

@@ -6,6 +6,12 @@ import { debugConfiguration, debuggerExtension, defaultLaunchSettings, launchPla
 import { build, Configuration, evaluateProject, Settings, StartupEntry, Target } from './core/SolutionParser';
 import { configurationLabel, isUnloaded, same, SolutionExplorer, SolutionNode } from './views/SolutionExplorer';
 import { confirm, currentSolution, need, register } from './ui';
+import { l10n } from './core/l10n';
+
+// Display names of the MSBuild targets (the Target values themselves are passed to MSBuild untranslated).
+const targetLabels: Record<Target, string> = {
+  Build: l10n.t('Build'), Rebuild: l10n.t('Rebuild'), Clean: l10n.t('Clean'), Restore: l10n.t('Restore'), Publish: l10n.t('Publish'), Test: l10n.t('Test')
+};
 
 function profileFor(project: string, settings: Settings): LaunchProfile | undefined {
   let profiles: LaunchProfile[] = [];
@@ -47,12 +53,13 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
     }
     if (vscode.workspace.getConfiguration('drlove').get<boolean>('saveBeforeBuild', true) &&
       vscode.workspace.textDocuments.some(doc => doc.isDirty && !doc.isUntitled) && !await vscode.workspace.saveAll(false))
-      throw new Error('Some files could not be saved. Operation cancelled.');
+      throw new Error(l10n.t('Some files could not be saved. Operation cancelled.'));
     const selected = project ? info.projects.find(p => same(p.path, project)) : undefined;
-    if (project && !selected) throw new Error('The project is no longer part of this solution.');
+    if (project && !selected) throw new Error(l10n.t('The project is no longer part of this solution.'));
     const active = settings.active ?? info.active;
     const scope = project ?? solution;
-    const label = `${target}${options.projectOnly ? ' (Project Only)' : ''} — ${path.basename(scope)} · ${configurationLabel(project ? selected!.mapping : active)}`;
+    const action = options.projectOnly ? l10n.t('{0} (Project Only)', targetLabels[target]) : targetLabels[target];
+    const label = `${action} — ${path.basename(scope)} · ${configurationLabel(project ? selected!.mapping : active)}`;
     if (options.clear !== false) {
       output.clear();
       diagnostics.clear();
@@ -75,14 +82,14 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
       });
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
       if (controller.signal.aborted) {
-        output.appendLine(`========== Operation cancelled (${seconds} s) ==========`);
+        output.appendLine(`========== ${l10n.t('Operation cancelled ({0} s)', seconds)} ==========`);
         return false;
       }
       if (code !== 0) {
-        output.appendLine(`========== Failed (exit code ${code}, ${seconds} s) ==========`);
-        throw new Error(`${label} failed. See the Problems and Output panels.`);
+        output.appendLine(`========== ${l10n.t('Failed (exit code {0}, {1} s)', code, seconds)} ==========`);
+        throw new Error(l10n.t('{0} failed. See the Problems and Output panels.', label));
       }
-      output.appendLine(`========== Succeeded (${seconds} s) ==========`);
+      output.appendLine(`========== ${l10n.t('Succeeded ({0} s)', seconds)} ==========`);
       return true;
     } finally {
       running = undefined;
@@ -91,7 +98,7 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
   };
 
   const scopeOf = async (node: SolutionNode | undefined) => {
-    if (node && !['solution', 'project'].includes(node.kind)) throw new Error('Select a solution or a project.');
+    if (node && !['solution', 'project'].includes(node.kind)) throw new Error(l10n.t('Select a solution or a project.'));
     const solution = await currentSolution(explorer, node);
     return { solution, project: node?.kind === 'project' ? node.project!.path : undefined };
   };
@@ -128,11 +135,12 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
     const picked = await vscode.window.showQuickPick(info.buildTypes.flatMap(configurationName => info.platforms.map(platform => {
       const value: Configuration = { configurationName, platform };
       return { label: configurationLabel(value), value, picked: configurationLabel(value) === active };
-    })), { title: 'Batch Build: Select Configurations', canPickMany: true });
+    })), { title: l10n.t('Batch Build: Select Configurations'), canPickMany: true });
     if (!picked?.length) return;
     const target = await vscode.window.showQuickPick([
-      { label: 'Build', value: 'Build' as Target }, { label: 'Rebuild', value: 'Rebuild' as Target }, { label: 'Clean', value: 'Clean' as Target }
-    ], { title: 'Batch Build: Select Action' });
+      { label: targetLabels.Build, value: 'Build' as Target }, { label: targetLabels.Rebuild, value: 'Rebuild' as Target },
+      { label: targetLabels.Clean, value: 'Clean' as Target }
+    ], { title: l10n.t('Batch Build: Select Action') });
     if (!target) return;
     const failures: string[] = [];
     output.clear();
@@ -145,34 +153,37 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
       }
       if (index < picked.length - 1) output.appendLine('');
     }
-    output.appendLine(`Batch Build: ${picked.length - failures.length} succeeded, ${failures.length} failed.`);
-    if (failures.length) throw new Error(`Batch Build failed for ${failures.join(', ')}.`);
-    void vscode.window.showInformationMessage(`Batch Build succeeded (${picked.length} configuration${picked.length === 1 ? '' : 's'}).`);
+    output.appendLine(l10n.t('Batch Build: {0} succeeded, {1} failed.', picked.length - failures.length, failures.length));
+    if (failures.length) throw new Error(l10n.t('Batch Build failed for {0}.', failures.join(', ')));
+    void vscode.window.showInformationMessage(picked.length === 1
+      ? l10n.t('Batch Build succeeded ({0} configuration).', picked.length)
+      : l10n.t('Batch Build succeeded ({0} configurations).', picked.length));
   });
 
   // ===== Start, debug and launch profiles =====
   // Builds, then starts each startup project: under the debugger (F5) or as a VS Code task (Ctrl+F5).
   const launch = async (solution: string, entries: StartupEntry[], debug: boolean) => {
     const settings = explorer.settings(solution);
-    if (!entries.length) throw new Error('No startup project.');
+    if (!entries.length) throw new Error(l10n.t('No startup project.'));
     const ok = entries.length === 1 ? await runBuild(solution, entries[0].project, 'Build') : await runBuild(solution, undefined, 'Build');
     if (!ok) return;
     for (const entry of entries) {
       const project = entry.project;
       const evaluation = await evaluateProject(solution, project, settings);
-      if (!evaluation.executable || !evaluation.targetPath) throw new Error(`${path.basename(project)} does not produce an executable.`);
-      if (!fs.existsSync(evaluation.targetPath)) throw new Error(`Build output not found: ${evaluation.targetPath}`);
+      if (!evaluation.executable || !evaluation.targetPath) throw new Error(l10n.t('{0} does not produce an executable.', path.basename(project)));
+      if (!fs.existsSync(evaluation.targetPath)) throw new Error(l10n.t('Build output not found: {0}', evaluation.targetPath));
       const profile = profileFor(project, settings);
       const name = path.basename(project, path.extname(project));
       let withDebugger = debug && entry.action === 'start';
       if (withDebugger) {
         const extension = debuggerExtension(evaluation.language);
         if (!vscode.extensions.getExtension(extension.id)) {
-          const choice = await vscode.window.showWarningMessage(`Debugging ${name} requires the ${extension.label} extension.`,
-            { modal: true }, 'Install Extension', 'Start Without Debugging');
-          if (choice === 'Install Extension') {
+          const install = l10n.t('Install Extension');
+          const choice = await vscode.window.showWarningMessage(l10n.t('Debugging {0} requires the {1} extension.', name, extension.label),
+            { modal: true }, install, l10n.t('Start Without Debugging'));
+          if (choice === install) {
             await vscode.commands.executeCommand('workbench.extensions.installExtension', extension.id);
-            void vscode.window.showInformationMessage('Extension installed. Start debugging again (F5).');
+            void vscode.window.showInformationMessage(l10n.t('Extension installed. Start debugging again (F5).'));
             return;
           }
           if (!choice) return;
@@ -183,7 +194,7 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
         const configuration = debugConfiguration(project, evaluation, profile);
         const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(project));
         if (!await vscode.debug.startDebugging(folder, configuration as vscode.DebugConfiguration))
-          throw new Error(`Unable to start the debugger for ${name}.`);
+          throw new Error(l10n.t('Unable to start the debugger for {0}.', name));
         continue;
       }
       const plan = launchPlan(project, evaluation, profile);
@@ -196,13 +207,14 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
   };
 
   const startup = async (node: SolutionNode | undefined, debug: boolean) => {
-    if (explorer.busy) throw new Error('A Dr.Love operation is already running.');
+    if (explorer.busy) throw new Error(l10n.t('A Dr.Love operation is already running.'));
     const solution = await currentSolution(explorer, node);
     const entries = explorer.settings(solution).startup ?? [];
     if (!entries.length) {
-      const choice = await vscode.window.showWarningMessage('No startup project is set.', { modal: true },
-        'Choose Project', 'Multiple Startup Projects...');
-      if (choice) await vscode.commands.executeCommand(choice === 'Choose Project' ? 'drlove.chooseStartup' : 'drlove.setStartupProjects',
+      const chooseProject = l10n.t('Choose Project');
+      const choice = await vscode.window.showWarningMessage(l10n.t('No startup project is set.'), { modal: true },
+        chooseProject, l10n.t('Multiple Startup Projects...'));
+      if (choice) await vscode.commands.executeCommand(choice === chooseProject ? 'drlove.chooseStartup' : 'drlove.setStartupProjects',
         node?.kind === 'solution' ? node : undefined);
       return;
     }
@@ -210,8 +222,8 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
     const settings = explorer.settings(solution);
     for (const entry of entries) {
       const project = info.projects.find(p => same(p.path, entry.project));
-      if (!project) throw new Error(`Startup project is not in the solution: ${entry.project}`);
-      if (isUnloaded(settings, project)) throw new Error(`Startup project is unloaded: ${project.name}`);
+      if (!project) throw new Error(l10n.t('Startup project is not in the solution: {0}', entry.project));
+      if (isUnloaded(settings, project)) throw new Error(l10n.t('Startup project is unloaded: {0}', project.name));
     }
     explorer.busy = true;
     try {
@@ -236,11 +248,11 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
     const info = await explorer.info(solution);
     const settings = explorer.settings(solution);
     const picked = await vscode.window.showQuickPick(info.projects.filter(p => p.exists && p.supported && !isUnloaded(settings, p))
-      .map(p => ({ label: p.name, description: p.path, project: p.path })), { title: 'Startup Project' });
+      .map(p => ({ label: p.name, description: p.path, project: p.path })), { title: l10n.t('Startup Project') });
     if (!picked) return;
     if (!await explorer.approve(picked.project)) return;
     const evaluation = await evaluateProject(solution, picked.project, settings);
-    if (!evaluation.executable) throw new Error('The startup project must produce an executable.');
+    if (!evaluation.executable) throw new Error(l10n.t('The startup project must produce an executable.'));
     await explorer.configure(solution, { ...settings, startup: [{ project: picked.project, action: 'start' }] });
   });
 
@@ -255,26 +267,26 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
     const profiles = readProfiles(project);
     const current = profileFor(project, settings)?.name;
     const picked = await vscode.window.showQuickPick([
-      ...profiles.map(p => ({ label: p.name, description: `${p.commandName}${p.name === current ? ' · current' : ''}`,
-        detail: supportedProfile(p) ? p.applicationUrl ?? p.commandLineArgs ?? '' : 'Not supported by Dr.Love (IIS, Docker...)', profile: p })),
-      { label: '$(go-to-file) Open launchSettings.json', profile: undefined }
-    ], { title: `Launch Profile — ${target.name}` });
+      ...profiles.map(p => ({ label: p.name, description: p.name === current ? l10n.t('{0} · current', p.commandName) : p.commandName,
+        detail: supportedProfile(p) ? p.applicationUrl ?? p.commandLineArgs ?? '' : l10n.t('Not supported by Dr.Love (IIS, Docker...)'), profile: p })),
+      { label: `$(go-to-file) ${l10n.t('Open {0}', 'launchSettings.json')}`, profile: undefined }
+    ], { title: l10n.t('Launch Profile — {0}', target.name) });
     if (!picked) return;
     if (!picked.profile) {
       await vscode.commands.executeCommand('drlove.openLaunchSettings', target);
       return;
     }
-    if (!supportedProfile(picked.profile)) throw new Error('This launch profile type is not supported.');
+    if (!supportedProfile(picked.profile)) throw new Error(l10n.t('This launch profile type is not supported.'));
     await explorer.configure(target.solution, { ...settings, profiles: { ...settings.profiles, [project]: picked.profile.name } });
   }, false);
 
   r('openLaunchSettings', async node => {
     const target = need(node, 'project');
     const project = target.project!.path;
-    if (target.language === 'cpp') throw new Error('C++ projects use the Debugging page of the project properties.');
+    if (target.language === 'cpp') throw new Error(l10n.t('C++ projects use the Debugging page of the project properties.'));
     const file = launchSettingsPath(project);
     if (!fs.existsSync(file)) {
-      if (!await confirm('Create launchSettings.json?', file, 'Create')) return;
+      if (!await confirm(l10n.t('Create {0}?', 'launchSettings.json'), file, l10n.t('Create'))) return;
       if (!await explorer.approve(project)) return;
       const evaluation = await evaluateProject(target.solution, project, explorer.settings(target.solution));
       fs.mkdirSync(path.dirname(file), { recursive: true });

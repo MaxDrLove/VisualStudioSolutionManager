@@ -2,6 +2,7 @@ import { ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import { createInterface } from 'node:readline';
+import { l10n } from './l10n';
 
 export interface Configuration {
   configurationName: string;
@@ -133,7 +134,10 @@ export interface Edit {
 }
 
 const host = path.join(__dirname, 'host', 'SolutionManager.dll');
-const environment = () => ({ ...process.env, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1' });
+// DRLOVE_L10N: translation bundle of the VS Code display language, used by the helper for its own messages.
+const environment = () => ({
+  ...process.env, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1', ...l10n.bundleFile ? { DRLOVE_L10N: l10n.bundleFile } : {}
+});
 
 // Long-lived .NET helper process (core/) reused across requests. Protocol: one JSON request per stdin line,
 // one JSON reply per stdout line, matched by `id`; replies carry either `result` or `error`.
@@ -163,12 +167,12 @@ class Server {
       this.alive = false;
       for (const entry of this.pending.values()) {
         clearTimeout(entry.timer);
-        entry.reject(new Error(`.NET helper process stopped (${reason}). ${this.errors.trim()}`.trim()));
+        entry.reject(new Error(`${l10n.t('.NET helper process stopped ({0}).', reason)} ${this.errors.trim()}`.trim()));
       }
       this.pending.clear();
     };
     this.child.on('error', error => stop(error.message));
-    this.child.on('exit', code => stop(`code ${code}`));
+    this.child.on('exit', code => stop(l10n.t('code {0}', String(code))));
     this.hold();
   }
 
@@ -186,11 +190,11 @@ class Server {
 
   request<T>(payload: object, timeout = 300000): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      if (!this.alive) return reject(new Error('.NET helper process stopped.'));
+      if (!this.alive) return reject(new Error(l10n.t('.NET helper process stopped.')));
       const id = this.next++;
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error('The .NET helper process did not respond in time.'));
+        reject(new Error(l10n.t('The .NET helper process did not respond in time.')));
         this.dispose();
       }, timeout);
       this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
@@ -300,7 +304,7 @@ export function build(solution: string, project: string | undefined, target: Tar
     for (const input of [child.stdout, child.stderr]) createInterface({ input }).on('line', log);
     child.on('close', (code, reason) => {
       signal.removeEventListener('abort', cancel);
-      if (code === null) reject(new Error(`Build interrupted: ${reason}`));
+      if (code === null) reject(new Error(l10n.t('Build interrupted: {0}', reason)));
       else resolve(code);
     });
     child.stdin.write(JSON.stringify({ action: 'build', solution, project, target, settings, flag: projectOnly }) + '\n');

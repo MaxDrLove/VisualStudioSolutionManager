@@ -3,6 +3,22 @@
 All notable changes to Dr.Love Solution Manager are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] — 2026-12-31
+
+### Added
+- **Localization in the G7 languages**: English, French, German, Italian and Japanese. Dr.Love follows the VS Code
+  display language automatically, with the official terminology of the localized Visual Studio. Commands, menus,
+  settings, the walkthrough, dialogs, tree labels, notifications, build summaries, property pages and the messages of
+  the .NET helper are translated.
+- `npm run l10n` extracts every translatable message (`l10n.t` in TypeScript, `L.T` in C#) into
+  `l10n/bundle.l10n.json` and checks the translations; `package.nls.json` is generated with the manifest.
+- Tests: `test/l10n.test.js` (completeness, placeholders, translated .NET helper messages) and the `l10n` host suite
+  (VS Code in French with its language pack).
+
+### Changed
+- Default names of new items no longer depend on the template label (`Class1.cs`, `Source1.cpp` in every language).
+- Download counts and tree sorting use the VS Code display language.
+
 ## [0.8.0] — 2026-12-30
 
 ### Changed

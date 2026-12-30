@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { check } from './Cli';
+import { l10n } from './l10n';
 
 export interface PackageResult {
   id: string;
@@ -163,11 +164,11 @@ export async function createManifest(vcpkg: string | undefined, directory: strin
 
 // Adds a port ("name" or "name[feature1,feature2]") to the manifest's dependencies.
 export function addPort(file: string, port: string, projectName: string): void {
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*(\[[a-z0-9,-]+\])?$/.test(port)) throw new Error(`Invalid vcpkg port name: ${port}`);
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*(\[[a-z0-9,-]+\])?$/.test(port)) throw new Error(l10n.t('Invalid vcpkg port name: {0}', port));
   const [name, features] = port.replace(']', '').split('[');
   const manifest: Manifest = fs.existsSync(file) ? readManifest(file) : { name: manifestName(projectName), 'version-string': '0.1.0', dependencies: [] };
   manifest.dependencies ??= [];
-  if (manifest.dependencies.some(entry => portName(entry) === name)) throw new Error(`Port ${name} is already in the manifest.`);
+  if (manifest.dependencies.some(entry => portName(entry) === name)) throw new Error(l10n.t('Port {0} is already in the manifest.', name));
   manifest.dependencies.push(features ? { name, features: features.split(',') } : name);
   writeManifest(file, manifest);
 }
@@ -176,7 +177,7 @@ export function removePort(file: string, port: string): void {
   const manifest = readManifest(file);
   const before = manifest.dependencies?.length ?? 0;
   manifest.dependencies = (manifest.dependencies ?? []).filter(entry => portName(entry) !== port);
-  if (manifest.dependencies.length === before) throw new Error(`Port not found in the manifest: ${port}`);
+  if (manifest.dependencies.length === before) throw new Error(l10n.t('Port not found in the manifest: {0}', port));
   writeManifest(file, manifest);
 }
 

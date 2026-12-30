@@ -39,8 +39,8 @@ static class Build
     {
         var com = projects.Where(Evaluation.HasComReferences).Select(Path.GetFileName).ToList();
         if (!native && com.Count > 0)
-            return (null, $"COM references ({string.Join(", ", com)}): dotnet build does not support ResolveComReference (MSB4803). " +
-                "Install Visual Studio or Build Tools to build these projects.");
+            return (null, L.T("COM references ({0}): dotnet build does not support ResolveComReference (MSB4803). Install Visual Studio or Build Tools to build these projects.",
+                string.Join(", ", com)));
         if (!native) return (null, null);
         var cpp = projects.Where(p => Evaluation.LanguageOf(p) == "cpp").ToList();
         if (!projects.Any(p => Evaluation.LanguageOf(p) != "cpp" && Evaluation.IsSdkStyle(p)))
@@ -48,15 +48,15 @@ static class Build
         var (msbuild, problem) = await Evaluation.NativeMsBuildForSdk(directory,
             cpp.Count == 0 ? null : cpp.SelectMany(Evaluation.Toolsets).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
         if (problem == null) return (msbuild, null);
-        return (null, (com.Count > 0 ? $"COM references ({string.Join(", ", com)}) are built with Visual Studio MSBuild: "
-            : "C++ or non-SDK projects are built with Visual Studio MSBuild alongside .NET SDK projects: ") + problem);
+        return (null, com.Count > 0 ? L.T("COM references ({0}) are built with Visual Studio MSBuild: {1}", string.Join(", ", com), problem)
+            : L.T("C++ or non-SDK projects are built with Visual Studio MSBuild alongside .NET SDK projects: {0}", problem));
     }
 
     // Builds one project (request.Project) or the loaded projects of the solution and returns the process exit code
     // (2 when cancelled). Output is streamed to the console; setup failures are reported as DRLOVE1 diagnostics.
     public static async Task<int> Execute(Solution solution, Request request)
     {
-        if (!Targets.Contains(request.Target)) throw new ArgumentException("This MSBuild target is not supported.");
+        if (!Targets.Contains(request.Target)) throw new ArgumentException(L.T("This MSBuild target is not supported."));
         var target = request.Target!;
         // A second line or a closed extension host cancels the entire build tree.
         var cancelled = Task.Run(Console.ReadLine);
@@ -68,11 +68,11 @@ static class Build
             var project = solution.Project(request.Project);
             var file = solution.FullPath(project);
             if (Evaluation.LanguageOf(file) == "shared")
-                throw new InvalidOperationException("A shared project is built by the projects that import it.");
+                throw new InvalidOperationException(L.T("A shared project is built by the projects that import it."));
             native = await Evaluation.UsesNativeMsBuild(file);
             var (msbuild, problem) = await Engine(native, [file], Path.GetDirectoryName(file)!);
             if (problem != null) return Fail(file, problem);
-            if (native && target == "Test") throw new InvalidOperationException("Tests are run with dotnet test on .NET SDK projects.");
+            if (native && target == "Test") throw new InvalidOperationException(L.T("Tests are run with dotnet test on .NET SDK projects."));
             var evaluation = await Evaluation.Read(solution, project);
             start = await Evaluation.ProjectCommand(solution, project, Command(target));
             if (msbuild != null) start.FileName = msbuild;
@@ -88,9 +88,9 @@ static class Build
             native = false;
             foreach (var project in loaded)
                 if (await Evaluation.UsesNativeMsBuild(project)) native = true;
-            if (native && target == "Test") throw new InvalidOperationException("Running solution tests requires .NET SDK projects only.");
+            if (native && target == "Test") throw new InvalidOperationException(L.T("Running solution tests requires .NET SDK projects only."));
             var file = solution.FilePath;
-            if (loaded.Count == 0) throw new InvalidOperationException("There is no loaded project to build.");
+            if (loaded.Count == 0) throw new InvalidOperationException(L.T("There is no loaded project to build."));
             var (msbuild, problem) = await Engine(native, loaded, solution.Directory);
             if (problem != null) return Fail(file, problem);
             if (loaded.Count != all || solution.FilterPath != null)
@@ -135,7 +135,7 @@ static class Build
             start.Environment["DOTNET_NOLOGO"] = "1";
             if (cancelled.IsCompleted) return 2;
             Console.WriteLine($"{start.FileName} {string.Join(" ", start.ArgumentList)}");
-            using var process = Process.Start(start) ?? throw new IOException("Unable to start the build.");
+            using var process = Process.Start(start) ?? throw new IOException(L.T("Unable to start the build."));
             process.StandardInput.Close();
             var finished = process.WaitForExitAsync();
             if (await Task.WhenAny(finished, cancelled) == cancelled && !process.HasExited)

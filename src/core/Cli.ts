@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { l10n } from './l10n';
 
 export interface Result {
   code: number;
@@ -24,7 +25,7 @@ export async function check(file: string, args: string[], cwd: string, timeout?:
   const result = await run(file, args, cwd, timeout, env);
   if (result.code !== 0) {
     const message = (result.stderr.trim() || result.stdout.trim()).split(/\r?\n/).slice(-15).join('\n');
-    throw new Error(`${file}${args[0] ? ` ${args[0]}` : ''}: ${message || `exit code ${result.code}`}`);
+    throw new Error(`${file}${args[0] ? ` ${args[0]}` : ''}: ${message || l10n.t('exit code {0}', result.code)}`);
   }
   return result.stdout;
 }

@@ -13,7 +13,7 @@ class Changes
     static void Write(string file, byte[] expected, byte[] replacement)
     {
         if (new FileInfo(file).LinkTarget != null || !File.ReadAllBytes(file).SequenceEqual(expected))
-            throw new IOException($"The file \"{file}\" is a link or was modified after it was read.");
+            throw new IOException(L.T("The file \"{0}\" is a link or was modified after it was read.", file));
         var temp = Path.Combine(Path.GetDirectoryName(file)!, Path.GetRandomFileName());
         var stream = new FileStream(temp, FileMode.CreateNew);
         try
@@ -27,7 +27,7 @@ class Changes
     // New paths are checked when the step is staged so that a conflict fails before anything is written.
     void Reserve(string target)
     {
-        if (Path.Exists(target) || !targets.Add(target)) throw new IOException($"The destination \"{target}\" already exists.");
+        if (Path.Exists(target) || !targets.Add(target)) throw new IOException(L.T("The destination \"{0}\" already exists.", target));
     }
 
     public bool Empty => steps.Count == 0;
@@ -50,7 +50,7 @@ class Changes
             using (var stream = new FileStream(file, FileMode.CreateNew)) stream.Write(content);
             return () =>
             {
-                if (!File.ReadAllBytes(file).SequenceEqual(content)) throw new IOException($"The file \"{file}\" was modified after it was created.");
+                if (!File.ReadAllBytes(file).SequenceEqual(content)) throw new IOException(L.T("The file \"{0}\" was modified after it was created.", file));
                 File.Delete(file);
             };
         });
@@ -115,7 +115,7 @@ class Changes
                 catch (UnauthorizedAccessException error) { errors.Add(error); }
             }
             InProc.Invalidate();
-            if (errors.Count > 1) throw new AggregateException("The rollback was incomplete; some changes could not be undone.", errors);
+            if (errors.Count > 1) throw new AggregateException(L.T("The rollback was incomplete; some changes could not be undone."), errors);
             throw;
         }
     }

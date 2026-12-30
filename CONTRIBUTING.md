@@ -31,7 +31,7 @@ re-evaluates the project with MSBuild and restores the original files if the res
 
 ## Conventions
 
-- Code, comments, UI text and documentation are in **English**, with Visual Studio's terminology (Build, Configuration Manager, Startup Project...).
+- Code, comments and documentation are in **English**; UI text is written in English through the localization functions (see [Localization](#localization)), with Visual Studio's terminology (Build, Configuration Manager, Startup Project...).
 - Comments explain *why* and the purpose of non-trivial code; do not narrate obvious lines.
 - Do not edit `contributes` in `package.json` by hand: change `scripts/generate-manifest.js` and run `npm run manifest`.
 - After changing an SVG in `media/`, run `npm run media` to refresh the PNG files.
@@ -52,6 +52,23 @@ npm run test:vscode -- ui                 # a single suite
 - The `debug` suite installs the C# and C/C++ extensions into `.vscode-test/extensions` when they are missing.
 
 Please add a focused test for every bug fix, ideally in an existing test file.
+
+## Localization
+
+The UI follows the VS Code display language. English is the source language; French (`fr`), German (`de`),
+Italian (`it`) and Japanese (`ja`) are translated.
+
+- **TypeScript:** write user-visible text as `l10n.t('English text with {0}', value)` (import `l10n` from
+  `src/core/l10n.ts`). The first argument must be a string literal; use `{0}`, `{1}`... placeholders instead of
+  template literals so translators can reorder words. Never compare or parse displayed text in code.
+- **C# (.NET helper):** `L.T("English text with {0}", value)` from `core/Localization.cs`, with a plain string literal.
+- **Manifest:** texts in `scripts/generate-manifest.js` go through `nls(key, text)`; `npm run manifest` writes
+  `package.nls.json`.
+- Run `npm run l10n` to refresh `l10n/bundle.l10n.json` and list missing or obsolete translations in
+  `l10n/bundle.l10n.<lang>.json` and `package.nls.<lang>.json`, then translate them with the terminology of the
+  localized Visual Studio. `test/l10n.test.js` fails while a translation is missing.
+- **Adding a language:** create `l10n/bundle.l10n.<lang>.json` and `package.nls.<lang>.json` (same keys as the
+  English files, VS Code locale id such as `es` or `zh-cn`) and add the locale to `languages` in `scripts/l10n.js`.
 
 ## Packaging
 

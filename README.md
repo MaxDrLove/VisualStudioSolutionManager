@@ -8,6 +8,7 @@
   <img alt="Visual Studio 2019 | 2022 | 2026" src="https://img.shields.io/badge/Visual%20Studio-2019%20%7C%202022%20%7C%202026-5C2D91?logo=visualstudio&logoColor=white">
   <img alt=".NET 8+" src="https://img.shields.io/badge/.NET-8%2B-512BD4?logo=dotnet&logoColor=white">
   <img alt="C# | VB | F# | C++" src="https://img.shields.io/badge/C%23%20%7C%20VB%20%7C%20F%23%20%7C%20C%2B%2B-projects-ec4899">
+  <img alt="Languages: EN | FR | DE | IT | JA" src="https://img.shields.io/badge/languages-EN%20%7C%20FR%20%7C%20DE%20%7C%20IT%20%7C%20JA-0ea5e9">
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-22c55e"></a>
 </p>
 
@@ -35,6 +36,7 @@
 - [Features in detail](#features-in-detail)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Settings](#settings)
+- [Languages](#languages)
 - [How it works](#how-it-works)
 - [Safety of edits](#safety-of-edits)
 - [Known limitations](#known-limitations)
@@ -52,6 +54,7 @@
 | ⚙️ **Configuration Manager** | Debug / Release / custom configurations × x86 / x64 / ARM64 / Any CPU, per-project mappings, Build / Deploy flags, conditional properties. |
 | 🔨 **Build, run, debug** | Build / Rebuild / Clean / Restore / Publish / Test with the .NET CLI or Visual Studio MSBuild (picked with `vswhere`), errors in **Problems**, F5 / Ctrl+F5 on startup projects. |
 | 📦 **Packages** | NuGet manager (project and solution: browse, update, consolidate, audit) and vcpkg manifests for C++. |
+| 🌍 **Your language** | Follows the VS Code display language: English, Français, Deutsch, Italiano, 日本語 — with the terminology of the localized Visual Studio. |
 
 ## Screenshots
 
@@ -230,6 +233,24 @@ New here? Run **Dr.Love: Get Started** from the Command Palette for a guided wal
 
 The active configuration, target frameworks, startup projects, launch profiles and unloaded projects are stored **per solution in the workspace state**; they never modify the solution files.
 
+## Languages
+
+Dr.Love follows the **VS Code display language** automatically — no setting to change. It ships in the languages of the G7 countries, using the official terminology of the localized Visual Studio (*Explorateur de solutions*, *Projektmappen-Explorer*, *Esplora soluzioni*, *ソリューション エクスプローラー*…):
+
+| Language | Locale | Solution Explorer | Build Solution |
+| --- | --- | --- | --- |
+| English (default) | `en` | Solution Explorer | Build Solution |
+| Français | `fr` | Explorateur de solutions | Générer la solution |
+| Deutsch | `de` | Projektmappen-Explorer | Projektmappe erstellen |
+| Italiano | `it` | Esplora soluzioni | Compila soluzione |
+| 日本語 | `ja` | ソリューション エクスプローラー | ソリューションのビルド |
+
+To switch, run **Configure Display Language** from the Command Palette, pick the language (VS Code installs its language pack) and restart.
+
+- **Translated:** commands, context menus, settings, the walkthrough, every dialog and quick pick, tree labels (Dependencies, Packages, Frameworks…), notifications, build summaries, property pages and the error messages of the .NET helper.
+- **Not translated:** the output of `dotnet` and MSBuild themselves (they follow the .NET SDK / Visual Studio language, e.g. `DOTNET_CLI_UI_LANGUAGE`), file names created on disk (`Class1.cs`, `Source1.cpp`), MSBuild names and values, and generated project contents.
+- Missing a language? See [Localization](CONTRIBUTING.md#localization) — adding one is a matter of two JSON files.
+
 ## How it works
 
 ```mermaid
@@ -291,7 +312,8 @@ Press **F5** in VS Code to start an Extension Development Host.
 | `npm run compile` | Build the .NET helper and the TypeScript extension |
 | `npm test` | Core, menu and network test suites |
 | `npm run test:vscode` | Integration suites in an isolated VS Code (`main`, `ui`, `debug`) |
-| `npm run manifest` | Regenerate the `contributes` section of `package.json` from `scripts/generate-manifest.js` |
+| `npm run manifest` | Regenerate the `contributes` section of `package.json` (and `package.nls.json`) from `scripts/generate-manifest.js` |
+| `npm run l10n` | Extract the translatable messages into `l10n/bundle.l10n.json` and check the fr / de / it / ja translations |
 | `npm run media` | Render `media/icon.png` and `media/banner.png` from their SVG sources |
 | `npm run screenshots` | Rebuild the *Aurora* demo solution and capture `media/screenshots/*.png` (Windows) |
 | `npm run package` | Compile and create the `.vsix` |
@@ -321,11 +343,13 @@ The tests create temporary solutions with the .NET CLI (SDK 10 or later for `dot
 - **`npm test`** — real end-to-end scenarios:
   - `test/core.test.js`: reading and writing `.sln`/`.slnx`, MSBuild evaluation, files, folders, build actions, references, Configuration Manager, solution folders and items, dependencies and build order, `.slnx` migration, `.slnf` filters, conditional properties, C++ generation, build and launch (Windows), .NET launch (`launchSettings.json`), COM references, mixed C++/.NET solutions, builds, cancellation and helpers.
   - `test/menus.test.js`: every `when` clause of the context menus and shortcuts, evaluated for each node type and state (read-only, missing, link, unloaded…).
+  - `test/l10n.test.js`: every message is extractable, each language is complete with the same placeholders, and the .NET helper translates its messages from the bundle it is given.
   - `test/network.test.js` (Internet required): NuGet search and versions, `dotnet new` lists and creation, template package install / uninstall, vcpkg detection, manifest creation and port search.
 - **`npm run test:vscode`** (or `npm run test:vscode -- ui debug`) — isolated VS Code host (profile `.vscode-test/user-<suite>`, AI features off). Set `VSCODE_EXECUTABLE_PATH` to avoid downloading VS Code.
   - `main`: activation, tree, nesting, Show All Files, locate, unload, copy/paste, analysis, tools report, auto-refresh, per-solution settings, C# diagnostics and startup.
   - `ui`: every dialog-driven command with scripted answers — solution structure, Configuration Manager, project and file properties, New Item, drag and drop, New Project, references (project, framework, assembly, COM), NuGet (project and solution), templates, C++ and vcpkg, shortcuts, search, launch profiles, batch build, publish, tests, migration and new solution.
   - `debug`: F5 with the real `coreclr` and `cppvsdbg` debuggers (breakpoint hit, call stack, continue, end of session). The C# and C/C++ extensions are installed in `.vscode-test/extensions` when needed.
+  - `l10n`: VS Code in French (language pack installed in `.vscode-test/extensions-l10n`, `--locale=fr`): translated manifest, tree and .NET helper messages.
 
 ## Contributing
 

@@ -4,9 +4,10 @@ import * as vscode from 'vscode';
 import { run as runCli } from './core/Cli';
 import { removePackage, removePort } from './core/Packages';
 import { createCppProject, createSolution, Edit, evaluateProject, projectChoices } from './core/SolutionParser';
-import { builtinItems, createFromTemplate, identifier, listTemplates, namespaceFor, snapshot, Template } from './core/Templates';
+import { builtinItems, createFromTemplate, defaultItemName, identifier, listTemplates, namespaceFor, snapshot, Template } from './core/Templates';
 import { configurationLabel, isUnder, same, SolutionExplorer, SolutionNode } from './views/SolutionExplorer';
 import { applyEdit, askName, confirm, currentSolution, errorText, need, projectFiles, register } from './ui';
+import { l10n } from './core/l10n';
 
 const projectExtensions = ['csproj', 'fsproj', 'vbproj', 'vcxproj', 'shproj', 'esproj', 'sqlproj', 'wapproj', 'pyproj', 'proj'];
 const projectPattern = /\.(cs|fs|vb|vcx|sh|es|sql|wap|py)proj$/i;
@@ -44,7 +45,7 @@ async function addExisting(explorer: SolutionExplorer, target: SolutionNode, pat
     return;
   }
   const owner = target.kind === 'file' && target.parent ? target.parent : target;
-  if (!['project', 'folder'].includes(owner.kind) || !owner.project) throw new Error('Drop the files onto a project or a folder.');
+  if (!['project', 'folder'].includes(owner.kind) || !owner.project) throw new Error(l10n.t('Drop the files onto a project or a folder.'));
   const project = owner.project.path;
   const directory = owner.directory ?? path.dirname(project);
   const cpp = owner.language === 'cpp';
@@ -67,14 +68,14 @@ async function addExisting(explorer: SolutionExplorer, target: SolutionNode, pat
 // files are moved or copied on disk and in the project files.
 export async function moveOrCopy(explorer: SolutionExplorer, nodes: SolutionNode[], target: SolutionNode, mode: 'move' | 'copy'): Promise<void> {
   const solution = target.solution;
-  if (nodes.some(n => !same(n.solution, solution))) throw new Error('Moving items between solutions is not supported.');
+  if (nodes.some(n => !same(n.solution, solution))) throw new Error(l10n.t('Moving items between solutions is not supported.'));
   const projects = nodes.filter(n => n.kind === 'project' || n.kind === 'unloaded');
   const folders = nodes.filter(n => n.kind === 'solutionFolder');
   if (projects.length || folders.length) {
     const destination = target.kind === 'solution' || target.kind === 'solutionFolder' ? target
       : target.parent?.kind === 'solutionFolder' && (target.kind === 'project' || target.kind === 'unloaded') ? target.parent : undefined;
-    if (!destination) throw new Error('Drop projects onto the solution or a solution folder.');
-    if (mode === 'copy') throw new Error('Projects can be moved, not copied.');
+    if (!destination) throw new Error(l10n.t('Drop projects onto the solution or a solution folder.'));
+    if (mode === 'copy') throw new Error(l10n.t('Projects can be moved, not copied.'));
     for (const project of projects)
       await applyEdit(explorer, solution, { action: 'moveProject', project: project.project!.path, folder: destination.folder });
     for (const folder of folders)
@@ -82,11 +83,11 @@ export async function moveOrCopy(explorer: SolutionExplorer, nodes: SolutionNode
     return;
   }
   const items = nodes.filter(n => ['file', 'folder', 'extraFile'].includes(n.kind));
-  if (!items.length) throw new Error('Nothing to move.');
+  if (!items.length) throw new Error(l10n.t('Nothing to move.'));
   const owner = target.kind === 'file' && target.parent ? target.parent : target;
-  if (!['project', 'folder'].includes(owner.kind) || !owner.project) throw new Error('Drop the files onto a project or a folder.');
+  if (!['project', 'folder'].includes(owner.kind) || !owner.project) throw new Error(l10n.t('Drop the files onto a project or a folder.'));
   const source = items[0].project!.path;
-  if (items.some(n => !same(n.project?.path, source))) throw new Error('Select items from the same project.');
+  if (items.some(n => !same(n.project?.path, source))) throw new Error(l10n.t('Select items from the same project.'));
   const receiver = owner.project.path;
   const filter = owner.language === 'cpp' && owner.kind === 'folder' ? owner.logical : undefined;
   // Within a C++ project, filters are virtual folders: moving only reassigns the filter, files stay where they are on disk.
@@ -95,9 +96,9 @@ export async function moveOrCopy(explorer: SolutionExplorer, nodes: SolutionNode
     await applyEdit(explorer, solution, { action: 'setFilter', project: source, files, folder: filter ?? '' });
     return;
   }
-  if (items.some(n => n.item?.link)) throw new Error('Linked files cannot be moved: exclude them from the project, then add them again as links.');
+  if (items.some(n => n.item?.link)) throw new Error(l10n.t('Linked files cannot be moved: exclude them from the project, then add them again as links.'));
   const paths = items.map(n => n.file).filter((f): f is string => !!f && fs.existsSync(f));
-  if (!paths.length) throw new Error('None of the selected items exist on disk.');
+  if (!paths.length) throw new Error(l10n.t('None of the selected items exist on disk.'));
   const destination = owner.directory!;
   if (!fs.existsSync(destination)) fs.mkdirSync(destination, { recursive: true });
   const action = mode === 'copy' ? 'copyFiles' : 'moveFiles';
@@ -123,7 +124,7 @@ export class DragAndDrop implements vscode.TreeDragAndDropController<SolutionNod
   async handleDrop(target: SolutionNode | undefined, data: vscode.DataTransfer): Promise<void> {
     if (!target) return;
     if (this.explorer.busy) {
-      void vscode.window.showWarningMessage('A Dr.Love operation is already running.');
+      void vscode.window.showWarningMessage(l10n.t('A Dr.Love operation is already running.'));
       return;
     }
     this.explorer.busy = true;
@@ -153,7 +154,7 @@ export class DragAndDrop implements vscode.TreeDragAndDropController<SolutionNod
 
 // Lists dotnet new templates of the given type, keeping only those available for the project's language.
 async function pickTemplate(type: 'project' | 'item', cwd: string, language?: string): Promise<Template[]> {
-  const templates = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Loading dotnet new templates...' },
+  const templates = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: l10n.t('Loading dotnet new templates...') },
     () => listTemplates(type, cwd));
   const wanted = language && ({ cs: 'C#', vb: 'VB', fs: 'F#' } as Record<string, string>)[language];
   return wanted ? templates.filter(t => !t.languages.length || t.languages.includes(wanted)) : templates;
@@ -166,7 +167,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   // ===== Solutions =====
   r('openSolution', async () => {
     const files = await vscode.window.showOpenDialog({
-      canSelectMany: false, filters: { 'Visual Studio Solutions': ['sln', 'slnx', 'slnf'] }, openLabel: 'Open Solution'
+      canSelectMany: false, filters: { [l10n.t('Visual Studio Solutions')]: ['sln', 'slnx', 'slnf'] }, openLabel: l10n.t('Open Solution')
     });
     if (files?.[0]) explorer.setSolution(files[0]);
   }, false);
@@ -175,20 +176,20 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const folder = vscode.workspace.workspaceFolders?.[0]?.uri;
     const file = await vscode.window.showSaveDialog({
       defaultUri: folder && vscode.Uri.joinPath(folder, `${path.basename(folder.fsPath)}.slnx`),
-      filters: { 'XML Solution (.slnx)': ['slnx'], 'Classic Solution (.sln)': ['sln'] }, saveLabel: 'Create Solution'
+      filters: { [l10n.t('XML Solution (.slnx)')]: ['slnx'], [l10n.t('Classic Solution (.sln)')]: ['sln'] }, saveLabel: l10n.t('Create Solution')
     });
     if (!file) return;
-    if (fs.existsSync(file.fsPath)) throw new Error('This file already exists.');
+    if (fs.existsSync(file.fsPath)) throw new Error(l10n.t('This file already exists.'));
     await createSolution(file.fsPath);
     explorer.setSolution(file);
   });
 
   r('migrateSolution', async node => {
     const target = need(node, 'solution');
-    if (!/\.sln$/i.test(target.solution)) throw new Error('Only .sln solutions can be migrated to .slnx.');
+    if (!/\.sln$/i.test(target.solution)) throw new Error(l10n.t('Only .sln solutions can be migrated to .slnx.'));
     const destination = target.solution.replace(/\.sln$/i, '.slnx');
-    if (fs.existsSync(destination)) throw new Error(`This file already exists: ${destination}`);
-    if (!await confirm('Create a .slnx copy of this solution?', 'The .sln file is kept. Opening the .slnx requires Visual Studio 17.13 or later.', 'Migrate')) return;
+    if (fs.existsSync(destination)) throw new Error(l10n.t('This file already exists: {0}', destination));
+    if (!await confirm(l10n.t('Create a .slnx copy of this solution?'), l10n.t('The .sln file is kept. Opening the .slnx requires Visual Studio 17.13 or later.'), l10n.t('Migrate'))) return;
     const result = await applyEdit<{ path: string }>(explorer, target.solution, { action: 'migrate', destination });
     if (result) explorer.setSolution(vscode.Uri.file(result.path));
   });
@@ -201,10 +202,10 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const picked = await vscode.window.showQuickPick(info.projects.map(p => ({
       label: p.name, description: path.relative(path.dirname(info.path), p.path), project: p.path,
       picked: !settings.unloaded?.some(u => same(u, p.path)) && (p.filtered || !!settings.loaded?.some(l => same(l, p.path)))
-    })), { title: 'Solution Filter Projects', canPickMany: true });
+    })), { title: l10n.t('Solution Filter Projects'), canPickMany: true });
     if (!picked?.length) return;
     const file = await vscode.window.showSaveDialog({
-      defaultUri: vscode.Uri.file(info.path.replace(/\.slnx?$/i, '.slnf')), filters: { 'Solution Filter': ['slnf'] }, saveLabel: 'Save Filter'
+      defaultUri: vscode.Uri.file(info.path.replace(/\.slnx?$/i, '.slnf')), filters: { [l10n.t('Solution Filter')]: ['slnf'] }, saveLabel: l10n.t('Save Filter')
     });
     if (!file) return;
     const result = await applyEdit<{ path: string }>(explorer, solution, { action: 'saveFilter', destination: file.fsPath, projects: picked.map(p => p.project) });
@@ -220,10 +221,10 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const choices = info.buildTypes.flatMap(configurationName => info.platforms.map(platform => {
       const value = { configurationName, platform };
       const label = configurationLabel(value);
-      return { label, value, description: label === configurationLabel(active) ? 'Current' : '' };
+      return { label, value, description: label === configurationLabel(active) ? l10n.t('Current') : '' };
     }));
-    if (!choices.length) throw new Error('No configurations are declared in this solution.');
-    const choice = await vscode.window.showQuickPick(choices, { title: `Active Solution Configuration — ${path.basename(solution)}` });
+    if (!choices.length) throw new Error(l10n.t('No configurations are declared in this solution.'));
+    const choice = await vscode.window.showQuickPick(choices, { title: l10n.t('Active Solution Configuration — {0}', path.basename(solution)) });
     if (choice) await explorer.configure(solution, { ...settings, active: choice.value });
   });
 
@@ -234,8 +235,8 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     if (!await explorer.approve(project)) return;
     const { targetFrameworks } = await projectChoices(target.solution, project, settings);
     // Stored per project in the solution's workspace state (not in the project file); an empty value means the first framework.
-    const choice = await vscode.window.showQuickPick([{ label: 'Automatic (first framework)', value: '' },
-      ...targetFrameworks.map(value => ({ label: value, value }))], { title: `${target.name} — Target framework for the tree and project commands` });
+    const choice = await vscode.window.showQuickPick([{ label: l10n.t('Automatic (first framework)'), value: '' },
+      ...targetFrameworks.map(value => ({ label: value, value }))], { title: l10n.t('{0} — Target framework for the tree and project commands', target.name) });
     if (!choice) return;
     const frameworks = { ...settings.frameworks };
     if (choice.value) frameworks[project] = choice.value;
@@ -255,7 +256,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     }
     if (!await explorer.approve(project)) return;
     const result = await evaluateProject(target.solution, project, settings);
-    if (!result.executable) throw new Error('The startup project must produce an executable.');
+    if (!result.executable) throw new Error(l10n.t('The startup project must produce an executable.'));
     await explorer.configure(target.solution, { ...settings, startup: [{ project, action: 'start' }] });
   });
 
@@ -266,19 +267,19 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const current = settings.startup ?? [];
     const picked = await vscode.window.showQuickPick(info.projects.filter(p => p.exists && p.supported).map(p => ({
       label: p.name, description: p.path, project: p.path, picked: current.some(s => same(s.project, p.path))
-    })), { title: 'Multiple Startup Projects', canPickMany: true, placeHolder: 'Projects started by F5 / Ctrl+F5' });
+    })), { title: l10n.t('Multiple Startup Projects'), canPickMany: true, placeHolder: l10n.t('Projects started by F5 / Ctrl+F5') });
     if (!picked) return;
     const startup = [];
     for (const choice of picked) {
       if (!await explorer.approve(choice.project)) return;
       const result = await evaluateProject(solution, choice.project, settings);
-      if (!result.executable) throw new Error(`${choice.label} does not produce an executable.`);
+      if (!result.executable) throw new Error(l10n.t('{0} does not produce an executable.', choice.label));
       const previous = current.find(s => same(s.project, choice.project))?.action ?? 'start';
       // A single startup project keeps its previous action; with several, ask for each one as Visual Studio does.
       const action = picked.length === 1 ? previous : (await vscode.window.showQuickPick([
-        { label: 'Start', value: 'start' as const, description: previous === 'start' ? 'Current' : '' },
-        { label: 'Start Without Debugging', value: 'run' as const, description: previous === 'run' ? 'Current' : '' }
-      ], { title: `Action for ${choice.label}` }))?.value;
+        { label: l10n.t('Start'), value: 'start' as const, description: previous === 'start' ? l10n.t('Current') : '' },
+        { label: l10n.t('Start Without Debugging'), value: 'run' as const, description: previous === 'run' ? l10n.t('Current') : '' }
+      ], { title: l10n.t('Action for {0}', choice.label) }))?.value;
       if (!action) return;
       startup.push({ project: choice.project, action });
     }
@@ -293,11 +294,11 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const info = await explorer.info(target.solution);
     const { choices } = await projectChoices(target.solution, project, settings);
     const selected = await vscode.window.showQuickPick(choices.map(mapping => ({ label: configurationLabel(mapping), mapping })), {
-      title: `${target.name} — Project configuration to use for ${configurationLabel(info.active)}`
+      title: l10n.t('{0} — Project configuration to use for {1}', target.name, configurationLabel(info.active))
     });
     if (!selected) return;
-    if (!await confirm(`Map ${configurationLabel(info.active)} to ${selected.label} for ${target.name}?`,
-      'This mapping is saved in the solution file and shared with Visual Studio.', 'Save')) return;
+    if (!await confirm(l10n.t('Map {0} to {1} for {2}?', configurationLabel(info.active), selected.label, target.name),
+      l10n.t('This mapping is saved in the solution file and shared with Visual Studio.'), l10n.t('Save'))) return;
     await applyEdit(explorer, target.solution, { action: 'mapProject', project, mapping: selected.mapping });
   });
 
@@ -306,7 +307,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const target = need(node, 'solution', 'solutionFolder');
     const files = await vscode.window.showOpenDialog({
       defaultUri: vscode.Uri.file(path.dirname(target.solution)), canSelectMany: true,
-      filters: { 'Visual Studio Projects': projectExtensions }, openLabel: 'Add'
+      filters: { [l10n.t('Visual Studio Projects')]: projectExtensions }, openLabel: l10n.t('Add')
     });
     if (files?.length) await addExisting(explorer, target, files.map(f => f.fsPath));
   });
@@ -314,15 +315,15 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   r('importProjects', async node => {
     const target = need(node, 'solution', 'solutionFolder');
     const folders = await vscode.window.showOpenDialog({
-      defaultUri: vscode.Uri.file(path.dirname(target.solution)), canSelectFolders: true, canSelectFiles: false, openLabel: 'Scan Folder'
+      defaultUri: vscode.Uri.file(path.dirname(target.solution)), canSelectFolders: true, canSelectFiles: false, openLabel: l10n.t('Scan Folder')
     });
     if (!folders?.[0]) return;
     const info = await explorer.info(target.solution);
     const candidates = findProjects(folders[0].fsPath).filter(file => !info.projects.some(p => same(p.path, file)));
-    if (!candidates.length) throw new Error('No new projects found in this folder.');
+    if (!candidates.length) throw new Error(l10n.t('No new projects found in this folder.'));
     const picked = await vscode.window.showQuickPick(candidates.map(file => ({
       label: path.basename(file), description: path.relative(path.dirname(target.solution), file), file, picked: true
-    })), { title: 'Import Existing Projects', canPickMany: true });
+    })), { title: l10n.t('Import Existing Projects'), canPickMany: true });
     if (!picked?.length) return;
     await applyEdit(explorer, target.solution, { action: 'addProjects', files: picked.map(p => p.file), folder: target.folder },
       picked.map(p => p.file));
@@ -334,45 +335,45 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const solution = await currentSolution(explorer, target);
     const solutionDirectory = path.dirname(solution);
     const cppKinds = [
-      { label: 'C++ Console App', kind: 'console' }, { label: 'C++ Windows Desktop Application', kind: 'windows' },
-      { label: 'C++ Dynamic-Link Library (DLL)', kind: 'dll' }, { label: 'C++ Static Library', kind: 'static' },
-      { label: 'C++ Empty Project', kind: 'empty' }
+      { label: l10n.t('C++ Console App'), kind: 'console' }, { label: l10n.t('C++ Windows Desktop Application'), kind: 'windows' },
+      { label: l10n.t('C++ Dynamic-Link Library (DLL)'), kind: 'dll' }, { label: l10n.t('C++ Static Library'), kind: 'static' },
+      { label: l10n.t('C++ Empty Project'), kind: 'empty' }
     ];
     const templates = await pickTemplate('project', solutionDirectory);
     type Choice = vscode.QuickPickItem & { template?: Template; cpp?: string };
     const choice = await vscode.window.showQuickPick<Choice>([
-      { label: 'C++ (MSBuild / Visual Studio)', kind: vscode.QuickPickItemKind.Separator },
+      { label: l10n.t('C++ (MSBuild / Visual Studio)'), kind: vscode.QuickPickItemKind.Separator },
       ...cppKinds.map(k => ({ label: `$(file-code) ${k.label}`, description: 'vcxproj', cpp: k.kind })),
-      { label: '.NET (dotnet new)', kind: vscode.QuickPickItemKind.Separator },
+      { label: l10n.t('.NET (dotnet new)'), kind: vscode.QuickPickItemKind.Separator },
       ...templates.map(t => ({ label: t.name, description: `${t.shortName} · ${t.languages.join(', ')}`, detail: t.tags, template: t }))
-    ], { title: 'New Project', matchOnDescription: true, matchOnDetail: true });
+    ], { title: l10n.t('New Project'), matchOnDescription: true, matchOnDetail: true });
     if (!choice || !choice.template && !choice.cpp) return;
     let language: string | undefined;
     if (choice.template && choice.template.languages.length > 1) {
       const picked = await vscode.window.showQuickPick(choice.template.languages.map(l => ({
-        label: l, description: l === choice.template!.defaultLanguage ? 'Default' : ''
-      })), { title: 'Language' });
+        label: l, description: l === choice.template!.defaultLanguage ? l10n.t('Default') : ''
+      })), { title: l10n.t('Language') });
       if (!picked) return;
       language = picked.label;
     }
-    const name = await askName('Project Name', choice.cpp ? 'Project1' : 'Project1');
+    const name = await askName(l10n.t('Project Name'), choice.cpp ? 'Project1' : 'Project1');
     if (!name) return;
-    const location = await vscode.window.showInputBox({ title: 'Project Location', value: path.join(solutionDirectory, name),
-      validateInput: value => fs.existsSync(value) && fs.readdirSync(value).length ? 'This folder already exists and is not empty.' : undefined });
+    const location = await vscode.window.showInputBox({ title: l10n.t('Project Location'), value: path.join(solutionDirectory, name),
+      validateInput: value => fs.existsSync(value) && fs.readdirSync(value).length ? l10n.t('This folder already exists and is not empty.') : undefined });
     if (!location) return;
     let file: string;
     if (choice.cpp) {
       const info = await explorer.info(solution);
       // Map solution platforms to C++ platform names: x86 is Win32 in vcxproj, and Any CPU has no C++ equivalent (use x64).
       const platforms = Array.from(new Set(info.platforms.map(p => /^(x86|win32)$/i.test(p) ? 'Win32' : /any ?cpu/i.test(p) ? 'x64' : p)));
-      const created = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Creating ${name}...` },
+      const created = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: l10n.t('Creating {0}...', name) },
         () => createCppProject(solution, path.join(location, `${name}.vcxproj`), choice.cpp!, platforms.length ? platforms : undefined));
       file = created.path;
     } else {
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `dotnet new ${choice.template!.shortName}...` },
         () => createFromTemplate(choice.template!.shortName, name, location, { language }));
       const projects = findProjects(location, 5);
-      if (!projects.length) throw new Error('The template did not create a project file.');
+      if (!projects.length) throw new Error(l10n.t('The template did not create a project file.'));
       file = projects[0];
     }
     await applyEdit(explorer, solution, { action: 'addProjects', files: [file], folder: target?.folder }, [file]);
@@ -382,8 +383,8 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   r('moveProject', async node => {
     const target = need(node, 'project', 'unloaded');
     const info = await explorer.info(target.solution);
-    const choice = await vscode.window.showQuickPick([{ label: 'Solution root', folder: undefined as string | undefined },
-      ...info.folders.map(f => ({ label: f.path, folder: f.path as string | undefined }))], { title: 'Destination Folder' });
+    const choice = await vscode.window.showQuickPick([{ label: l10n.t('Solution root'), folder: undefined as string | undefined },
+      ...info.folders.map(f => ({ label: f.path, folder: f.path as string | undefined }))], { title: l10n.t('Destination Folder') });
     if (!choice) return;
     await applyEdit(explorer, target.solution, { action: 'moveProject', project: target.project!.path, folder: choice.folder });
   });
@@ -391,8 +392,8 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   r('removeProject', async (node, nodes) => {
     const targets = nodes.filter(n => n.kind === 'project' || n.kind === 'unloaded');
     if (!targets.length) need(node, 'project', 'unloaded');
-    if (!await confirm(`Remove ${targets.length > 1 ? `${targets.length} projects` : `"${targets[0].name}"`} from the solution?`,
-      'Files are kept on disk. References from other projects are not changed.', 'Remove')) return;
+    if (!await confirm(targets.length > 1 ? l10n.t('Remove {0} projects from the solution?', targets.length) : l10n.t('Remove "{0}" from the solution?', targets[0].name),
+      l10n.t('Files are kept on disk. References from other projects are not changed.'), l10n.t('Remove'))) return;
     for (const target of targets) {
       await applyEdit(explorer, target.solution, { action: 'removeProject', project: target.project!.path });
       await explorer.projectChanged(target.solution, target.project!.path);
@@ -403,8 +404,8 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const target = need(node, 'project');
     const project = target.project!.path;
     const value = path.basename(project);
-    const name = await askName('Rename Project', value,
-      'Keep the extension. Only literal references in this solution are updated.', [0, path.parse(value).name.length]);
+    const name = await askName(l10n.t('Rename Project'), value,
+      l10n.t('Keep the extension. Only literal references in this solution are updated.'), [0, path.parse(value).name.length]);
     if (!name || name === value) return;
     await applyEdit(explorer, target.solution, { action: 'renameProject', project, name }, [], { allProjects: true });
     await explorer.projectChanged(target.solution, project, path.join(path.dirname(project), name));
@@ -414,7 +415,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   // `loaded` lists projects loaded on top of a solution filter (.slnf).
   const setLoaded = async (nodes: SolutionNode[], load: boolean) => {
     const targets = nodes.filter(n => n.project && (n.kind === 'project' || n.kind === 'unloaded'));
-    if (!targets.length) throw new Error('Select a project.');
+    if (!targets.length) throw new Error(l10n.t('Select a project.'));
     const solution = targets[0].solution;
     const settings = explorer.settings(solution);
     let unloaded = [...settings.unloaded ?? []];
@@ -434,27 +435,27 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   // ===== Solution folders and items =====
   r('newSolutionFolder', async node => {
     const target = need(node, 'solution', 'solutionFolder');
-    const name = await askName('New Solution Folder', 'New Folder');
+    const name = await askName(l10n.t('New Solution Folder'), 'New Folder');
     if (name) await applyEdit(explorer, target.solution, { action: 'addFolder', folder: target.folder, name });
   });
 
   r('renameSolutionFolder', async node => {
     const target = need(node, 'solutionFolder');
-    const name = await askName('Rename Solution Folder', target.name);
+    const name = await askName(l10n.t('Rename Solution Folder'), target.name);
     if (name && name !== target.name) await applyEdit(explorer, target.solution, { action: 'renameFolder', folder: target.folder, name });
   });
 
   r('removeSolutionFolder', async node => {
     const target = need(node, 'solutionFolder');
-    if (!await confirm(`Remove folder "${target.name}"?`,
-      'The projects and subfolders it contains will be removed from the solution. No files will be deleted from disk.', 'Remove')) return;
+    if (!await confirm(l10n.t('Remove folder "{0}"?', target.name),
+      l10n.t('The projects and subfolders it contains will be removed from the solution. No files will be deleted from disk.'), l10n.t('Remove'))) return;
     await applyEdit(explorer, target.solution, { action: 'removeFolder', folder: target.folder });
   });
 
   r('addSolutionItem', async node => {
     const target = need(node, 'solution', 'solutionFolder');
     const files = await vscode.window.showOpenDialog({
-      defaultUri: vscode.Uri.file(path.dirname(target.solution)), canSelectMany: true, openLabel: 'Add to Solution'
+      defaultUri: vscode.Uri.file(path.dirname(target.solution)), canSelectMany: true, openLabel: l10n.t('Add to Solution')
     });
     if (files?.length) await applyEdit(explorer, target.solution, { action: 'addSolutionItems', folder: target.folder, files: files.map(f => f.fsPath) });
   });
@@ -462,7 +463,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   r('removeSolutionItem', async (node, nodes) => {
     const targets = nodes.filter(n => n.kind === 'solutionFile');
     if (!targets.length) need(node, 'solutionFile');
-    if (!await confirm(`Remove ${targets.length} item(s) from the solution?`, 'The files will remain on disk.', 'Remove')) return;
+    if (!await confirm(l10n.t('Remove {0} item(s) from the solution?', targets.length), l10n.t('The files will remain on disk.'), l10n.t('Remove'))) return;
     for (const target of targets)
       await applyEdit(explorer, target.solution, { action: 'removeSolutionItem', folder: target.folder, file: target.file });
   });
@@ -475,34 +476,34 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const project = owner.project!.path;
     if (!await explorer.approve(project)) return;
     const evaluation = await explorer.evaluation(owner.solution, project);
-    if (evaluation.engine === 'folder') throw new Error('This project type is read-only.');
+    if (evaluation.engine === 'folder') throw new Error(l10n.t('This project type is read-only.'));
     const language = evaluation.language;
     const directory = owner.directory!;
     type Choice = vscode.QuickPickItem & { builtin?: ReturnType<typeof builtinItems>[number]; template?: Template; more?: boolean };
     const items: Choice[] = builtinItems(language).map(t => ({ label: t.label, description: t.description, builtin: t }));
-    if (language !== 'cpp') items.push({ label: '$(list-unordered) dotnet new Templates...', more: true, alwaysShow: true });
-    let choice = await vscode.window.showQuickPick(items, { title: 'Add New Item', matchOnDescription: true });
+    if (language !== 'cpp') items.push({ label: `$(list-unordered) ${l10n.t('dotnet new Templates...')}`, more: true, alwaysShow: true });
+    let choice = await vscode.window.showQuickPick(items, { title: l10n.t('Add New Item'), matchOnDescription: true });
     if (choice?.more) {
       // dotnet new only offers class, interface, enum... for restored projects (project-capability constraints),
       // so restore first when project.assets.json is missing.
       const assets = evaluation.properties.ProjectAssetsFile;
       if (assets && !fs.existsSync(assets))
-        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Restoring ${path.basename(project)}...` },
+        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: l10n.t('Restoring {0}...', path.basename(project)) },
           () => runCli('dotnet', ['restore', project], path.dirname(project), 600000));
       const templates = await pickTemplate('item', fs.existsSync(directory) ? directory : path.dirname(project), language);
       choice = await vscode.window.showQuickPick<Choice>(templates.map(t => ({ label: t.name, description: t.shortName, detail: t.tags, template: t })),
-        { title: 'dotnet new Item Templates', matchOnDescription: true });
+        { title: l10n.t('dotnet new Item Templates'), matchOnDescription: true });
     }
     if (!choice || !choice.builtin && !choice.template) return;
     // Default name like VS: first word of the template label + "1" (e.g. Class1.cs).
-    const defaults = choice.builtin?.extension ? `${choice.builtin.label.split(' ')[0].replace(/[^\p{L}]/gu, '')}1${choice.builtin.extension}` : 'Item1';
-    const name = await askName('Item Name', defaults, undefined, [0, path.parse(defaults).name.length]);
+    const defaults = choice.builtin?.extension ? defaultItemName(choice.builtin) : 'Item1';
+    const name = await askName(l10n.t('Item Name'), defaults, undefined, [0, path.parse(defaults).name.length]);
     if (!name) return;
     const filter = language === 'cpp' && owner.kind === 'folder' ? owner.logical : undefined;
     if (choice.builtin) {
       const template = choice.builtin;
       const file = path.join(directory, path.extname(name) ? name : name + template.extension);
-      if (fs.existsSync(file)) throw new Error(`This file already exists: ${file}`);
+      if (fs.existsSync(file)) throw new Error(l10n.t('This file already exists: {0}', file));
       const stem = identifier(path.parse(file).name);
       const namespace = namespaceFor(evaluation.properties.RootNamespace ?? path.parse(project).name, path.dirname(project), directory);
       await applyEdit(explorer, owner.solution, {
@@ -523,7 +524,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `dotnet new ${choice.template!.shortName}...` },
       () => createFromTemplate(choice!.template!.shortName, path.parse(name).name, directory, { language, project }));
     const created = Array.from(snapshot(directory)).filter(file => !before.has(file));
-    if (!created.length) throw new Error('The template did not create any files.');
+    if (!created.length) throw new Error(l10n.t('The template did not create any files.'));
     // Templates may add files that SDK-style globs already include; only explicitly include the others.
     const fresh = await evaluateProject(owner.solution, project, explorer.settings(owner.solution));
     const pending = created.filter(file => !fresh.files.some(f => same(f.path, file)));
@@ -537,7 +538,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const project = target.project!.path;
     const directory = target.directory ?? path.dirname(project);
     const files = await vscode.window.showOpenDialog({
-      defaultUri: vscode.Uri.file(fs.existsSync(directory) ? directory : path.dirname(project)), canSelectMany: true, openLabel: 'Add'
+      defaultUri: vscode.Uri.file(fs.existsSync(directory) ? directory : path.dirname(project)), canSelectMany: true, openLabel: l10n.t('Add')
     });
     if (files?.length) await addExisting(explorer, target, files.map(f => f.fsPath));
   });
@@ -546,7 +547,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const target = need(node, 'project', 'folder');
     const project = target.project!.path;
     const files = await vscode.window.showOpenDialog({
-      defaultUri: vscode.Uri.file(path.dirname(target.solution)), canSelectMany: true, openLabel: 'Add as Link'
+      defaultUri: vscode.Uri.file(path.dirname(target.solution)), canSelectMany: true, openLabel: l10n.t('Add as Link')
     });
     if (!files?.length) return;
     const paths = files.map(f => f.fsPath);
@@ -568,9 +569,9 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const targets = nodes.filter(n => n.kind === 'file' || n.kind === 'folder');
     if (!targets.length) need(node, 'file', 'folder');
     const { project, files } = projectFiles(targets);
-    if (!files.length) throw new Error('No files to exclude.');
-    if (!await confirm(`Exclude ${files.length} file(s) from the project?`,
-      'Files are kept on disk. Exclusions apply to all configurations.', 'Exclude')) return;
+    if (!files.length) throw new Error(l10n.t('No files to exclude.'));
+    if (!await confirm(l10n.t('Exclude {0} file(s) from the project?', files.length),
+      l10n.t('Files are kept on disk. Exclusions apply to all configurations.'), l10n.t('Exclude'))) return;
     await applyEdit(explorer, targets[0].solution, { action: 'removeFile', project, files }, files);
   });
 
@@ -578,8 +579,8 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const target = need(node, 'file');
     const file = target.file!;
     const value = path.basename(file);
-    const name = await askName('Rename File', value,
-      'Keep the extension. Only literal references in this solution are updated.', [0, path.parse(value).name.length]);
+    const name = await askName(l10n.t('Rename File'), value,
+      l10n.t('Keep the extension. Only literal references in this solution are updated.'), [0, path.parse(value).name.length]);
     if (!name || name === value) return;
     await applyEdit(explorer, target.solution, { action: 'renameFile', project: target.project!.path, file, name }, [file], { allProjects: true });
   });
@@ -589,7 +590,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const project = target.project!.path;
     const cpp = target.language === 'cpp';
     // C++ folders are filters (virtual, stored in .vcxproj.filters); .NET folders are real directories.
-    const name = await askName(cpp ? 'New Filter' : 'New Folder', cpp ? 'New Filter' : 'NewFolder');
+    const name = await askName(cpp ? l10n.t('New Filter') : l10n.t('New Folder'), cpp ? 'New Filter' : 'NewFolder');
     if (!name) return;
     if (cpp)
       await applyEdit(explorer, target.solution, { action: 'createFilter', project, name, folder: target.kind === 'folder' ? target.logical : undefined });
@@ -603,7 +604,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   r('renameFolder', async node => {
     const target = need(node, 'folder');
     const project = target.project!.path;
-    const name = await askName(target.language === 'cpp' ? 'Rename Filter' : 'Rename Folder', target.name);
+    const name = await askName(target.language === 'cpp' ? l10n.t('Rename Filter') : l10n.t('Rename Folder'), target.name);
     if (!name || name === target.name) return;
     if (target.language === 'cpp')
       await applyEdit(explorer, target.solution, { action: 'renameFilter', project, folder: target.logical, name });
@@ -613,7 +614,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
 
   r('removeFilter', async node => {
     const target = need(node, 'folder');
-    if (!await confirm(`Remove filter "${target.name}"?`, 'Its files stay in the project and on disk, at the project root.', 'Remove'))
+    if (!await confirm(l10n.t('Remove filter "{0}"?', target.name), l10n.t('Its files stay in the project and on disk, at the project root.'), l10n.t('Remove')))
       return;
     await applyEdit(explorer, target.solution, { action: 'removeFilter', project: target.project!.path, folder: target.logical });
   });
@@ -622,12 +623,12 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const targets = nodes.filter(n => ['file', 'folder', 'extraFile'].includes(n.kind) && n.file);
     if (!targets.length) need(node, 'file', 'folder', 'extraFile');
     const project = targets[0].project!.path;
-    if (targets.some(n => !same(n.project?.path, project))) throw new Error('Select items from the same project.');
-    if (targets.some(n => n.item?.link)) throw new Error('A linked file is not located in the project folder: use Exclude From Project.');
+    if (targets.some(n => !same(n.project?.path, project))) throw new Error(l10n.t('Select items from the same project.'));
+    if (targets.some(n => n.item?.link)) throw new Error(l10n.t('A linked file is not located in the project folder: use Exclude From Project.'));
     const paths = targets.map(n => n.file!);
-    for (const file of paths) if (!isUnder(file, path.dirname(project))) throw new Error(`Only items inside the project folder can be deleted: ${file}`);
-    if (!await confirm(`Delete ${paths.length > 1 ? `${paths.length} items` : `"${targets[0].name}"`}?`,
-      'The items will be moved to the Recycle Bin and removed from the project.', 'Delete')) return;
+    for (const file of paths) if (!isUnder(file, path.dirname(project))) throw new Error(l10n.t('Only items inside the project folder can be deleted: {0}', file));
+    if (!await confirm(paths.length > 1 ? l10n.t('Delete {0} items?', paths.length) : l10n.t('Delete "{0}"?', targets[0].name),
+      l10n.t('The items will be moved to the Recycle Bin and removed from the project.'), l10n.t('Delete'))) return;
     // Remove the project entries first, then send the files to the trash; failures are reported together at the end.
     const included = targets.filter(n => n.kind !== 'extraFile').map(n => n.file!);
     if (included.length) await applyEdit(explorer, targets[0].solution, { action: 'forgetFiles', project, files: included }, paths);
@@ -640,7 +641,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
       }
     }
     explorer.refresh();
-    if (failures.length) throw new Error(`References removed, but these items could not be deleted:\n${failures.join('\n')}`);
+    if (failures.length) throw new Error(`${l10n.t('References removed, but these items could not be deleted:')}\n${failures.join('\n')}`);
   });
 
   // ===== References =====
@@ -652,8 +653,8 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const choices = info.projects.filter(p => !same(p.path, project) && p.supported && p.exists &&
       !evaluation.references.some(ref => ref.kind === 'ProjectReference' && same(ref.path ?? '', p.path)))
       .map(p => ({ label: p.name, description: p.path }));
-    if (!choices.length) throw new Error('No other projects are available in this solution.');
-    const picked = await vscode.window.showQuickPick(choices, { title: 'Add Project References', canPickMany: true });
+    if (!choices.length) throw new Error(l10n.t('No other projects are available in this solution.'));
+    const picked = await vscode.window.showQuickPick(choices, { title: l10n.t('Add Project References'), canPickMany: true });
     for (const choice of picked ?? [])
       await applyEdit(explorer, target.solution, { action: 'addReference', project, file: choice.description }, [choice.description], { allProjects: true });
   });
@@ -662,15 +663,15 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   // (dotnet remove package), vcpkg ports (vcpkg.json), build dependencies (solution file), others (project file via the core).
   r('removeReference', async (node, nodes) => {
     const targets = nodes.filter(n => n.reference && !n.flags.includes('transitive') && !n.flags.includes('implicit'));
-    if (!targets.length) throw new Error('Select an explicit reference.');
-    if (!await confirm(`Remove ${targets.length} reference(s)?`, targets.map(t => t.name).join(', '), 'Remove')) return;
+    if (!targets.length) throw new Error(l10n.t('Select an explicit reference.'));
+    if (!await confirm(l10n.t('Remove {0} reference(s)?', targets.length), targets.map(t => t.name).join(', '), l10n.t('Remove'))) return;
     for (const target of targets) {
       const reference = target.reference!;
       const project = target.project!.path;
       const solution = target.solution;
       if (reference.kind === 'PackageReference') {
         if (!await explorer.approve(project)) return;
-        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Uninstalling ${reference.name}...` },
+        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: l10n.t('Uninstalling {0}...', reference.name) },
           () => removePackage(project, reference.name));
       } else if (reference.kind === 'Vcpkg') {
         removePort(reference.path!, reference.name);
@@ -681,7 +682,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
           action: 'setDependencies', project, projects: entry.dependencies.filter(d => !same(d, reference.path!))
         });
       } else if (reference.kind === 'SharedProject') {
-        throw new Error('Remove the shared project import from the project file (Import Label="Shared").');
+        throw new Error(l10n.t('Remove the shared project import from the project file (Import Label="Shared").'));
       } else {
         await applyEdit(explorer, solution, {
           action: 'removeReference', project, kind: reference.kind,
@@ -697,13 +698,13 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   r('openDefinition', async node => {
     const target = need(node);
     const file = target.kind === 'project' || target.kind === 'unloaded' ? target.project!.path : target.file;
-    if (!file) throw new Error('No file is associated with this item.');
+    if (!file) throw new Error(l10n.t('No file is associated with this item.'));
     await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
   }, false);
 
   r('openToSide', async node => {
     const target = need(node);
-    if (!target.file) throw new Error('No file is associated with this item.');
+    if (!target.file) throw new Error(l10n.t('No file is associated with this item.'));
     await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(target.file), { viewColumn: vscode.ViewColumn.Beside });
   }, false);
 
@@ -755,9 +756,9 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
 
   r('syncWithActiveDocument', async () => {
     const editor = vscode.window.activeTextEditor;
-    if (editor?.document.uri.scheme !== 'file') throw new Error('No active document.');
+    if (editor?.document.uri.scheme !== 'file') throw new Error(l10n.t('No active document.'));
     if (!await explorer.reveal(editor.document.uri.fsPath, true))
-      throw new Error('This file does not belong to any loaded project.');
+      throw new Error(l10n.t('This file does not belong to any loaded project.'));
   }, false);
 
   // Search Solution Explorer: the list fills progressively (solution items, then each project followed by its files once
@@ -765,8 +766,8 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   r('search', async () => {
     type Item = vscode.QuickPickItem & { file: string };
     const quickPick = vscode.window.createQuickPick<Item>();
-    quickPick.title = 'Search Solution Explorer';
-    quickPick.placeholder = 'File, project, or solution item name';
+    quickPick.title = l10n.t('Search Solution Explorer');
+    quickPick.placeholder = l10n.t('File, project, or solution item name');
     quickPick.matchOnDescription = true;
     quickPick.busy = true;
     const items: Item[] = [];
@@ -811,7 +812,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   r('rename', async node => {
     const target = need(node);
     const command = ({ project: 'renameProject', file: 'renameFile', folder: 'renameFolder', solutionFolder: 'renameSolutionFolder' } as Record<string, string>)[target.kind];
-    if (!command) throw new Error('This item cannot be renamed.');
+    if (!command) throw new Error(l10n.t('This item cannot be renamed.'));
     await vscode.commands.executeCommand(`drlove.${command}`, target);
   }, false);
 
@@ -821,7 +822,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
       project: 'removeProject', unloaded: 'removeProject', file: 'deleteItem', folder: target.language === 'cpp' ? 'removeFilter' : 'deleteItem',
       extraFile: 'deleteItem', solutionFolder: 'removeSolutionFolder', solutionFile: 'removeSolutionItem', reference: 'removeReference', package: 'removeReference'
     } as Record<string, string>)[target.kind];
-    if (!command) throw new Error('This item cannot be deleted.');
+    if (!command) throw new Error(l10n.t('This item cannot be deleted.'));
     await vscode.commands.executeCommand(`drlove.${command}`, target, nodes.filter(n => n.kind === target.kind));
   }, false);
 
@@ -829,7 +830,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const target = need(node);
     const command = target.kind === 'file' ? 'fileProperties' : target.kind === 'project' ? 'projectProperties'
       : target.kind === 'solution' ? 'configurationManager' : undefined;
-    if (!command) throw new Error('This item has no property pages.');
+    if (!command) throw new Error(l10n.t('This item has no property pages.'));
     await vscode.commands.executeCommand(`drlove.${command}`, target);
   }, false);
 
@@ -837,19 +838,19 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   // Cut/Copy only remember the nodes; the drlove.canPaste context key enables Paste. Cut is cleared once pasted.
   r('copy', async (node, nodes) => {
     const targets = (nodes.length ? nodes : [need(node)]).filter(n => ['file', 'folder', 'extraFile'].includes(n.kind));
-    if (!targets.length) throw new Error('Only files and folders can be copied.');
+    if (!targets.length) throw new Error(l10n.t('Only files and folders can be copied.'));
     clipboard = { mode: 'copy', nodes: targets };
     await setPaste();
   }, false);
   r('cut', async (node, nodes) => {
     const targets = (nodes.length ? nodes : [need(node)]).filter(n => ['file', 'folder', 'extraFile', 'project', 'unloaded', 'solutionFolder'].includes(n.kind));
-    if (!targets.length) throw new Error('The selection cannot be moved.');
+    if (!targets.length) throw new Error(l10n.t('The selection cannot be moved.'));
     clipboard = { mode: 'cut', nodes: targets };
     await setPaste();
   }, false);
   r('paste', async node => {
     const target = need(node);
-    if (!clipboard?.nodes.length) throw new Error('The Dr.Love clipboard is empty.');
+    if (!clipboard?.nodes.length) throw new Error(l10n.t('The Dr.Love clipboard is empty.'));
     const { mode, nodes } = clipboard;
     await moveOrCopy(explorer, nodes, target, mode === 'cut' ? 'move' : 'copy');
     if (mode === 'cut') {

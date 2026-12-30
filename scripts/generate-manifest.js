@@ -9,6 +9,13 @@ const file = path.join(__dirname, '..', 'package.json');
 const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
 const repository = 'https://github.com/MaxDrLove/VisualStudioSolutionManager';
 
+// ---- Localization: user-visible texts become %key% references resolved from package.nls[.<language>].json ----------
+const english = {};
+const nls = (key, text) => {
+  english[key] = text;
+  return `%${key}%`;
+};
+
 // ---- `when` clause helpers -------------------------------------------------------------------------------------------
 const V = 'view == drloveSolutionExplorer';
 const kind = k => `viewItem =~ /^(${k})\\b/`;           // first word of contextValue: node kind
@@ -259,12 +266,14 @@ const keybindings = [
 ];
 
 // ---- "Get Started" walkthrough (Help > Welcome, or the "Get Started" command) -------------------------------------
-const step = (id, stepTitle, description, image, altText, completionEvents) =>
-  ({ id, title: stepTitle, description, media: { image, altText }, completionEvents });
+const step = (id, stepTitle, description, image, altText, completionEvents) => ({
+  id, title: nls(`walkthrough.${id}.title`, stepTitle), description: nls(`walkthrough.${id}.description`, description),
+  media: { image, altText: nls(`walkthrough.${id}.altText`, altText) }, completionEvents
+});
 const walkthroughs = [{
   id: 'gettingStarted',
-  title: 'Get Started with Dr.Love Solution Manager',
-  description: 'Use Visual Studio 2026, 2022 and 2019 solutions in VS Code: browse, edit, build and debug them like in Solution Explorer.',
+  title: nls('walkthrough.title', 'Get Started with Dr.Love Solution Manager'),
+  description: nls('walkthrough.description', 'Use Visual Studio 2026, 2022 and 2019 solutions in VS Code: browse, edit, build and debug them like in Solution Explorer.'),
   steps: [
     step('open', 'Open a Visual Studio solution',
       'Solutions (.sln, .slnx, .slnf) in the workspace are detected automatically.\n[Open Solution...](command:drlove.openSolution)\n[New Solution...](command:drlove.newSolution)',
@@ -296,9 +305,9 @@ const walkthroughs = [{
 // ---- Manifest ---------------------------------------------------------------------------------------------------
 Object.assign(pkg, {
   name: 'drlove-solution-manager',
-  displayName: 'Dr.Love Solution Manager',
-  description: 'Visual Studio 2026, 2022 and 2019 Solution Explorer for VS Code: .sln/.slnx solutions, C#, VB, F# and C++ projects, configurations, MSBuild builds, debugging, NuGet and vcpkg.',
-  version: '0.8.0',
+  displayName: nls('extension.displayName', 'Dr.Love Solution Manager'),
+  description: nls('extension.description', 'Visual Studio 2026, 2022 and 2019 Solution Explorer for VS Code: .sln/.slnx solutions, C#, VB, F# and C++ projects, configurations, MSBuild builds, debugging, NuGet and vcpkg.'),
+  version: '0.9.0',
   publisher: 'drlove',
   license: 'MIT',
   icon: 'media/icon.png',
@@ -308,21 +317,23 @@ Object.assign(pkg, {
   homepage: `${repository}#readme`,
   keywords: ['visual studio', 'solution explorer', 'sln', 'slnx', 'csproj', 'vcxproj', 'msbuild', 'nuget', 'vcpkg', 'c#', 'c++', 'f#', 'vb'],
   categories: ['Programming Languages', 'Debuggers', 'Other'],
-  activationEvents: ['onView:drloveSolutionExplorer', 'workspaceContains:**/*.{sln,slnx,slnf}']
+  activationEvents: ['onView:drloveSolutionExplorer', 'workspaceContains:**/*.{sln,slnx,slnf}'],
+  // Runtime messages: l10n/bundle.l10n.<language>.json, selected by VS Code from its display language.
+  l10n: './l10n'
 });
 pkg.contributes = {
-  viewsContainers: { activitybar: [{ id: 'drlove', title: 'Solution Explorer', icon: 'media/activitybar.svg' }] },
-  views: { drlove: [{ id: 'drloveSolutionExplorer', name: 'Solution Explorer', icon: 'media/activitybar.svg', contextualTitle: 'Dr.Love' }] },
+  viewsContainers: { activitybar: [{ id: 'drlove', title: nls('container.title', 'Solution Explorer'), icon: 'media/activitybar.svg' }] },
+  views: { drlove: [{ id: 'drloveSolutionExplorer', name: nls('view.name', 'Solution Explorer'), icon: 'media/activitybar.svg', contextualTitle: 'Dr.Love' }] },
   viewsWelcome: [{
     view: 'drloveSolutionExplorer',
-    contents: 'No Visual Studio solution (.sln, .slnx, .slnf) was found in this workspace.\n[Open Solution...](command:drlove.openSolution)\n[New Solution...](command:drlove.newSolution)\nNew here? [Get Started](command:drlove.gettingStarted)'
+    contents: nls('view.welcome', 'No Visual Studio solution (.sln, .slnx, .slnf) was found in this workspace.\n[Open Solution...](command:drlove.openSolution)\n[New Solution...](command:drlove.newSolution)\nNew here? [Get Started](command:drlove.gettingStarted)')
   }],
   walkthroughs,
   commands: commands.map(([id, commandTitle, icon]) => ({
-    command: `drlove.${id}`, title: commandTitle, category: 'Dr.Love', ...icon ? { icon } : {},
+    command: `drlove.${id}`, title: nls(`command.${id}`, commandTitle), category: 'Dr.Love', ...icon ? { icon } : {},
     ...id === 'cancelBuild' ? { enablement: 'drlove.building' } : {}
   })),
-  submenus: [{ id: 'drlove.add', label: 'Add' }, { id: 'drlove.projectOnly', label: 'Project Only' }],
+  submenus: [{ id: 'drlove.add', label: nls('submenu.add', 'Add') }, { id: 'drlove.projectOnly', label: nls('submenu.projectOnly', 'Project Only') }],
   menus: {
     commandPalette: commands.filter(([, , , palette]) => !palette).map(([id]) => ({ command: `drlove.${id}`, when: 'false' }))
       .concat([{ command: 'drlove.cancelBuild', when: 'drlove.building' }]),
@@ -332,25 +343,28 @@ pkg.contributes = {
   },
   keybindings,
   configuration: {
-    title: 'Dr.Love Solution Manager',
-    properties: {
-      'drlove.prefetch': { type: 'boolean', default: true, description: 'Evaluate loaded projects in the background when a solution is opened.' },
-      'drlove.fileNesting': { type: 'boolean', default: true, description: 'Nest dependent files (DependentUpon, .designer, .xaml.cs, appsettings.*.json...).' },
-      'drlove.trackActiveItem': { type: 'boolean', default: false, description: 'Automatically select the active document in Solution Explorer.' },
-      'drlove.visualStudioKeybindings': { type: 'boolean', default: true, description: 'Enable Visual Studio shortcuts (F5, Ctrl+F5, Ctrl+Shift+B, Ctrl+Alt+L, Ctrl+;).' },
-      'drlove.saveBeforeBuild': { type: 'boolean', default: true, description: 'Save modified files before building.' }
-    }
+    title: nls('configuration.title', 'Dr.Love Solution Manager'),
+    properties: Object.fromEntries(Object.entries({
+      prefetch: [true, 'Evaluate loaded projects in the background when a solution is opened.'],
+      fileNesting: [true, 'Nest dependent files (DependentUpon, .designer, .xaml.cs, appsettings.*.json...).'],
+      trackActiveItem: [false, 'Automatically select the active document in Solution Explorer.'],
+      visualStudioKeybindings: [true, 'Enable Visual Studio shortcuts (F5, Ctrl+F5, Ctrl+Shift+B, Ctrl+Alt+L, Ctrl+;).'],
+      saveBeforeBuild: [true, 'Save modified files before building.']
+    }).map(([name, [value, description]]) =>
+      [`drlove.${name}`, { type: 'boolean', default: value, description: nls(`configuration.${name}`, description) }]))
   },
-  taskDefinitions: [{ type: 'drlove', required: ['project'], properties: { project: { type: 'string', description: 'Project file being launched.' } } }]
+  taskDefinitions: [{ type: 'drlove', required: ['project'], properties: { project: { type: 'string', description: nls('task.project', 'Project file being launched.') } } }]
 };
 
 pkg.capabilities = {
-  untrustedWorkspaces: { supported: false, description: 'MSBuild evaluation can run code from project files, so it requires a trusted workspace.' },
+  untrustedWorkspaces: { supported: false, description: nls('capabilities.untrustedWorkspaces', 'MSBuild evaluation can run code from project files, so it requires a trusted workspace.') },
   virtualWorkspaces: false
 };
 pkg.scripts = {
   ...pkg.scripts,
+  test: 'npm run compile && node --test test/menus.test.js test/l10n.test.js test/network.test.js test/core.test.js',
   manifest: 'node scripts/generate-manifest.js',
+  l10n: 'node scripts/l10n.js',
   media: 'node scripts/render-media.js',
   screenshots: 'node scripts/screenshots.js',
   // vsce runs vscode:prepublish (npm run compile) before packaging.
@@ -359,10 +373,19 @@ pkg.scripts = {
 
 // Canonical key order keeps package.json readable and diffs small.
 const order = ['name', 'displayName', 'description', 'version', 'publisher', 'license', 'icon', 'galleryBanner', 'repository', 'bugs',
-  'homepage', 'engines', 'categories', 'keywords', 'activationEvents', 'main', 'capabilities', 'contributes', 'scripts', 'devDependencies', 'dependencies'];
+  'homepage', 'engines', 'categories', 'keywords', 'activationEvents', 'main', 'l10n', 'capabilities', 'contributes', 'scripts', 'devDependencies', 'dependencies'];
 const ordered = Object.fromEntries([
   ...order.filter(key => key in pkg).map(key => [key, pkg[key]]),
   ...Object.entries(pkg).filter(([key]) => !order.includes(key))
 ]);
 fs.writeFileSync(file, JSON.stringify(ordered, null, 2) + '\n');
-console.log(`${pkg.contributes.commands.length} commands, ${item.length} context menu entries`);
+fs.writeFileSync(path.join(__dirname, '..', 'package.nls.json'), JSON.stringify(english, null, 2) + '\n');
+console.log(`${pkg.contributes.commands.length} commands, ${item.length} context menu entries, ${Object.keys(english).length} localizable texts`);
+// Translations are maintained by hand: report keys that are missing or obsolete (npm run l10n checks them too).
+for (const language of ['fr', 'de', 'it', 'ja']) {
+  const translated = path.join(__dirname, '..', `package.nls.${language}.json`);
+  const keys = fs.existsSync(translated) ? Object.keys(JSON.parse(fs.readFileSync(translated, 'utf8'))) : [];
+  const missing = Object.keys(english).filter(key => !keys.includes(key));
+  const obsolete = keys.filter(key => !(key in english));
+  if (missing.length || obsolete.length) console.log(`  package.nls.${language}.json: ${missing.length} missing, ${obsolete.length} obsolete`);
+}
