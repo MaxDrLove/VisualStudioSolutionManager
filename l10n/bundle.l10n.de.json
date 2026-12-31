@@ -2693,5 +2693,8 @@
   "Code coverage is not collected for CTest tests: the tests of {0} run without it.": "Für CTest-Tests wird keine Codeabdeckung erfasst: Die Tests von {0} werden ohne sie ausgeführt.",
   "Code coverage report: {0}": "Codeabdeckungsbericht: {0}",
   "The code coverage report {0} could not be read: {1}": "Der Codeabdeckungsbericht {0} konnte nicht gelesen werden: {1}",
-  "No code coverage was collected.": "Es wurde keine Codeabdeckung erfasst."
+  "No code coverage was collected.": "Es wurde keine Codeabdeckung erfasst.",
+  "The command did not finish within {0} seconds and was stopped.": "Der Befehl wurde nicht innerhalb von {0} Sekunden abgeschlossen und daher beendet.",
+  "The first search downloads the vcpkg registry and can take several minutes.": "Die erste Suche lädt die vcpkg-Registrierung herunter und kann mehrere Minuten dauern.",
+  "The packages.config packages are not restored: NuGet restores them with Visual Studio MSBuild only, not with dotnet. Install Visual Studio or Build Tools, or migrate the project to PackageReference.": "Die Pakete aus packages.config werden nicht wiederhergestellt: NuGet stellt sie nur mit dem MSBuild von Visual Studio wieder her, nicht mit dotnet. Installieren Sie Visual Studio oder die Build Tools, oder migrieren Sie das Projekt zu PackageReference."
 }

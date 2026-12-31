@@ -8,11 +8,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { writeTestProject } = require('./fixture');
+const { temporaryFolder, writeTestProject } = require('./fixture');
 const { VsTestSession, runSettings, sdkTestPlatform, stackFrames, testTree } = require('../out/core/VsTest');
 const { coverageRunSettings, parseCobertura } = require('../out/core/Coverage');
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'MS.Solution vstest-'));
+const root = temporaryFolder('MS.Solution vstest-');
 const file = (...parts) => path.join(root, ...parts);
 const write = (name, content) => {
   fs.mkdirSync(path.dirname(file(name)), { recursive: true });

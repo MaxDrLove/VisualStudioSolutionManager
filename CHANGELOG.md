@@ -45,6 +45,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - After an edit of a C++ project (New Filter, Add New Item…), Solution Explorer could show "The process cannot access
   the file '….vcxproj.filters' because it is being used by another process." instead of the project contents: the
   evaluation read the file while the edit was replacing it. Such reads now wait for the file, like edits already did.
+- vcpkg port searches failed on a new machine after two minutes with only "Fetching registry information from
+  https://github.com/microsoft/vcpkg (HEAD)...": in a manifest, the first search downloads the vcpkg registry, which
+  takes about five minutes. Searches now wait up to 30 minutes and say that the first one can be long; the search
+  notification of **Add port...** can be cancelled, and a new search in the vcpkg window stops the previous one. A
+  command line tool stopped at its time limit now says so after its output.
+- Restoring or building a `packages.config` project with the `dotnet` CLI (Linux, macOS, or Windows without Visual
+  Studio) reported success although no package was restored: NuGet restores `packages.config` with Visual Studio
+  MSBuild only. A `DRLOVE2` warning in the Problems panel now explains it and suggests the migration to
+  `PackageReference`.
 
 ## [0.10.0] — 2026-12-31
 

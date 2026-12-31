@@ -683,8 +683,16 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
           if (tool) {
             const term = await vscode.window.showInputBox({ title: l10n.t('Search vcpkg ports'), placeHolder: 'fmt' });
             if (!term?.trim()) continue;
-            const results = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `vcpkg search ${term}...` },
-              () => searchPorts(tool, term.trim(), path.dirname(manifest)));
+            const results = await vscode.window.withProgress(
+              { location: vscode.ProgressLocation.Notification, title: `vcpkg search ${term}...`, cancellable: true },
+              (progress, token) => {
+                progress.report({ message: l10n.t('The first search downloads the vcpkg registry and can take several minutes.') });
+                const stop = new AbortController();
+                token.onCancellationRequested(() => stop.abort());
+                return searchPorts(tool, term.trim(), path.dirname(manifest), stop.signal)
+                  .catch(error => stop.signal.aborted ? undefined : Promise.reject(error));
+              });
+            if (!results) continue;
             const picked = await vscode.window.showQuickPick(results.map(r => ({ label: r.name, description: r.version, detail: r.description })),
               { title: l10n.t('vcpkg ports'), matchOnDetail: true });
             port = picked?.label;

@@ -3,6 +3,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath } = require('@vscode/test-electron');
 const { fixture, writeBuildProject, writeTestProject, legacyFixture } = require('./fixture');
+const { ready: languagePackReady } = require('./l10n.warmup');
 
 const suites = {
   // Tree, navigation, refresh, build and launch on a .slnx workspace.
@@ -190,17 +191,25 @@ async function launch(executable, name) {
         'extensions.autoCheckUpdates': false, 'extensions.autoUpdate': false, 'telemetry.telemetryLevel': 'off'
       }, null, 2));
     }
-    execFileSync(executable, [
-      root, ...extensions ? [] : ['--disable-extensions'], ...name === 'l10n' ? ['--locale=fr'] : [],
+    const args = [
+      ...extensions ? [] : ['--disable-extensions'], ...name === 'l10n' ? ['--locale=fr'] : [],
       '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes',
       '--disable-updates', '--disable-telemetry', '--disable-gpu',
       `--user-data-dir=${user}`,
       `--extensions-dir=${extensionsDirectory}`,
-      `--extensionDevelopmentPath=${path.resolve(__dirname, '..')}`,
-      `--extensionTestsPath=${path.join(__dirname, tests[name])}`
-    ], { stdio: 'inherit', timeout: Number(process.env.DRLOVE_TEST_TIMEOUT) || 3600000, env: {
-      ...process.env, DRLOVE_TEST_ROOT: root, ...name === 'legacy' ? { NUGET_PACKAGES: path.join(root, '.vs', 'nuget-packages') } : {}
-    } });
+      `--extensionDevelopmentPath=${path.resolve(__dirname, '..')}`
+    ];
+    // VS Code applies --locale through <user data>/languagepacks.json, which only its shared process writes, at startup:
+    // a new profile (a fresh CI runner) starts once without a workspace to create it.
+    const languagePacks = path.join(user, 'languagepacks.json');
+    if (name === 'l10n' && !languagePackReady(languagePacks, 'fr'))
+      execFileSync(executable, [...args, `--extensionTestsPath=${path.join(__dirname, 'l10n.warmup.js')}`],
+        { stdio: 'inherit', timeout: 600000, env: { ...process.env, DRLOVE_LANGUAGE_PACKS: languagePacks } });
+    execFileSync(executable, [root, ...args, `--extensionTestsPath=${path.join(__dirname, tests[name])}`], {
+      stdio: 'inherit', timeout: Number(process.env.DRLOVE_TEST_TIMEOUT) || 3600000, env: {
+        ...process.env, DRLOVE_TEST_ROOT: root, ...name === 'legacy' ? { NUGET_PACKAGES: path.join(root, '.vs', 'nuget-packages') } : {}
+      }
+    });
   } finally {
     cleanup();
   }

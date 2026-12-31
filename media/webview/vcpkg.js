@@ -6,17 +6,18 @@
   const PORT = /^[a-z0-9]+(-[a-z0-9]+)*(\[[a-z0-9,-]+\])?$/;
   let tab = 'installed';
   let query = '';
-  let searching = false;
+  // Number of searches running: a new search stops the previous one, which then returns first.
+  let searching = 0;
   let features = '';
   const selected = {};
 
   async function search() {
-    searching = true;
+    searching++;
     ui.draw();
     try {
       await ui.run('search', { term: query });
     } finally {
-      searching = false;
+      searching--;
       ui.draw();
     }
   }
@@ -56,7 +57,7 @@
   function emptyText(state) {
     if (tab === 'installed') return state.exists ? s.noPorts : s.noManifest;
     if (!state.tool) return `${s.notFound}\n${s.notFoundReason}`;
-    if (searching) return ui.format(s.searching, query.trim());
+    if (searching) return `${ui.format(s.searching, query.trim())}\n${s.firstSearch}`;
     if (!state.browse) return s.searchHint;
     return state.browse.error || s.noResults;
   }

@@ -34,6 +34,8 @@ static class Build
         return 1;
     }
 
+    static void Warn(string file, string message) => Console.Error.WriteLine($"{file} : warning DRLOVE2: {message}");
+
     // Returns the Visual Studio MSBuild able to load the .NET SDK when native builds include SDK projects, or why none can.
     static async Task<(string? MsBuild, string? Problem)> Engine(bool native, IReadOnlyCollection<string> projects, string directory)
     {
@@ -63,7 +65,7 @@ static class Build
         ProcessStartInfo start;
         bool native;
         // Like Visual Studio, Restore and builds also restore the packages of packages.config projects.
-        bool packagesConfig;
+        List<string> packagesConfig;
         string? temporary = null;
         if (request.Project != null)
         {
@@ -72,7 +74,7 @@ static class Build
             if (Evaluation.LanguageOf(file) == "shared")
                 throw new InvalidOperationException(L.T("A shared project is built by the projects that import it."));
             native = await Evaluation.UsesNativeMsBuild(file);
-            packagesConfig = PackagesConfig.FileOf(file) != null;
+            packagesConfig = PackagesConfig.FileOf(file) != null ? [file] : [];
             var (msbuild, problem) = await Engine(native, [file], Path.GetDirectoryName(file)!);
             if (problem != null) return Fail(file, problem);
             if (native && target == "Test") throw new InvalidOperationException(L.T("Tests are run with dotnet test on .NET SDK projects."));
@@ -92,7 +94,7 @@ static class Build
             native = false;
             foreach (var project in loaded)
                 if (await Evaluation.UsesNativeMsBuild(project)) native = true;
-            packagesConfig = loaded.Any(project => PackagesConfig.FileOf(project) != null);
+            packagesConfig = loaded.Where(project => PackagesConfig.FileOf(project) != null).ToList();
             if (native && target == "Test") throw new InvalidOperationException(L.T("Running solution tests requires .NET SDK projects only."));
             var file = solution.FilePath;
             if (loaded.Count == 0) throw new InvalidOperationException(L.T("There is no loaded project to build."));
@@ -122,7 +124,8 @@ static class Build
         try
         {
             if (native && target is "Build" or "Rebuild" or "Publish" or "Pack") start.ArgumentList.Add("-restore");
-            if (packagesConfig && target is "Restore" or "Build" or "Rebuild" or "Publish") start.Property("RestorePackagesConfig", "true");
+            var restoresPackagesConfig = packagesConfig.Count > 0 && target is "Restore" or "Build" or "Rebuild" or "Publish";
+            if (restoresPackagesConfig) start.Property("RestorePackagesConfig", "true");
             if (native || target == "Rebuild") start.ArgumentList.Add("-target:" + target);
             start.ArgumentList.Add("-verbosity:minimal");
             // "Build with Binary Log" (diagnostics feature area): the whole build is recorded for the structured log viewer.
@@ -147,6 +150,11 @@ static class Build
             start.Environment["VSLANG"] = "1033";
             start.Environment["DOTNET_NOLOGO"] = "1";
             if (cancelled.IsCompleted) return 2;
+            // NuGet restores packages.config with Visual Studio MSBuild only, "not with dotnet.exe", which then reports that
+            // there is nothing to restore: without Visual Studio (Linux, macOS), the reason is given instead.
+            if (restoresPackagesConfig && !native)
+                foreach (var project in packagesConfig)
+                    Warn(project, L.T("The packages.config packages are not restored: NuGet restores them with Visual Studio MSBuild only, not with dotnet. Install Visual Studio or Build Tools, or migrate the project to PackageReference."));
             Console.WriteLine($"{start.FileName} {string.Join(" ", start.ArgumentList)}");
             using var process = Process.Start(start) ?? throw new IOException(L.T("Unable to start the build."));
             process.StandardInput.Close();

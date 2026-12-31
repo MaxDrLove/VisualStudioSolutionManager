@@ -10,10 +10,19 @@ module.exports = async helpers => {
   const restore = snapshot([solution, appFile], [file('Common')]);
   const original = fs.readFileSync(appFile);
   const d = dialogs(helpers);
+  // References under Dependencies > Shared Projects, with what the App node showed, for the failure messages.
   const sharedReferences = async () => {
-    const dependencies = (await children(await project('App'))).find(n => n.kind === 'dependencies');
-    const group = (await children(dependencies)).find(n => labelText(n) === 'Shared Projects');
-    return group ? await children(group) : [];
+    const app = await project('App');
+    const nodes = await children(app);
+    const dependencies = nodes.find(n => n.kind === 'dependencies');
+    const groups = dependencies ? await children(dependencies) : [];
+    const group = groups.find(n => labelText(n) === 'Shared Projects');
+    const references = group ? await children(group) : [];
+    // Not enumerable, so that deepEqual compares the nodes only.
+    return Object.defineProperty(references, 'shown', {
+      value: `App (${app.kind}${app.description ? `, ${app.description}` : ''}): ${nodes.map(labelText).join(', ')}; ` +
+        `Dependencies: ${groups.map(labelText).join(', ')}; load failures: ${JSON.stringify([...explorer.failures ?? []])}`
+    });
   };
   const formatKept = () => {
     const bytes = fs.readFileSync(appFile);
@@ -57,7 +66,7 @@ module.exports = async helpers => {
     assert.match(read('App', 'App.csproj'), /<Import Project="\.\.\\Common\\Common\.projitems" Label="Shared" \/>/);
     formatKept();
     const references = await sharedReferences();
-    assert.deepEqual(references.map(labelText), ['Common'], 'Dependencies > Shared Projects');
+    assert.deepEqual(references.map(labelText), ['Common'], `Dependencies > Shared Projects\n${references.shown}`);
     assert.equal(references[0].reference.kind, 'SharedProject');
 
     // ===== Remove from Dependencies =====

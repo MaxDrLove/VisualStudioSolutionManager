@@ -3,12 +3,18 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+// New temporary folder, by its real path: .NET, MSBuild, git and the compilers report real paths, while os.tmpdir() can
+// go through an alias (8.3 short names such as C:\Users\RUNNER~1 on Windows runners, /var -> /private/var on macOS).
+function temporaryFolder(prefix) {
+  return fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+}
+
 // Creates a temporary "Demo" solution (.sln or .slnx) with a dotnet new class library (Lib) and a hand-written
 // App project in the "Sources/Applications" solution folder. App covers the tricky cases: UTF-8 BOM, CRLF line
 // endings, an XML comment to preserve, a removed Compile item, an unrestorable package, and a linked file
 // imported from a .targets file. The root folder name contains spaces and '&' on purpose.
 function fixture(format) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'MS.Solution & tests-'));
+  const root = temporaryFolder('MS.Solution & tests-');
   // Retries: after the debug suite, the debuggee and its PDB can stay locked for a moment while Windows releases them.
   const cleanup = () => fs.rmSync(root, { recursive: true, maxRetries: 20, retryDelay: 500 });
   const dotnet = (...args) => execFileSync('dotnet', args, { cwd: root, encoding: 'utf8', windowsHide: true });
@@ -260,7 +266,7 @@ ${groups}    </dependencies>
 // - feed: a local package source with the packages and a NuGet.config that uses only it;
 // - native: the solution also has a C++ project with a packages.config;
 // - root: folder to write to (a VS Code test workspace) instead of a new temporary folder.
-function legacyFixture({ restored = true, missing = false, feed = false, native = false, root = fs.mkdtempSync(path.join(os.tmpdir(), 'MS.Solution legacy-')) } = {}) {
+function legacyFixture({ restored = true, missing = false, feed = false, native = false, root = temporaryFolder('MS.Solution legacy-') } = {}) {
   const cleanup = () => fs.rmSync(root, { recursive: true, force: true });
   const file = (...parts) => path.join(root, ...parts);
   const write = (name, content) => {
@@ -381,4 +387,4 @@ EndGlobal
   return { root, file, write, cleanup, solution: file('Legacy.sln'), project: file('LegacyApp', 'LegacyApp.csproj'), packages: legacyPackages };
 }
 
-module.exports = { fixture, buildFixture, writeBuildProject, writeTestProject, legacyFixture };
+module.exports = { temporaryFolder, fixture, buildFixture, writeBuildProject, writeTestProject, legacyFixture };

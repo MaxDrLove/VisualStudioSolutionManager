@@ -1,5 +1,6 @@
-// IDE integration helpers (src/core/Git.ts, src/core/Processes.ts, src/core/BuildSystems.ts): Git blame and commit
-// output parsing, process lists and code type detection for Attach to Process, devenv.exe arguments.
+// IDE integration helpers (src/core/Git.ts, src/core/Processes.ts, src/core/BuildSystems.ts, src/core/Cli.ts): Git blame and
+// commit output parsing, process lists and code type detection for Attach to Process, devenv.exe arguments, and the
+// timeout and cancellation of command line tools.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,6 +10,7 @@ const { execFileSync } = require('node:child_process');
 const { parseBlame, blameLabels, parseNameStatus, repositoryPath, uncommitted } = require('../../out/core/Git');
 const { parseCsvLine, parseTasklist, parseTasklistModules, parsePs, codeTypeOf, attachConfiguration } = require('../../out/core/Processes');
 const { devenvArguments, opensSlnx } = require('../../out/core/BuildSystems');
+const { run, check } = require('../../out/core/Cli');
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
 let hasGit = true;
@@ -95,4 +97,19 @@ test('devenv.exe arguments and .slnx support by Visual Studio version', () => {
   assert.deepEqual(devenvArguments(['C:\\s\\a.cs', 'C:\\s\\b.cs']), ['/Edit', 'C:\\s\\a.cs', 'C:\\s\\b.cs']);
   assert.ok(opensSlnx('18.0.11205.157') && opensSlnx('17.13.0') && opensSlnx('17.14.38010.16'));
   assert.ok(!opensSlnx('17.12.4') && !opensSlnx('16.11.37930.10'));
+});
+
+// A tool stopped at its timeout (a first vcpkg search downloads the registry) is reported as such, after what it printed;
+// a cancelled tool stops at once, without the timeout message.
+test('command line tools: timeout and cancellation', async () => {
+  const slow = ['-e', 'console.log("Fetching registry information..."); setTimeout(() => {}, 30000)'];
+  await assert.rejects(check(process.execPath, slow, os.tmpdir(), 2000),
+    error => /: Fetching registry information\.\.\.\nThe command did not finish within 2 seconds and was stopped\.$/.test(error.message));
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 300);
+  const started = Date.now();
+  const cancelled = await run(process.execPath, slow, os.tmpdir(), 30000, undefined, stop.signal);
+  assert.ok(Date.now() - started < 15000, 'the cancelled tool kept running');
+  assert.notEqual(cancelled.code, 0);
+  assert.doesNotMatch(cancelled.stderr, /did not finish/);
 });

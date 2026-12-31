@@ -256,6 +256,8 @@ export async function openVcpkgManager(explorer: SolutionExplorer, solution: str
   const name = projectName(project);
   const tool = findVcpkg();
   let browse: { term: string; results: Port[]; error?: string } | undefined;
+  // The first search can last minutes (registry download): a new search, or an emptied search box, stops it.
+  let searching: AbortController | undefined;
   const manifestOf = async () => (await explorer.evaluation(solution, project)).vcpkg ?? path.join(path.dirname(project), 'vcpkg.json');
 
   const load = async () => {
@@ -280,6 +282,7 @@ export async function openVcpkgManager(explorer: SolutionExplorer, solution: str
       useManifest: l10n.t('Use vcpkg manifest'), openManifest: l10n.t('Open {0}', 'vcpkg.json'), manifest: l10n.t('Manifest:'),
       noManifest: l10n.t('No manifest yet: it is created when the first port is added.'), ports: l10n.t('Ports ({0})', '{0}'),
       noPorts: l10n.t('No ports in the manifest.'), searchPlaceholder: l10n.t('Search vcpkg ports'), searching: l10n.t('vcpkg search {0}...', '{0}'),
+      firstSearch: l10n.t('The first search downloads the vcpkg registry and can take several minutes.'),
       noResults: l10n.t('No ports found.'), searchHint: l10n.t('Type a search term and press Enter to search the vcpkg ports.'),
       portName: l10n.t('vcpkg port name'), portPlaceholder: l10n.t('{0} or {1}', 'fmt', 'fmt[feature]'), features: l10n.t('Features (optional)'),
       featuresPlaceholder: l10n.t('feature1,feature2'), invalidPort: l10n.t('Invalid vcpkg port name: {0}', '{0}'),
@@ -293,14 +296,19 @@ export async function openVcpkgManager(explorer: SolutionExplorer, solution: str
     actions: {
       search: async ({ term }: { term: string }) => {
         const text = (term ?? '').trim();
+        searching?.abort();
         if (!text || !tool) {
           browse = undefined;
           return 0;
         }
+        const current = searching = new AbortController();
         browse = { term: text, results: [] };
         try {
-          browse.results = await searchPorts(tool, text, path.dirname(project));
+          const results = await searchPorts(tool, text, path.dirname(project), current.signal);
+          if (current.signal.aborted) return 0;
+          browse.results = results;
         } catch (error) {
+          if (current.signal.aborted) return 0;
           browse.error = errorText(error);
         }
         return browse.results.length;

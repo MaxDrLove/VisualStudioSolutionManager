@@ -9,21 +9,25 @@ export interface Result {
 }
 
 // Runs a command line tool and never rejects: failures are reported through `code` and `stderr`.
-export function run(file: string, args: string[], cwd: string, timeout = 600000, env?: Record<string, string>): Promise<Result> {
+export function run(file: string, args: string[], cwd: string, timeout = 600000, env?: Record<string, string>, signal?: AbortSignal): Promise<Result> {
   return new Promise(resolve => {
     execFile(file, args, {
-      cwd, timeout, windowsHide: true, maxBuffer: 64 * 1024 * 1024,
+      cwd, timeout, signal, windowsHide: true, maxBuffer: 64 * 1024 * 1024,
       env: { ...process.env, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1', ...env }
     }, (error, stdout, stderr) => {
       const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0;
-      resolve({ code, stdout: String(stdout), stderr: String(stderr || (error && !stdout ? error.message : '')) });
+      let text = String(stderr || (error && !stdout ? error.message : ''));
+      // Stopped at the timeout (killed by Node, so without exit code): the output ends wherever the tool was.
+      if (error?.killed && error.code === null)
+        text = `${(text || String(stdout)).trimEnd()}\n${l10n.t('The command did not finish within {0} seconds and was stopped.', Math.round(timeout / 1000))}`.trimStart();
+      resolve({ code, stdout: String(stdout), stderr: text });
     });
   });
 }
 
 // Like run(), but returns stdout and throws on a non-zero exit code with the last lines of the tool's output.
-export async function check(file: string, args: string[], cwd: string, timeout?: number, env?: Record<string, string>): Promise<string> {
-  const result = await run(file, args, cwd, timeout, env);
+export async function check(file: string, args: string[], cwd: string, timeout?: number, env?: Record<string, string>, signal?: AbortSignal): Promise<string> {
+  const result = await run(file, args, cwd, timeout, env, signal);
   if (result.code !== 0) {
     const message = (result.stderr.trim() || result.stdout.trim()).split(/\r?\n/).slice(-15).join('\n');
     throw new Error(`${file}${args[0] ? ` ${args[0]}` : ''}: ${message || l10n.t('exit code {0}', result.code)}`);

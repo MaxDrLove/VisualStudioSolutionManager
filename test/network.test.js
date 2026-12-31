@@ -2,11 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const dns = require('node:dns/promises');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { searchPackages, packageVersions, addPackage, listPackages, removePackage, compareVersions } = require('../out/core/Packages');
 const { listTemplates, createFromTemplate, installedTemplatePackages, installTemplatePackage, uninstallTemplatePackage } = require('../out/core/Templates');
 const { check } = require('../out/core/Cli');
+const { temporaryFolder } = require('./fixture');
 
 // Tests that need the network or external tools: NuGet (nuget.org), dotnet new templates and vcpkg.
 // Network-dependent tests are skipped when offline.
@@ -15,7 +15,7 @@ let directory;
 test.before(async () => {
   online = await dns.lookup('api.nuget.org').then(() => true, () => false);
   // ASCII root: Node 25's fs.rmSync silently keeps non-ASCII directories on Windows (the projects inside keep accented names).
-  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'MS.Solution & network-'));
+  directory = temporaryFolder('MS.Solution & network-');
 });
 test.after(() => fs.rmSync(directory, { recursive: true, force: true }));
 
@@ -72,7 +72,8 @@ test('dotnet new: lists, project and item creation', { timeout: 600000 }, async 
 
 // Parsing of "vcpkg search" output, a manifest created without vcpkg (offline), then, when vcpkg is found
 // and online, a manifest with a registry baseline, a port search with untruncated descriptions and features.
-test('vcpkg: detection, manifest and port search', { timeout: 600000 }, async t => {
+// On a new machine (CI runners), the first search downloads the vcpkg registry: about 5 minutes.
+test('vcpkg: detection, manifest and port search', { timeout: 2400000 }, async t => {
   const { findVcpkg, searchPorts, parsePortSearch, createManifest, addPort, readManifest } = require('../out/core/Packages');
   assert.deepEqual(parsePortSearch([
     'Fetching registry information from https://github.com/microsoft/vcpkg (HEAD)...',

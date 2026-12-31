@@ -215,8 +215,9 @@ export function parsePortSearch(text: string): Port[] {
   return ports;
 }
 
-export async function searchPorts(vcpkg: string, term: string, cwd: string): Promise<Port[]> {
-  const text = await check(vcpkg, ['search', term, '--x-full-desc', '--x-json'], cwd, 120000);
+// In a manifest, the first search downloads the vcpkg registry at its baseline: about 5 minutes on a new machine.
+export async function searchPorts(vcpkg: string, term: string, cwd: string, signal?: AbortSignal): Promise<Port[]> {
+  const text = await check(vcpkg, ['search', term, '--x-full-desc', '--x-json'], cwd, 1800000, undefined, signal);
   let output: Record<string, { version?: string; description?: string | string[] }>;
   try { output = JSON.parse(text); } catch { return parsePortSearch(text); }
   return Object.entries(output).map(([name, value]) => ({

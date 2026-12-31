@@ -81,6 +81,8 @@ test('CMake (default generator): configure, File API targets, build, run, CTest,
   assert.equal(result.code, 0, result.log);
   assert.ok(result.lines.some(line => /100% tests passed/.test(line)), result.log);
 
+  // Apple's make (GNU make 3.81) compares whole seconds: the edit must be at least one second newer than the objects.
+  await new Promise(resolve => setTimeout(resolve, 1100));
   fs.writeFileSync(path.join(root, 'main.cpp'), '#include <cstdio>\nint main() {\n  return undefined_symbol;\n}\n');
   result = await execute(project, 'build');
   assert.notEqual(result.code, 0);

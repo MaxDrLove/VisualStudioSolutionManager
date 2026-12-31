@@ -2693,5 +2693,8 @@
   "Code coverage is not collected for CTest tests: the tests of {0} run without it.": "CTest テストのコード カバレッジは収集されません: {0} のテストはコード カバレッジなしで実行されます。",
   "Code coverage report: {0}": "コード カバレッジ レポート: {0}",
   "The code coverage report {0} could not be read: {1}": "コード カバレッジ レポート {0} を読み取れませんでした: {1}",
-  "No code coverage was collected.": "コード カバレッジは収集されませんでした。"
+  "No code coverage was collected.": "コード カバレッジは収集されませんでした。",
+  "The command did not finish within {0} seconds and was stopped.": "コマンドが {0} 秒以内に終了しなかったため、停止しました。",
+  "The first search downloads the vcpkg registry and can take several minutes.": "最初の検索では vcpkg レジストリをダウンロードするため、数分かかることがあります。",
+  "The packages.config packages are not restored: NuGet restores them with Visual Studio MSBuild only, not with dotnet. Install Visual Studio or Build Tools, or migrate the project to PackageReference.": "packages.config のパッケージは復元されません。NuGet はこれらを Visual Studio の MSBuild でのみ復元し、dotnet では復元しません。Visual Studio または Build Tools をインストールするか、プロジェクトを PackageReference に移行してください。"
 }

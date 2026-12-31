@@ -10,6 +10,7 @@ const globalPackages = fs.mkdtempSync(path.join(os.tmpdir(), 'drlove-nuget-'));
 process.env.NUGET_PACKAGES = globalPackages;
 
 const { build, evaluateProject, evaluateProperties, shutdown } = require('../out/core/SolutionParser');
+const { parseBuildLine } = require('../out/core/BuildOutput');
 const { analyzePackagesConfig, migratePackagesConfig } = require('../out/core/PackagesConfig');
 
 test.after(() => {
@@ -112,14 +113,25 @@ test('packages.config migration is undone when MSBuild rejects it, and refused f
   assert.ok(fs.existsSync(file('Native', 'packages.config')));
 });
 
-// Restore uses RestorePackagesConfig=true for packages.config projects, like Visual Studio's package restore.
+// Restore uses RestorePackagesConfig=true for packages.config projects, like Visual Studio's package restore. NuGet only
+// supports it in Visual Studio MSBuild: when dotnet restores (no Visual Studio, Linux, macOS), a warning says why
+// nothing is restored, and the packages folder is then laid out as Visual Studio would to go on with the migration.
 test('packages.config restore, migration, then PackageReference restore from a local feed', async t => {
-  const { solution, project, file, packages, cleanup } = legacyFixture({ restored: false, feed: true });
+  const { root, solution, project, file, packages, cleanup } = legacyFixture({ restored: false, feed: true });
   t.after(cleanup);
   const lines = [];
   const restore = () => build(solution, project, 'Restore', {}, line => lines.push(line), new AbortController().signal);
   assert.equal(await restore(), 0, lines.join('\n'));
-  assert.ok(lines.some(line => line.includes('-property:RestorePackagesConfig=true')), lines.join('\n'));
+  const command = lines.find(line => line.includes('-property:RestorePackagesConfig=true'));
+  assert.ok(command, lines.join('\n'));
+  const warning = lines.map(line => parseBuildLine(line, project)).find(problem => problem?.code === 'DRLOVE2');
+  assert.equal(!!warning, /[\\/]dotnet(\.exe)?\s/i.test(command), lines.join('\n'));
+  if (warning) {
+    assert.deepEqual([warning.severity, path.normalize(warning.file)], ['warning', project]);
+    assert.match(warning.message, /PackageReference/);
+    assert.ok(!fs.existsSync(file('packages')), 'dotnet restored packages.config packages');
+    legacyFixture({ restored: true, feed: true, root });
+  }
   for (const p of packages)
     assert.ok(fs.existsSync(file('packages', `${p.id}.${p.version}`, `${p.id}.${p.version}.nupkg`)), `${p.id} restored\n${lines.join('\n')}`);
 

@@ -576,7 +576,8 @@ System.Console.WriteLine(System.IO.Directory.GetCurrentDirectory());`);
   assert.deepEqual(plan.extra, ['one', 'two three', 'Debug']);
   const output = require('node:child_process').spawnSync(plan.command, plan.args, { cwd: plan.cwd, env: { ...process.env, ...plan.env }, encoding: 'utf8' });
   assert.equal(output.status, 0, output.stderr);
-  assert.deepEqual(output.stdout.trim().split(/\r?\n/), ['one|two three|Debug', `${process.env.COMPUTERNAME}-${framework}`, root]);
+  assert.deepEqual(output.stdout.trim().split(/\r?\n/), ['one|two three|Debug', `${process.env.COMPUTERNAME ?? '%COMPUTERNAME%'}-${framework}`, root],
+    'like Windows, an undefined %VARIABLE% stays as written');
   const debugging = debugConfiguration(project, evaluation, profiles[0]);
   assert.equal(debugging.type, 'coreclr');
   assert.equal(debugging.program, evaluation.targetPath);
