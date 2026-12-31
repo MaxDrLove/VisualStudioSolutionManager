@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { nest } from '../core/Nesting';
+import { detectProjectFile, packagesConfigFile, ProjectType } from '../core/ProjectTypes';
 import {
   Configuration, evaluateProject, Evaluation, parseSolution, ProjectFile, ProjectInfo, Reference, Settings, SolutionInfo, StartupEntry
 } from '../core/SolutionParser';
@@ -63,6 +64,13 @@ export function isUnder(file: string, directory: string): boolean {
   return !!relative && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
+/** Web site project: the solution entry points to a folder (no project file). */
+export const isWebsite = (project?: ProjectInfo) => !!(project as { website?: boolean } | undefined)?.website;
+
+/** Directory of a project: the folder of its project file, or the folder itself for a web site. */
+export const projectRoot = (project: ProjectInfo) =>
+  isWebsite(project) ? project.path.replace(/[\\/]+$/, '') : path.dirname(project.path);
+
 export class SolutionNode extends vscode.TreeItem {
   readonly children: SolutionNode[] = [];
   parent?: SolutionNode;
@@ -103,7 +111,7 @@ export class SolutionNode extends vscode.TreeItem {
   // Physical directory receiving new files for this node.
   get directory(): string | undefined {
     if (!this.project) return undefined;
-    const root = path.dirname(this.project.path);
+    const root = projectRoot(this.project);
     if (this.kind === 'project' || this.language === 'cpp') return root;
     if (this.kind === 'folder') return this.file;
     if (this.kind === 'file' || this.kind === 'extraFile') return this.file && path.dirname(this.file);
@@ -150,6 +158,10 @@ export function isUnloaded(settings: Settings, project: ProjectInfo): boolean {
     !project.filtered && !settings.loaded?.some(p => same(p, project.path));
 }
 
+// Messages of the helper process failures (src/core/SolutionParser.ts), which are not project load failures.
+const helperFailures = () => [l10n.t('.NET helper process stopped.'), l10n.t('The .NET helper process did not respond in time.'),
+  l10n.t('.NET helper process stopped ({0}).', '\0').split('\0')[0]];
+
 export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
   constructor(private readonly state: vscode.Memento) {}
 
@@ -159,7 +171,14 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
   showAll = false;
   scope?: SolutionNode;
   current?: string;
-  view?: vscode.TreeView<SolutionNode>;
+  private main?: vscode.TreeView<SolutionNode>;
+  private active?: vscode.TreeView<SolutionNode>;
+  private readonly tracked: vscode.Disposable[] = [];
+  private readonly selectionChanged = new vscode.EventEmitter<readonly SolutionNode[]>();
+  /** Fired when the selection changes in the main tree or in a secondary Solution Explorer view. */
+  readonly onDidChangeSelection = this.selectionChanged.event;
+  // Projects whose evaluation failed ("(load failed)" until reloaded), keyed by solution and project.
+  private readonly failures = new Map<string, string>();
   private readonly changed = new vscode.EventEmitter<SolutionNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly stateChanged = new vscode.EventEmitter<void>();
@@ -169,6 +188,86 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
   private readonly approved = new Set<string>();
   private readonly evaluations = new Map<string, Promise<Evaluation>>();
   private readonly infos = new Map<string, Promise<SolutionInfo>>();
+  // Technology of each project file, cached until the file changes (project tooltips).
+  private readonly types = new Map<string, { stamp: number; type: ProjectType }>();
+  // Last selection reported by each tracked tree (see `selection`).
+  private readonly selections = new WeakMap<vscode.TreeView<SolutionNode>, readonly SolutionNode[]>();
+
+  /** Main Solution Explorer tree. */
+  get view(): vscode.TreeView<SolutionNode> | undefined { return this.main; }
+  set view(view: vscode.TreeView<SolutionNode> | undefined) {
+    this.main = view;
+    if (view) this.tracked.push(this.track(view));
+  }
+
+  /** Follows the selection of a tree showing these nodes (the Properties window shows the node selected last). */
+  track(view: vscode.TreeView<SolutionNode>): vscode.Disposable {
+    return view.onDidChangeSelection(event => {
+      this.selections.set(view, event.selection);
+      this.selectionChanged.fire(event.selection);
+    });
+  }
+
+  /**
+   * Runs a command with the selection of a secondary Solution Explorer view: commands invoked without a node
+   * (keyboard shortcuts) act on `view` instead of the main tree until `run` completes.
+   */
+  async within<T>(view: vscode.TreeView<SolutionNode>, run: () => Thenable<T> | T): Promise<T> {
+    const previous = this.active;
+    this.active = view;
+    try {
+      return await run();
+    } finally {
+      this.active = previous;
+    }
+  }
+
+  /** Forgets a closed secondary view. */
+  untrack(view: vscode.TreeView<SolutionNode>): void {
+    if (this.active === view) this.active = undefined;
+  }
+
+  /** Selection that commands invoked without a node act on: the main tree, or the secondary view of `within`. */
+  get selection(): readonly SolutionNode[] {
+    const view = this.active ?? this.main;
+    if (!view) return [];
+    if (view.selection.length) return view.selection;
+    // A full refresh empties TreeView.selection until the tree has fetched the selected nodes again (nodes have stable
+    // ids), without a selection event: meanwhile, use the selection last reported, minus the items gone from disk.
+    return (this.selections.get(view) ?? []).filter(node => !node.file || node.flags.includes('missing') || fs.existsSync(node.file));
+  }
+
+  /** "Hide Unloaded Projects": unloaded and unavailable projects are not shown (workspace setting). */
+  get hideUnloaded(): boolean { return this.state.get<boolean>('drlove.hideUnloaded', false); }
+  async setHideUnloaded(value: boolean): Promise<void> {
+    await this.state.update('drlove.hideUnloaded', value);
+    this.refresh();
+  }
+
+  /** Error of a project that failed to load, if any. */
+  failure(solution: string, project: string): string | undefined {
+    return this.failures.get(this.failureKey(solution, project));
+  }
+
+  /** Reload of an unavailable project: forgets its load failure and evaluates it again. */
+  retry(solution: string, project: string): void {
+    this.failures.delete(this.failureKey(solution, project));
+    this.refresh();
+  }
+
+  private failureKey(solution: string, project: string): string {
+    return `${solution}\0${project}`.toLowerCase();
+  }
+
+  // Records the result of a project evaluation; the tree is rebuilt when the project starts or stops failing.
+  private loadResult(solution: string, project: string, error?: unknown): void {
+    const key = this.failureKey(solution, project);
+    const message = error === undefined ? undefined : (error instanceof Error ? error.message : String(error)).trim() || l10n.t('Unknown error');
+    if (this.failures.get(key) === message) return;
+    if (message === undefined) this.failures.delete(key);
+    else this.failures.set(key, message);
+    setTimeout(() => this.changed.fire(undefined), 0);
+  }
 
   settings(solution: string): Settings {
     const settings = { ...this.state.get<Settings>(`solution:${solution}`, {}) };
@@ -213,6 +312,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
     await vscode.commands.executeCommand('setContext', 'drlove.solutionLoaded', !!solution);
     await vscode.commands.executeCommand('setContext', 'drlove.showAll', this.showAll);
     await vscode.commands.executeCommand('setContext', 'drlove.scoped', !!this.scope);
+    await vscode.commands.executeCommand('setContext', 'drlove.hideUnloaded', this.hideUnloaded);
     this.stateChanged.fire();
   }
 
@@ -246,12 +346,21 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
     return result;
   }
 
-  evaluation(solution: string, project: string): Promise<Evaluation> {
-    const key = `${solution}\0${project}\0${this.showAll}`;
+  evaluation(solution: string, project: string, showAll = this.showAll): Promise<Evaluation> {
+    const key = `${solution}\0${project}\0${showAll}`;
     let result = this.evaluations.get(key);
     if (!result) {
-      result = evaluateProject(solution, project, this.settings(solution), this.showAll);
-      this.evaluations.set(key, result);
+      const pending = evaluateProject(solution, project, this.settings(solution), showAll);
+      result = pending;
+      this.evaluations.set(key, pending);
+      // Load failures (invalid project file, missing SDK...) show the project as "(load failed)"; failures of the
+      // helper process itself do not. An evaluation started before a refresh may have read an older project file:
+      // its result is ignored, so that it cannot undo a reload.
+      const current = () => this.evaluations.get(key) === pending;
+      pending.then(() => { if (current()) this.loadResult(solution, project); }, error => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (current() && !helperFailures().some(prefix => message.startsWith(prefix))) this.loadResult(solution, project, error);
+      });
     }
     return result;
   }
@@ -276,14 +385,22 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
       if (this.scope) return [this.scope];
       const list = await this.solutions();
       void this.updateContext();
-      return attach(undefined, list.map(file => {
-        const root = new SolutionNode('solution', file, path.basename(file), { file, flags: [path.extname(file).slice(1).toLowerCase()] });
-        const active = this.settings(file).active;
-        root.description = active ? configurationLabel(active) : l10n.t('Default');
-        if (root.collapsibleState !== undefined && list.length === 1) root.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
-        return root;
-      }));
+      return attach(undefined, list.map(file => this.solutionNode(file, list.length === 1)));
     }
+    return this.childrenOf(node, this.showAll);
+  }
+
+  /** Root node of a solution (expanded when it is the only one). */
+  solutionNode(file: string, expanded = false): SolutionNode {
+    const root = new SolutionNode('solution', file, path.basename(file), { file, flags: [path.extname(file).slice(1).toLowerCase()] });
+    const active = this.settings(file).active;
+    root.description = active ? configurationLabel(active) : l10n.t('Default');
+    if (root.collapsibleState !== undefined && expanded) root.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
+    return root;
+  }
+
+  /** Children of a node, with or without the files that are not part of the projects (Show All Files of each view). */
+  async childrenOf(node: SolutionNode, showAll: boolean): Promise<SolutionNode[]> {
     try {
       switch (node.kind) {
         case 'solution': {
@@ -298,8 +415,8 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
         case 'project': {
           const project = node.project!;
           if (!await this.approve(project.path)) return attach(node, [new SolutionNode('error', node.solution, l10n.t('Project evaluation not allowed'))]);
-          const evaluation = await this.evaluation(node.solution, project.path);
-          return attach(node, this.projectChildren(node, evaluation).sort(byName));
+          const evaluation = await this.evaluation(node.solution, project.path, showAll);
+          return attach(node, this.projectChildren(node, evaluation, showAll).sort(byName));
         }
         case 'package': {
           const evaluation = node.evaluation!;
@@ -337,6 +454,19 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
     return node;
   }
 
+  // Technology of a project for its tooltip, like "C# (.NET SDK) · Microsoft.NET.Sdk.Web", followed by why support is
+  // partial or missing (e.g. setup projects, Xamarin). Undefined when the file or folder cannot be read.
+  private technology(project: ProjectInfo, website: boolean): string | undefined {
+    let stamp: number;
+    try { stamp = fs.statSync(project.path).mtimeMs; } catch { return undefined; }
+    let type = this.types.get(project.path)?.stamp === stamp ? this.types.get(project.path)!.type : undefined;
+    if (!type) {
+      type = detectProjectFile(project.path, website ? { typeGuid: 'E24C65DC-7377-472B-9ABA-BC803B73C61A' } : {});
+      this.types.set(project.path, { stamp, type });
+    }
+    return [type.sdk ? `${type.name} · ${type.sdk}` : type.name, type.reason].filter(Boolean).join('\n');
+  }
+
   private solutionChildren(root: SolutionNode, info: SolutionInfo, settings: Settings): SolutionNode[] {
     const solution = root.solution;
     const roots: SolutionNode[] = [];
@@ -358,9 +488,13 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
     const children = (folder: string | null) => folder ? folders.get(folder)!.children : roots;
     for (const folder of info.folders) children(folder.parent).push(folders.get(folder.path)!);
     const startup = settings.startup ?? [];
+    const hide = this.hideUnloaded;
+    const hidden = new Set<SolutionNode>();
     for (const project of info.projects) {
       const unloaded = isUnloaded(settings, project);
-      const loaded = project.exists && !unloaded;
+      const failure = project.exists && !unloaded ? this.failure(solution, project.path) : undefined;
+      const loaded = project.exists && !unloaded && failure === undefined;
+      const website = isWebsite(project);
       const language = ({ '.csproj': 'cs', '.vbproj': 'vb', '.fsproj': 'fs', '.vcxproj': 'cpp', '.shproj': 'shared' } as Record<string, string>)[
         path.extname(project.path).toLowerCase()] ?? 'other';
       const flags = [language, project.supported ? 'editable' : 'readonly'];
@@ -368,17 +502,53 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
       if (start) flags.push('startup');
       if (unloaded) flags.push(project.filtered ? 'unloadedLocal' : 'outsideFilter');
       if (!project.exists) flags.push('missing');
-      const node = new SolutionNode(loaded ? 'project' : 'unloaded', solution, project.name, { project, file: project.path, flags });
-      if (!project.exists) node.description = l10n.t('Project not found');
-      else if (unloaded) node.description = project.filtered ? l10n.t('Unloaded') : l10n.t('Outside filter (unloaded)');
+      if (!project.exists || failure !== undefined) flags.push('unavailable');
+      if (failure !== undefined) flags.push('loadFailed');
+      if (website) flags.push('website');
+      if (info.filter) flags.push('inFilter');
+      const node = new SolutionNode(loaded ? 'project' : 'unloaded', solution, project.name, {
+        project, file: project.path, flags, collapsible: loaded || !project.exists && !unloaded || failure !== undefined
+      });
+      const technology = project.exists ? this.technology(project, website) : undefined;
+      if (technology) node.tooltip = `${project.path}\n${technology}`;
+      // Unavailable projects show the reason like Visual Studio: "(unavailable)" / "(load failed)" and an error child.
+      if (!project.exists) {
+        node.description = l10n.t('(unavailable)');
+        node.tooltip = l10n.t('The project file was not found: {0}', project.path);
+        node.iconPath = new vscode.ThemeIcon('warning');
+        if (!unloaded) node.children.push(new SolutionNode('error', solution, l10n.t('The project file was not found: {0}', project.path)));
+      } else if (failure !== undefined) {
+        node.description = l10n.t('(load failed)');
+        node.tooltip = [project.path, technology, failure].filter(Boolean).join('\n');
+        node.iconPath = new vscode.ThemeIcon('warning');
+        const error = new SolutionNode('error', solution, failure.split('\n')[0]);
+        error.tooltip = failure;
+        node.children.push(error);
+      } else if (unloaded) node.description = project.filtered ? l10n.t('Unloaded') : l10n.t('Outside filter (unloaded)');
       else node.description = [
         start ? (start.action === 'start' ? l10n.t('Startup') : l10n.t('Startup (without debugging)')) : '',
-        !project.supported ? l10n.t('read-only') : '',
+        !project.supported && !website ? l10n.t('read-only') : '',
+        website ? l10n.t('Web Site') : '',
         configurationLabel(project.mapping), settings.frameworks?.[project.path],
         project.build ? '' : l10n.t('not built')
       ].filter(Boolean).join(' · ');
       if (start) node.iconPath = new vscode.ThemeIcon('debug-start');
-      children(project.folder).push(node);
+      else if (website && loaded) node.iconPath = new vscode.ThemeIcon('globe');
+      if (hide && !loaded) hidden.add(node);
+      else children(project.folder).push(node);
+    }
+    // Hide Unloaded Projects also hides the solution folders it leaves empty.
+    if (hidden.size) {
+      const parents = new Map(info.folders.map(f => [f.path, f.parent]));
+      const emptied = new Set<string>();
+      for (const node of hidden)
+        for (let folder = node.project!.folder; folder; folder = parents.get(folder) ?? null) emptied.add(folder);
+      const prune = (nodes: SolutionNode[]): SolutionNode[] => nodes.filter(node => {
+        if (node.kind !== 'solutionFolder') return true;
+        node.children.splice(0, node.children.length, ...prune(node.children));
+        return node.children.length > 0 || !emptied.has(node.folder!);
+      });
+      roots.splice(0, roots.length, ...prune(roots));
     }
     const sortTree = (nodes: SolutionNode[], parent: SolutionNode) => {
       attach(parent, nodes.sort(byName));
@@ -389,10 +559,12 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
   }
 
   // Project content: problems node, Dependencies/References, then folders (C++ filters) and files with VS-style nesting.
-  private projectChildren(parent: SolutionNode, result: Evaluation): SolutionNode[] {
+  private projectChildren(parent: SolutionNode, result: Evaluation, showAll = this.showAll): SolutionNode[] {
     const solution = parent.solution;
     const project = parent.project!;
-    const projectDirectory = path.dirname(project.path);
+    const projectDirectory = projectRoot(project);
+    // Web site items are plain files and folders on disk (edited by the web site commands, not through a project file).
+    const site = isWebsite(project) ? ['website'] : [];
     const cpp = result.language === 'cpp';
     const common = { project, evaluation: result };
     const roots: SolutionNode[] = [];
@@ -403,7 +575,11 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
       issues.command = { command: 'drlove.analyze', title: l10n.t('Analyze'), arguments: [parent] };
       roots.push(issues);
     }
-    const dependencies = new SolutionNode('dependencies', solution, cpp ? l10n.t('References') : l10n.t('Dependencies'), { ...common, flags: [result.language] });
+    // packages.config projects: Visual Studio offers the PackageReference migration on References and on the file.
+    const packagesConfig = result.engine === 'folder' ? undefined : packagesConfigFile(project.path);
+    const dependencies = new SolutionNode('dependencies', solution, cpp ? l10n.t('References') : l10n.t('Dependencies'), {
+      ...common, flags: [result.language, ...packagesConfig ? ['packagesConfig'] : []]
+    });
     dependencies.description = [result.configuration, result.platform, result.targetFramework].filter(Boolean).join(' · ');
     const grouped = new Map<string, SolutionNode>();
     const group = (kind: string) => {
@@ -454,7 +630,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
       const node = new SolutionNode('folder', solution, name, {
         ...common, file: directory, logical, folder: logical,
         flags: [cpp ? 'filter' : 'physical', result.language, ...directory && !fs.existsSync(directory) ? ['virtual'] : [],
-          ...result.engine === 'folder' ? ['readonly'] : []]
+          ...result.engine === 'folder' ? ['readonly'] : [], ...site]
       });
       node.command = undefined;
       node.iconPath = new vscode.ThemeIcon(cpp ? 'filter' : 'folder');
@@ -477,7 +653,8 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
       seen.add(identity);
       const target = folderNode(parts.join('/'));
       const flags = [result.language, item.kind, item.link ? 'link' : 'local', item.exists ? 'present' : 'missing'];
-      if (result.engine === 'folder') flags.push('readonly');
+      if (result.engine === 'folder') flags.push('readonly', ...site);
+      if (packagesConfig && same(item.path, packagesConfig)) flags.push('packagesConfig');
       const node = new SolutionNode('file', solution, name, { ...common, file: item.path, item, logical: item.logicalPath, flags });
       node.tooltip = `${item.path}\n${item.link ? l10n.t('{0} (link)', item.kind) : item.kind}`;
       if (item.link) node.description = l10n.t('link');
@@ -489,7 +666,7 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
       fileNodes.set(target, [...fileNodes.get(target) ?? [], node]);
       target.push(node);
     }
-    if (this.showAll && result.engine !== 'folder') {
+    if (showAll && result.engine !== 'folder') {
       for (const relative of result.extra) {
         const parts = relative.split('/');
         const name = parts.pop()!;
@@ -544,6 +721,8 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
   }
 
   dispose(): void {
+    for (const disposable of this.tracked) disposable.dispose();
+    this.selectionChanged.dispose();
     this.changed.dispose();
     this.stateChanged.dispose();
   }

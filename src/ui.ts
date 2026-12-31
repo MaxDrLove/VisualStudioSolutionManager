@@ -14,7 +14,7 @@ export type Handler = (node: SolutionNode | undefined, nodes: SolutionNode[]) =>
 // Exclusive commands are serialized through explorer.busy; thrown errors are shown as error toasts.
 export function register(context: vscode.ExtensionContext, explorer: SolutionExplorer, name: string, handler: Handler, exclusive = true): void {
   context.subscriptions.push(vscode.commands.registerCommand(`drlove.${name}`, async (arg?: unknown, all?: unknown) => {
-    const selected = explorer.view?.selection ?? [];
+    const selected = explorer.selection;
     const node = arg instanceof SolutionNode ? arg : arg === undefined ? selected[0] : undefined;
     const nodes = Array.isArray(all) && all.every(n => n instanceof SolutionNode) && all.length ? all as SolutionNode[]
       : arg === undefined ? [...selected] : node ? [node] : [];

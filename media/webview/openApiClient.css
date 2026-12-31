@@ -1,0 +1,12 @@
+/* REST API Client / OpenAPI service references (theme colors only). */
+.open-api .body { display: flex; flex-direction: column; gap: 16px; }
+.open-api .card { border: 1px solid var(--border); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.open-api .field { display: flex; gap: 8px; }
+.open-api .field-label { min-width: 240px; }
+.open-api .field .textbox { min-width: 320px; flex: 1; }
+.open-api .path-row { display: flex; gap: 6px; align-items: center; flex: 1; }
+.open-api .file-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.open-api .mono { font-family: var(--vscode-editor-font-family); word-break: break-all; }
+.open-api .operations { margin: 4px 0; padding-left: 20px; max-height: 180px; overflow: auto; }
+.open-api .banner { padding: 6px 14px; border-bottom: 1px solid var(--border); border-left: 3px solid var(--vscode-button-background); white-space: pre-wrap; }
+.open-api .reference { margin-bottom: 8px; }

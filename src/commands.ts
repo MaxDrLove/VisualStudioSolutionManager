@@ -10,6 +10,10 @@ import { applyEdit, askName, confirm, currentSolution, errorText, need, projectF
 import { openSolutionPropertyPages } from './windows/SolutionPropertyPages';
 import { useWindows } from './windows/Window';
 import { l10n } from './core/l10n';
+import { moveDestination, solutionLevel } from './core/SolutionTools';
+import { moveSource, moveToFolder, pickAndMove } from './features/solution/items';
+import { createSharedProject, setSharedReferences } from './features/solution/shared';
+import { isWebSiteNode, transferToWebSite } from './features/solution/website';
 
 const projectExtensions = ['csproj', 'fsproj', 'vbproj', 'vcxproj', 'shproj', 'esproj', 'sqlproj', 'wapproj', 'pyproj', 'proj'];
 const projectPattern = /\.(cs|fs|vb|vcx|sh|es|sql|wap|py)proj$/i;
@@ -17,6 +21,9 @@ const projectPattern = /\.(cs|fs|vb|vcx|sh|es|sql|wap|py)proj$/i;
 const internalMime = 'application/vnd.code.tree.drlovesolutionexplorer';
 // Internal clipboard for Cut/Copy/Paste of tree nodes (the system clipboard only carries text).
 let clipboard: { mode: 'copy' | 'cut'; nodes: SolutionNode[] } | undefined;
+// Nodes of the current drag: VS Code only hands the dragged objects back for drops in the same tree, so drops into another
+// Solution Explorer view (secondary views) use this.
+let dragged: readonly SolutionNode[] | undefined;
 
 // Recursively lists project files under a directory (depth- and count-limited), skipping build output and hidden folders.
 export function findProjects(directory: string, limit = 500): string[] {
@@ -48,6 +55,11 @@ async function addExisting(explorer: SolutionExplorer, target: SolutionNode, pat
   }
   const owner = target.kind === 'file' && target.parent ? target.parent : target;
   if (!['project', 'folder'].includes(owner.kind) || !owner.project) throw new Error(l10n.t('Drop the files onto a project or a folder.'));
+  // Web sites have no project file: files and folders are copied into the site folder.
+  if (isWebSiteNode(owner)) {
+    await transferToWebSite(explorer, owner, paths, 'copy');
+    return;
+  }
   const project = owner.project.path;
   const directory = owner.directory ?? path.dirname(project);
   const cpp = owner.language === 'cpp';
@@ -66,28 +78,34 @@ async function addExisting(explorer: SolutionExplorer, target: SolutionNode, pat
   }
 }
 
-// Shared by paste and drag and drop. Projects and solution folders are moved within the solution file;
+// Shared by paste and drag and drop. Projects, solution folders and solution items are moved within the solution file;
 // files are moved or copied on disk and in the project files.
 export async function moveOrCopy(explorer: SolutionExplorer, nodes: SolutionNode[], target: SolutionNode, mode: 'move' | 'copy'): Promise<void> {
   const solution = target.solution;
   if (nodes.some(n => !same(n.solution, solution))) throw new Error(l10n.t('Moving items between solutions is not supported.'));
-  const projects = nodes.filter(n => n.kind === 'project' || n.kind === 'unloaded');
-  const folders = nodes.filter(n => n.kind === 'solutionFolder');
-  if (projects.length || folders.length) {
-    const destination = target.kind === 'solution' || target.kind === 'solutionFolder' ? target
-      : target.parent?.kind === 'solutionFolder' && (target.kind === 'project' || target.kind === 'unloaded') ? target.parent : undefined;
-    if (!destination) throw new Error(l10n.t('Drop projects onto the solution or a solution folder.'));
-    if (mode === 'copy') throw new Error(l10n.t('Projects can be moved, not copied.'));
-    for (const project of projects)
-      await applyEdit(explorer, solution, { action: 'moveProject', project: project.project!.path, folder: destination.folder });
-    for (const folder of folders)
-      await applyEdit(explorer, solution, { action: 'moveFolder', folder: folder.folder, destination: destination.folder });
+  const sources = nodes.filter(n => solutionLevel(n.kind));
+  if (sources.length) {
+    // Projects, solution folders and solution items move between solution folders: onto the solution (root), a solution
+    // folder, or next to a project or solution item.
+    const destination = moveDestination(moveSource(target));
+    if (destination === undefined) throw new Error(l10n.t('Drop projects onto the solution or a solution folder.'));
+    if (mode === 'copy') throw new Error(sources.some(n => n.kind === 'project' || n.kind === 'unloaded')
+      ? l10n.t('Projects can be moved, not copied.') : l10n.t('Solution folders and solution items can be moved, not copied.'));
+    await moveToFolder(explorer, sources, destination);
     return;
   }
   const items = nodes.filter(n => ['file', 'folder', 'extraFile'].includes(n.kind));
   if (!items.length) throw new Error(l10n.t('Nothing to move.'));
   const owner = target.kind === 'file' && target.parent ? target.parent : target;
   if (!['project', 'folder'].includes(owner.kind) || !owner.project) throw new Error(l10n.t('Drop the files onto a project or a folder.'));
+  // Web sites have no project file: their files are moved or copied on disk; web site files dropped onto a project are added to it.
+  if (isWebSiteNode(owner) || items.some(isWebSiteNode)) {
+    const paths = items.map(n => n.file).filter((f): f is string => !!f && fs.existsSync(f));
+    if (!paths.length) throw new Error(l10n.t('None of the selected items exist on disk.'));
+    if (isWebSiteNode(owner)) await transferToWebSite(explorer, owner, paths, mode);
+    else await addExisting(explorer, owner, paths);
+    return;
+  }
   const source = items[0].project!.path;
   if (items.some(n => !same(n.project?.path, source))) throw new Error(l10n.t('Select items from the same project.'));
   const receiver = owner.project.path;
@@ -118,7 +136,9 @@ export class DragAndDrop implements vscode.TreeDragAndDropController<SolutionNod
   constructor(private readonly explorer: SolutionExplorer) {}
 
   handleDrag(source: readonly SolutionNode[], data: vscode.DataTransfer): void {
-    data.set(internalMime, new vscode.DataTransferItem(source));
+    dragged = source;
+    // Nodes link to their parents: the item is not serializable as is (VS Code serializes it for drops into another view).
+    data.set(internalMime, new vscode.DataTransferItem(Object.assign([...source], { toJSON: () => 'drlove' })));
     const uris = source.filter(n => n.file && n.kind !== 'solution').map(n => vscode.Uri.file(n.file!).toString());
     if (uris.length) data.set('text/uri-list', new vscode.DataTransferItem(uris.join('\r\n')));
   }
@@ -131,7 +151,8 @@ export class DragAndDrop implements vscode.TreeDragAndDropController<SolutionNod
     }
     this.explorer.busy = true;
     try {
-      const internal = data.get(internalMime)?.value as SolutionNode[] | undefined;
+      const value = data.get(internalMime)?.value as unknown;
+      const internal = Array.isArray(value) ? value as SolutionNode[] : value !== undefined && dragged ? [...dragged] : undefined;
       if (internal?.length) {
         const nodes = internal.filter(n => n !== target && !(n.kind === 'project' && n.parent === target));
         if (!nodes.length) return;
@@ -346,14 +367,15 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
       { label: l10n.t('C++ Empty Project'), kind: 'empty' }
     ];
     const templates = await pickTemplate('project', solutionDirectory);
-    type Choice = vscode.QuickPickItem & { template?: Template; cpp?: string };
+    type Choice = vscode.QuickPickItem & { template?: Template; cpp?: string; shared?: boolean };
     const choice = await vscode.window.showQuickPick<Choice>([
       { label: l10n.t('C++ (MSBuild / Visual Studio)'), kind: vscode.QuickPickItemKind.Separator },
       ...cppKinds.map(k => ({ label: `$(file-code) ${k.label}`, description: 'vcxproj', cpp: k.kind })),
       { label: l10n.t('.NET (dotnet new)'), kind: vscode.QuickPickItemKind.Separator },
+      { label: `$(file-code) ${l10n.t('Shared Project')}`, description: 'shproj · C#', detail: l10n.t('Code shared by the projects that reference it'), shared: true },
       ...templates.map(t => ({ label: t.name, description: `${t.shortName} · ${t.languages.join(', ')}`, detail: t.tags, template: t }))
     ], { title: l10n.t('New Project'), matchOnDescription: true, matchOnDetail: true });
-    if (!choice || !choice.template && !choice.cpp) return;
+    if (!choice || !choice.template && !choice.cpp && !choice.shared) return;
     let language: string | undefined;
     if (choice.template && choice.template.languages.length > 1) {
       const picked = await vscode.window.showQuickPick(choice.template.languages.map(l => ({
@@ -368,6 +390,12 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
       validateInput: value => fs.existsSync(value) && fs.readdirSync(value).length ? l10n.t('This folder already exists and is not empty.') : undefined });
     if (!location) return;
     let file: string;
+    if (choice.shared) {
+      // The core writes the .shproj and .projitems of Visual Studio's Shared Project template and adds the project.
+      const created = await createSharedProject(explorer, solution, path.join(location, `${name}.shproj`), target?.folder);
+      if (created) await vscode.window.showTextDocument(vscode.Uri.file(created.items), { preview: true });
+      return;
+    }
     if (choice.cpp) {
       const info = await explorer.info(solution);
       // Map solution platforms to C++ platform names: x86 is Win32 in vcxproj, and Any CPU has no C++ equivalent (use x64).
@@ -386,8 +414,13 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: true });
   });
 
-  r('moveProject', async node => {
+  r('moveProject', async (node, nodes) => {
     const target = need(node, 'project', 'unloaded');
+    // Several projects, solution folders or solution items selected: they move together.
+    if (nodes.filter(n => solutionLevel(n.kind)).length > 1) {
+      await pickAndMove(explorer, nodes);
+      return;
+    }
     const info = await explorer.info(target.solution);
     const choice = await vscode.window.showQuickPick([{ label: l10n.t('Solution root'), folder: undefined as string | undefined },
       ...info.folders.map(f => ({ label: f.path, folder: f.path as string | undefined }))], { title: l10n.t('Destination Folder') });
@@ -688,7 +721,8 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
           action: 'setDependencies', project, projects: entry.dependencies.filter(d => !same(d, reference.path!))
         });
       } else if (reference.kind === 'SharedProject') {
-        throw new Error(l10n.t('Remove the shared project import from the project file (Import Label="Shared").'));
+        // Removes <Import Project="...projitems" Label="Shared" /> from the project.
+        await setSharedReferences(explorer, solution, project, [], [reference.path!]);
       } else {
         await applyEdit(explorer, solution, {
           action: 'removeReference', project, kind: reference.kind,
@@ -817,14 +851,16 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   // ===== Dispatchers for F2 and Delete =====
   r('rename', async node => {
     const target = need(node);
-    const command = ({ project: 'renameProject', file: 'renameFile', folder: 'renameFolder', solutionFolder: 'renameSolutionFolder' } as Record<string, string>)[target.kind];
+    const command = isWebSiteNode(target) && target.kind !== 'project' ? 'renameWebSiteItem' : ({
+      project: 'renameProject', file: 'renameFile', folder: 'renameFolder', solutionFolder: 'renameSolutionFolder', solutionFile: 'renameSolutionItem'
+    } as Record<string, string>)[target.kind];
     if (!command) throw new Error(l10n.t('This item cannot be renamed.'));
     await vscode.commands.executeCommand(`drlove.${command}`, target);
   }, false);
 
   r('delete', async (node, nodes) => {
     const target = need(node);
-    const command = ({
+    const command = isWebSiteNode(target) && target.kind !== 'project' ? 'deleteWebSiteItem' : ({
       project: 'removeProject', unloaded: 'removeProject', file: 'deleteItem', folder: target.language === 'cpp' ? 'removeFilter' : 'deleteItem',
       extraFile: 'deleteItem', solutionFolder: 'removeSolutionFolder', solutionFile: 'removeSolutionItem', reference: 'removeReference', package: 'removeReference'
     } as Record<string, string>)[target.kind];
@@ -855,7 +891,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     await setPaste();
   }, false);
   r('cut', async (node, nodes) => {
-    const targets = (nodes.length ? nodes : [need(node)]).filter(n => ['file', 'folder', 'extraFile', 'project', 'unloaded', 'solutionFolder'].includes(n.kind));
+    const targets = (nodes.length ? nodes : [need(node)]).filter(n => ['file', 'folder', 'extraFile', 'project', 'unloaded', 'solutionFolder', 'solutionFile'].includes(n.kind));
     if (!targets.length) throw new Error(l10n.t('The selection cannot be moved.'));
     clipboard = { mode: 'cut', nodes: targets };
     await setPaste();

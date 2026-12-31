@@ -393,6 +393,29 @@ exports.run = async () => {
     assert.equal(options.value, 'Class1.cs');
     return undefined;
   } }));
+  // A full refresh empties TreeView.selection until the tree has fetched the nodes again (held here): keyboard
+  // commands still act on the item selected last, unless it is gone from disk.
+  let release;
+  const held = new Promise(resolve => release = resolve);
+  explorer.getChildren = async node => { await held; return Object.getPrototypeOf(explorer).getChildren.call(explorer, node); };
+  try {
+    explorer.refresh();
+    await until(() => !explorer.view.selection.length, 'the refresh did not empty the tree selection');
+    await run('rename', queue.push({ kind: 'input', title: /^Rename File$/, answer: options => {
+      assert.equal(options.value, 'Class1.cs');
+      return undefined;
+    } }));
+    fs.renameSync(file('Lib', 'Class1.cs'), file('Lib', 'Class1.moved'));
+    try {
+      assert.deepEqual(explorer.selection, []);
+    } finally {
+      fs.renameSync(file('Lib', 'Class1.moved'), file('Lib', 'Class1.cs'));
+    }
+  } finally {
+    delete explorer.getChildren;
+    release();
+  }
+  await until(() => labelText(explorer.view.selection[0] ?? {}) === 'Class1.cs', 'selection not restored after the refresh');
 
   // ===== Search =====
   // The search quick pick is replaced by a fake one: results must list the moved file with its project and

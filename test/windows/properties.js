@@ -1,5 +1,20 @@
 // Project Property Pages window and the docked Properties window (file properties applied immediately).
+// Lib.csproj is restored at the end so that the following modules start from the fixture.
+const fs = require('node:fs');
+
 module.exports = async ({ assert, vscode, explorer, Window, file, read, project, item, open, click, change, check, until, evaluate, solution }) => {
+  const libFile = file('Lib', 'Lib.csproj');
+  const initial = read('Lib', 'Lib.csproj');
+  try {
+    await verify({ assert, vscode, explorer, Window, file, read, project, item, open, click, change, check, until, evaluate, solution });
+  } finally {
+    for (const window of [...Window.all.values()]) if (window.panel) window.close();
+    fs.writeFileSync(libFile, initial);
+    explorer.refresh();
+  }
+};
+
+async function verify({ assert, vscode, explorer, Window, file, read, project, item, open, click, change, check, until, evaluate, solution }) {
   const lib = await project('Lib');
   const libFile = file('Lib', 'Lib.csproj');
 
@@ -89,4 +104,4 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, project,
   await Window.all.get(`propertyPages:${libFile.toLowerCase()}`).idle();
   check('property pages from the Properties window');
   void explorer;
-};
+}

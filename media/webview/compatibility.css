@@ -1,0 +1,28 @@
+/* Project Compatibility Checker: grouped findings and details (theme colors only). */
+.compatibility .toolbar .tabs { border-bottom: none; padding: 0; }
+.compatibility .split > .list { flex: 3; }
+.compatibility .split > .details { flex: 2; }
+.section-title { font-weight: 600; margin-top: 6px; }
+.error-text { color: var(--vscode-errorForeground); }
+.wrap { white-space: pre-wrap; word-break: break-word; }
+.banner { padding: 6px 14px; border-bottom: 1px solid var(--border); border-left: 3px solid var(--vscode-editorError-foreground); }
+.group-title { font-weight: 600; padding: 6px 10px 2px; color: var(--muted); }
+.finding { display: flex; align-items: baseline; gap: 8px; padding: 3px 10px 3px 18px; cursor: pointer; }
+.finding:hover { background: var(--hover); }
+.finding.selected { background: var(--selection); color: var(--selection-foreground); }
+.finding.selected .hint { color: inherit; opacity: .8; }
+.finding:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.finding .finding-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finding .finding-project { white-space: nowrap; }
+.code { font-weight: 600; white-space: nowrap; }
+.severity-icon { width: 14px; text-align: center; }
+.severity-icon.error { color: var(--vscode-editorError-foreground); }
+.severity-icon.warning { color: var(--vscode-editorWarning-foreground); }
+.severity-icon.info { color: var(--vscode-editorInfo-foreground, var(--muted)); }
+.finding.selected .severity-icon { color: inherit; }
+.finding-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.finding-title h2 { flex-basis: 100%; }
+.tag.info { opacity: .85; }
+.details .toolbar { border-bottom: none; padding: 0; }
+.fixes { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.values { word-break: break-word; }

@@ -1,0 +1,3 @@
+/* Build Customization Files dialog. */
+.cpp-build-customizations .cbc-tag { margin-left: 6px; }
+.cpp-build-customizations .table td.wrap { white-space: normal; word-break: break-all; color: var(--muted); }

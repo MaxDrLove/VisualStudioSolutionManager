@@ -3,6 +3,58 @@
 All notable changes to Dr.Love Solution Manager are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] — 2026-12-31
+
+### Added
+- **Project type detection**: every project file and build system folder is classified (technology, language, build
+  system and level of support): .NET SDK and .NET Framework projects with their flavors, C++ (MFC, ATL, C++/CLI,
+  Makefile, Linux, Android), shared projects, web sites, JavaScript, SQL, WiX, packaging, Docker Compose, Service
+  Fabric, setup and pre-2010 C++ projects, CMake, Meson, Ninja and Make. Project tooltips in Solution Explorer show the
+  technology and, when support is partial or missing, why and what to use instead.
+- **Folder Projects** view (Visual Studio's Open Folder mode and CMake Targets View): CMake (presets, targets from the
+  File API), Meson, Ninja and Make (GNU make, NMake) projects of the workspace with Configure, Build, Rebuild, Clean,
+  Run Tests, Build Target, Start / Debug of executable targets, configuration selection and Delete Cache and
+  Reconfigure. Tools are found in `PATH`, Visual Studio and the standard folders (`drlove.cmakePath`,
+  `drlove.ninjaPath`, `drlove.makePath`, `drlove.mesonPath`, `drlove.cmakeGenerator`); MSVC builds get the developer
+  environment; GCC and Clang errors reach **Problems** like MSBuild and MSVC ones.
+- **C/C++ IntelliSense**: Dr.Love is a configuration provider of the C/C++ extension for `.vcxproj` projects (active
+  solution configuration) and CMake projects (`drlove.cppIntelliSense`).
+- **Test Explorer** in the Testing view: .NET tests (MSTest, xUnit, NUnit… through the test platform of the .NET SDK)
+  and CTest tests, with build before Run / Debug, outcomes, failure locations, output and debugging
+  (`drlove.testExplorer`; `auto` leaves them to the C# Dev Kit and CMake Tools when installed).
+- **Migrate packages.config to PackageReference…** for .NET Framework projects, with a backup, a report and rollback.
+- **Solution**: Edit Solution Filter, Load Direct Dependencies / Entire Dependency Tree, Hide Unloaded Projects, Update
+  Solution Filter; New Item in solution folders and moves between solution folders; Shared Project Reference; web
+  site projects (Existing Web Site); Locate Project File for unavailable projects; New Solution Explorer View.
+- **Project tools**: Target Frameworks, Project SDK Manager (`global.json`), Build Events, Item Types and Custom Build
+  Actions, Item Metadata, Project Overview and Project Capabilities.
+- **C++ tools**: Property Manager, filters editor, Precompiled Headers and PCH Diagnostics, C++ Modules (and new module
+  interface units), Build Customizations and Custom Build Tool, Retarget Projects and C++ Toolsets.
+- **Resources**: Managed Resources Editor (`.resx`), Settings Designer, Resource View and Resource Editor (`.rc`),
+  Manifest Editor and Application Manifest File, Localization Manager, Assembly Information and Signing.
+- **Services**: Connected Services, WCF service references (`dotnet-svcutil`), OpenAPI clients, Environments, Manage
+  User Secrets, development certificates, Docker and Container Orchestrator Support, container settings and Publish
+  Container Image.
+- **Code analysis**: Analyzers manager, Source Generators explorer, EditorConfig Designer and New EditorConfig, Code
+  Analysis Rule Set Editor and Migrate to .globalconfig.
+- **Diagnostics**: Project Load Diagnostics, Build with Binary Log and the MSBuild Structured Log Viewer (`.binlog`),
+  Design-Time Build Inspector and Project Compatibility Checker (including the MFC/ATL libraries a C++ project needs
+  but its toolset lacks, reported before the build fails with MSB8041/MSB8042).
+- Tests: unit suites of the pure modules (`test/unit`), real native builds (`test/native.test.js`), packages.config
+  migration (`test/legacy.test.js`) and VSTest (`test/vstest.test.js`); host suites `folders`, `intellisense`,
+  `legacy` and `testing`; one `windows` module per feature window.
+
+### Changed
+- **Manage NuGet Packages** on a `packages.config` project proposes the migration to `PackageReference` first.
+
+### Fixed
+- Keyboard shortcuts (F2, Delete, Alt+Enter…) pressed right after a Solution Explorer refresh reported "Use the
+  Dr.Love Solutions context menu.": the tree selection is empty until the refreshed nodes are fetched again, so the
+  commands now use the item selected last, unless it was deleted from disk.
+- A project reloaded after fixing its file could show "(load failed)" again when an evaluation of the invalid file,
+  started before the reload (Properties window, Test Explorer, prefetch), completed afterwards; such evaluations are
+  now ignored.
+
 ## [0.9.0] — 2026-12-31
 
 ### Added

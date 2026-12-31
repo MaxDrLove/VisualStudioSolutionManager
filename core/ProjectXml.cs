@@ -3,7 +3,7 @@ using System.Xml.Linq;
 
 // MSBuild decides membership. XML is used only to persist an explicit edit, leaving the rest of the file untouched
 // (whitespace, comments, declaration, BOM and line endings are preserved).
-class ProjectXml
+partial class ProjectXml
 {
     const string ThisDirectory = "$(MSBuildThisFileDirectory)";
     readonly string file;
@@ -30,6 +30,11 @@ class ProjectXml
             throw new InvalidDataException(L.T("Cannot edit \"{0}\": only UTF-8 XML project files can be modified.", file));
     }
 
+    // Project element and MSBuild namespace, for feature edits built on the helpers below (AddChild, Detach, Group and
+    // Indent keep the layout).
+    public XElement Root => root;
+    public XNamespace Namespace => ns;
+
     // Opens the .vcxproj.filters file of a C++ project, or stages an empty one when it does not exist yet.
     public static ProjectXml Filters(string project, Changes changes)
     {
@@ -51,7 +56,8 @@ class ProjectXml
     {
         var declaration = document.Declaration == null ? "" : text[..(text.IndexOf("?>", StringComparison.Ordinal) + 2)];
         var xml = declaration + document.ToString(SaveOptions.DisableFormatting);
-        if (text.Contains("\r\n")) xml = xml.ReplaceLineEndings("\r\n");
+        // XmlWriter writes the line breaks of text nodes as Environment.NewLine: restore the file's own line endings.
+        xml = xml.ReplaceLineEndings(text.Contains("\r\n") ? "\r\n" : "\n");
         if (original.AsSpan().StartsWith(Encoding.UTF8.Preamble)) xml = "\uFEFF" + xml;
         changes.Replace(file, created ? [] : original, Encoding.UTF8.GetBytes(xml));
     }
@@ -76,12 +82,12 @@ class ProjectXml
         return (shared || style?.StartsWith(ThisDirectory, StringComparison.OrdinalIgnoreCase) == true ? ThisDirectory : "") + relative;
     }
 
-    static string Indent(XElement element) =>
+    public static string Indent(XElement element) =>
         element.PreviousNode is XText space && string.IsNullOrWhiteSpace(space.Value)
             ? space.Value[(space.Value.LastIndexOf('\n') + 1)..] : "";
 
     // Adds a child element on its own line, indented one level deeper than its parent.
-    static XElement AddChild(XElement parent, XElement child)
+    public static XElement AddChild(XElement parent, XElement child)
     {
         var indent = Indent(parent);
         if (parent.LastNode is XText last && string.IsNullOrWhiteSpace(last.Value))
@@ -92,7 +98,7 @@ class ProjectXml
     }
 
     // Removes an element with its indentation, then its parent group when it became empty (labeled groups are kept).
-    static void Detach(XElement element)
+    public static void Detach(XElement element)
     {
         if (element.PreviousNode is XText space && string.IsNullOrWhiteSpace(space.Value)) space.Remove();
         var parent = element.Parent;
@@ -105,7 +111,7 @@ class ProjectXml
     }
 
     // Inserts a new group after `after`, before `before`, or at the end of the project.
-    XElement Group(string name, XElement? after = null, XElement? before = null, string? condition = null, string? label = null)
+    public XElement Group(string name, XElement? after = null, XElement? before = null, string? condition = null, string? label = null)
     {
         var group = new XElement(ns + name);
         if (condition != null) group.Add(new XAttribute("Condition", condition));
@@ -121,6 +127,38 @@ class ProjectXml
     XElement ItemGroupFor(string type) =>
         root.Elements(ns + "ItemGroup").LastOrDefault(g => g.Attribute("Condition") == null && g.Attribute("Label") == null &&
             g.Elements().Any() && g.Elements().All(e => e.Name.LocalName == type)) ?? Group("ItemGroup");
+
+    IEnumerable<XElement> SharedImportElements() => root.Descendants(ns + "Import")
+        .Where(e => e.Attribute("Label")?.Value == "Shared" && e.Attribute("Project") != null).ToList();
+
+    // Full paths of the shared projects (.projitems, .vcxitems) imported with <Import Project="..." Label="Shared" />.
+    public IEnumerable<string> SharedImports() => SharedImportElements()
+        .Select(e => Solution.Resolve(directory, e.Attribute("Project")!.Value.Replace(ThisDirectory, "", StringComparison.OrdinalIgnoreCase)));
+
+    // Adds a shared project import where Visual Studio does: in the C++ "Shared" import group, after the last shared
+    // import, before the language targets of classic projects, or at the end of the project.
+    public void AddSharedImport(string path)
+    {
+        var import = new XElement(ns + "Import", new XAttribute("Project", Path.GetRelativePath(directory, path)), new XAttribute("Label", "Shared"));
+        static bool Targets(XElement e) => e.Attribute("Project")?.Value is { } value &&
+            new[] { "Microsoft.CSharp.targets", "Microsoft.VisualBasic.targets", "Microsoft.FSharp.targets" }
+                .Any(t => value.EndsWith(t, StringComparison.OrdinalIgnoreCase));
+        if (root.Elements(ns + "ImportGroup").FirstOrDefault(g => g.Attribute("Label")?.Value == "Shared") is { } group) AddChild(group, import);
+        else if (SharedImportElements().LastOrDefault() is { } last) last.AddAfterSelf("\n" + Indent(last), import);
+        else if (root.Elements(ns + "Import").FirstOrDefault(Targets) is { } targets) targets.AddBeforeSelf(import, "\n" + Indent(targets));
+        else if (root.LastNode is XText space && string.IsNullOrWhiteSpace(space.Value)) space.AddBeforeSelf("\n  ", import);
+        else root.Add("\n  ", import, "\n");
+    }
+
+    // Removes the shared import of `path`; false when the project does not import it.
+    public bool RemoveSharedImport(string path)
+    {
+        var element = SharedImportElements().FirstOrDefault(e => Solution.Paths.Equals(
+            Solution.Resolve(directory, e.Attribute("Project")!.Value.Replace(ThisDirectory, "", StringComparison.OrdinalIgnoreCase)), path));
+        if (element == null) return false;
+        Detach(element);
+        return true;
+    }
 
     public void Append(string type, string operation, string path, Guid? projectId = null,
         IDictionary<string, string>? metadata = null, string? condition = null)
@@ -161,7 +199,10 @@ class ProjectXml
     IEnumerable<XElement> Items(Func<string, bool> types) =>
         root.Elements(ns + "ItemGroup").Elements().Where(e => types(e.Name.LocalName));
 
-    static bool IsFileType(string name) => Evaluation.FileTypes.Contains(name);
+    // File item types: the known ones and the custom ones declared by this project (AvailableItemName).
+    bool IsFileType(string name) => Evaluation.FileTypes.Contains(name) ||
+        Items(n => n == "AvailableItemName").Any(e => (e.Attribute("Include")?.Value ?? "").Split(';', StringSplitOptions.TrimEntries)
+            .Contains(name, StringComparer.OrdinalIgnoreCase));
 
     // Rewrites literal Include/Remove/Update paths through `map`. Computed values (wildcards, properties) cannot be
     // updated safely: the edit is refused when one may refer to the moved path (any project reference, or a file value
@@ -274,7 +315,7 @@ class ProjectXml
     }
 
     // Compares MSBuild conditions ignoring whitespace, quote style and case.
-    static bool Same(string? a, string? b)
+    public static bool Same(string? a, string? b)
     {
         static string Normalize(string? value) => new string((value ?? "").Where(c => !char.IsWhiteSpace(c)).ToArray())
             .Replace('"', '\'');
@@ -295,7 +336,7 @@ class ProjectXml
     }
 
     // Sets (or removes, when value is null) metadata stored either as an attribute or as a child element with this condition.
-    static void SetValue(XElement target, string name, string? value, string? condition, XNamespace ns)
+    internal static void SetValue(XElement target, string name, string? value, string? condition, XNamespace ns)
     {
         if (condition == null && target.Attribute(name) is { } attribute)
         {
@@ -329,6 +370,27 @@ class ProjectXml
             target = AddChild(Group("ItemGroup"), new XElement(ns + type, new XAttribute("Update", Relative(full))));
         }
         SetValue(target, name, value, condition, ns);
+    }
+
+    // Unconditional items of `type` (e.g. AssemblyAttribute) identified by their literal Include: replaces the metadata of
+    // the item with `metadata`, adds the item when missing, or removes it when `metadata` is null.
+    public void SetIncludeItem(string type, string include, IReadOnlyDictionary<string, string>? metadata)
+    {
+        var items = Items(n => n == type).Where(e => e.Attribute("Include")?.Value == include &&
+            e.Attribute("Condition") == null && e.Parent?.Attribute("Condition") == null).ToList();
+        if (metadata == null)
+        {
+            items.ForEach(Detach);
+            return;
+        }
+        if (items.Count == 0)
+        {
+            AppendReference(type, include, new Dictionary<string, string>(metadata));
+            return;
+        }
+        var item = items[^1];
+        foreach (var child in item.Elements().Where(e => !metadata.ContainsKey(e.Name.LocalName)).ToList()) Detach(child);
+        foreach (var (name, value) in metadata) SetValue(item, name, value, null, ns);
     }
 
     XElement? Import(string suffix) => root.Elements(ns + "Import").FirstOrDefault(e =>

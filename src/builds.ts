@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { parseBuildLine } from './core/BuildOutput';
+import { BuildMessage, parseBuildLine } from './core/BuildOutput';
 import { debugConfiguration, debuggerExtension, defaultLaunchSettings, launchPlan, launchSettingsPath, LaunchProfile, readProfiles, supportedProfile } from './core/Launch';
 import { build, Configuration, evaluateProject, Settings, StartupEntry, Target } from './core/SolutionParser';
 import { configurationLabel, isUnloaded, same, SolutionExplorer, SolutionNode } from './views/SolutionExplorer';
@@ -22,31 +22,57 @@ function profileFor(project: string, settings: Settings): LaunchProfile | undefi
   return profiles.find(p => p.name === name && supportedProfile(p)) ?? profiles.find(supportedProfile);
 }
 
-export function registerBuilds(context: vscode.ExtensionContext, explorer: SolutionExplorer): void {
+/** Build output channel, Problems entries and Cancel Build, shared by solution builds and folder project builds. */
+export interface BuildServices {
+  output: vscode.OutputChannel;
+  diagnostics: vscode.DiagnosticCollection;
+  /** Adds a problem to the Problems panel (once). */
+  add(message: BuildMessage): void;
+  /** Adds the problem printed on a line of build output, if any (MSBuild, MSVC, GCC and Clang formats). */
+  report(line: string, owner: string): void;
+  /** Registers what Cancel Build (drlove.cancelBuild, Ctrl+Break) stops, until disposed. */
+  onCancel(cancel: () => void): vscode.Disposable;
+  /** Builds a solution or one project (with its dependencies) like the Build command: false when cancelled, throws on failure. */
+  build(solution: string, project?: string): Promise<boolean>;
+  /** Fired after each successful Build or Rebuild of a solution or project (test discovery). */
+  onDidBuild: vscode.Event<{ solution: string; project?: string }>;
+}
+
+export type BuildOptions = { projectOnly?: boolean; settings?: Settings; clear?: boolean; binaryLog?: string };
+
+// Build entry point for the feature areas (e.g. diagnostics: Build with Binary Log), set by registerBuilds.
+export let buildRunner: ((solution: string, project: string | undefined, target: Target, options?: BuildOptions) => Promise<boolean>) | undefined;
+
+export function registerBuilds(context: vscode.ExtensionContext, explorer: SolutionExplorer): BuildServices {
   const r = (name: string, handler: Parameters<typeof register>[3], exclusive = true) => register(context, explorer, name, handler, exclusive);
   const output = vscode.window.createOutputChannel('Dr.Love — Build');
   const diagnostics = vscode.languages.createDiagnosticCollection('drlove');
   let running: AbortController | undefined;
-  context.subscriptions.push(output, diagnostics, { dispose: () => running?.abort() });
+  const cancellers = new Set<() => void>();
+  const built = new vscode.EventEmitter<{ solution: string; project?: string }>();
+  context.subscriptions.push(output, diagnostics, built, { dispose: () => running?.abort() });
 
-  const report = (line: string, owner: string) => {
-    const message = parseBuildLine(line, owner);
-    if (!message) return;
+  const add = (message: BuildMessage) => {
     const uri = vscode.Uri.file(message.file);
     const position = new vscode.Position(message.line, message.column);
     const entry = new vscode.Diagnostic(new vscode.Range(position, position.translate(0, 1)), message.message,
       message.severity === 'warning' ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error);
-    entry.code = message.code;
+    if (message.code) entry.code = message.code;
     entry.source = 'Dr.Love';
     const existing = diagnostics.get(uri) ?? [];
     if (!existing.some(d => d.message === entry.message && d.range.isEqual(entry.range) && d.code === entry.code))
       diagnostics.set(uri, [...existing, entry]);
   };
+  const report = (line: string, owner: string) => {
+    const message = parseBuildLine(line, owner);
+    if (message) add(message);
+  };
 
   // Builds the solution or one project with Visual Studio's output conventions. Returns false when cancelled
   // (or a file was not approved), true on success; throws on failure. Errors and warnings go to the Problems panel.
+  // `binaryLog` records the build in that MSBuild binary log (-bl).
   const runBuild = async (solution: string, project: string | undefined, target: Target,
-    options: { projectOnly?: boolean; settings?: Settings; clear?: boolean } = {}): Promise<boolean> => {
+    options: BuildOptions = {}): Promise<boolean> => {
     const settings = options.settings ?? explorer.settings(solution);
     if (!await explorer.approve(solution)) return false;
     const info = await explorer.info(solution);
@@ -79,7 +105,7 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
           return await build(solution, project, target, settings, line => {
             output.appendLine(line);
             report(line, scope);
-          }, controller.signal, options.projectOnly);
+          }, controller.signal, options.projectOnly, options.binaryLog ? { binaryLog: options.binaryLog } : undefined);
         } finally { subscription.dispose(); }
       });
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
@@ -92,12 +118,14 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
         throw new Error(l10n.t('{0} failed. See the Problems and Output panels.', label));
       }
       output.appendLine(`========== ${l10n.t('Succeeded ({0} s)', seconds)} ==========`);
+      if (target === 'Build' || target === 'Rebuild') built.fire({ solution, project });
       return true;
     } finally {
       running = undefined;
       await explorer.setBuilding(false);
     }
   };
+  buildRunner = runBuild;
 
   const scopeOf = async (node: SolutionNode | undefined) => {
     if (node && !['solution', 'project'].includes(node.kind)) throw new Error(l10n.t('Select a solution or a project.'));
@@ -127,7 +155,10 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
   r('cleanSolution', async () => {
     await runBuild(await currentSolution(explorer), undefined, 'Clean');
   });
-  context.subscriptions.push(vscode.commands.registerCommand('drlove.cancelBuild', () => running?.abort()));
+  context.subscriptions.push(vscode.commands.registerCommand('drlove.cancelBuild', () => {
+    running?.abort();
+    for (const cancel of cancellers) cancel();
+  }));
 
   // Builds the solution once per configuration (Batch Build). Returns false when cancelled; throws when some failed.
   const batch = async (solution: string, configurations: Configuration[], target: Target): Promise<boolean> => {
@@ -308,4 +339,14 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
     }
     await vscode.window.showTextDocument(vscode.Uri.file(file));
   });
+
+  return {
+    output, diagnostics, add, report,
+    onCancel: cancel => {
+      cancellers.add(cancel);
+      return new vscode.Disposable(() => cancellers.delete(cancel));
+    },
+    build: (solution, project) => runBuild(solution, project, 'Build'),
+    onDidBuild: built.event
+  };
 }

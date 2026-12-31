@@ -1,0 +1,25 @@
+/* Source Generators: tree of assemblies, generators and generated files (theme colors only). */
+.source-generators .header h1 { font-size: 1.1em; }
+.source-generators .tree { padding: 4px 0; }
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--row-height);
+  padding: 0 14px;
+  cursor: default;
+  white-space: nowrap;
+  outline: none;
+}
+.tree-row:hover { background: var(--hover); }
+.tree-row.selected { background: var(--selection); color: var(--selection-foreground); }
+.tree-row:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.tree-row.level-1 { padding-left: 32px; }
+.tree-row.level-2 { padding-left: 52px; }
+.tree-row.message { white-space: pre-wrap; }
+.tree-row .twistie { cursor: pointer; }
+.tree-row .name { overflow: hidden; text-overflow: ellipsis; }
+.tree-row .size { margin-left: auto; padding-left: 12px; }
+.tree-row.selected .hint { color: inherit; opacity: .8; }
+.error-text { color: var(--vscode-errorForeground); }
+.generators-info { padding: 4px 14px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }

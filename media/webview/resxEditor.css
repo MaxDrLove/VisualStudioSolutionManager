@@ -1,0 +1,24 @@
+/* ResX designer: in-place cell editors, resource thumbnails and previews. */
+.resx .header .field .dropdown { min-width: 170px; }
+.resx-strings td { vertical-align: top; padding: 1px 2px; }
+.resx-strings th:first-child { width: 28%; }
+.resx-strings th:nth-child(2) { width: 44%; }
+.resx-strings .textbox { width: 100%; border-color: transparent; background: transparent; }
+.resx-strings .textbox:focus, .resx-strings .textbox:hover { border-color: var(--vscode-input-border, var(--border)); background: var(--vscode-input-background); }
+.resx-strings tr.selected .textbox { color: inherit; }
+.resx-name { display: flex; align-items: center; gap: 4px; }
+.resx-new .textbox { font-style: italic; }
+textarea.cell { resize: vertical; font-family: inherit; min-height: 22px; line-height: 1.35; white-space: pre-wrap; }
+.details textarea.cell { width: 100%; }
+.resx-item { display: flex; align-items: center; gap: 10px; }
+.resx-thumb { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); }
+.resx-thumb img { max-width: 46px; max-height: 46px; image-rendering: auto; }
+.resx-glyph { font-size: 22px; color: var(--muted); }
+.resx-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.resx-item-text .textbox { font-weight: 600; }
+.resx-item-text .meta { text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.resx-title { word-break: break-all; }
+.resx-preview { padding: 8px; border: 1px solid var(--border); display: flex; justify-content: center; }
+.resx-preview img { max-width: 100%; max-height: 320px; }
+.resx-excerpt { margin: 0; padding: 8px; max-height: 260px; overflow: auto; border: 1px solid var(--border); font-family: var(--vscode-editor-font-family); white-space: pre-wrap; }
+dl.properties dt:empty { display: none; }

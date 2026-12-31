@@ -1,0 +1,8 @@
+/* Signing page. */
+.signing-body { padding: 8px 16px; max-width: 760px; }
+.signing-body > .checkbox { margin: 8px 0; }
+.signing-body .field { max-width: 480px; }
+.signing-key { margin-top: 12px; }
+.signing-key .mono { font-family: var(--vscode-editor-font-family, monospace); }
+.signing-key .wrap { word-break: break-all; }
+.signing-key .tag { display: inline-block; margin: 6px 0; }

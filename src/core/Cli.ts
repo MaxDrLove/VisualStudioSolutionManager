@@ -1,4 +1,5 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { l10n } from './l10n';
 
 export interface Result {
@@ -28,6 +29,46 @@ export async function check(file: string, args: string[], cwd: string, timeout?:
     throw new Error(`${file}${args[0] ? ` ${args[0]}` : ''}: ${message || l10n.t('exit code {0}', result.code)}`);
   }
   return result.stdout;
+}
+
+export interface StreamOptions {
+  cwd: string;
+  /** Complete environment of the tool (default: the current process environment). */
+  env?: NodeJS.ProcessEnv;
+  signal?: AbortSignal;
+  /** Called for each line printed on stdout or stderr, as soon as it is printed. */
+  onLine: (line: string) => void;
+}
+
+// Runs a tool and reports its output line by line (builds). Aborting the signal kills the whole process tree
+// (CMake, MSBuild, make and the compilers they started). Resolves with the exit code (-1 when killed); rejects when
+// the tool cannot be started (error.code ENOENT when it does not exist).
+export function stream(file: string, args: string[], options: StreamOptions): Promise<number> {
+  return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) return resolve(-1);
+    const windows = process.platform === 'win32';
+    // Elsewhere the tool leads its own process group, so that the whole group can be stopped.
+    const child = spawn(file, args, { cwd: options.cwd, env: options.env ?? process.env, windowsHide: true, detached: !windows });
+    let killed = false;
+    const kill = () => {
+      killed = true;
+      if (child.pid === undefined) return;
+      if (windows) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }).on('error', () => child.kill());
+      else {
+        try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill(); }
+      }
+    };
+    options.signal?.addEventListener('abort', kill, { once: true });
+    for (const input of [child.stdout, child.stderr]) createInterface({ input, crlfDelay: Infinity }).on('line', options.onLine);
+    child.on('error', error => {
+      options.signal?.removeEventListener('abort', kill);
+      reject(error);
+    });
+    child.on('close', code => {
+      options.signal?.removeEventListener('abort', kill);
+      resolve(killed ? -1 : code ?? -1);
+    });
+  });
 }
 
 // Splits a Windows command line like CommandLineToArgvW.

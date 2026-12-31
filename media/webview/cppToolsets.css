@@ -1,0 +1,5 @@
+/* C++ Toolsets overview. */
+.cpp-toolsets .toolset-instance { margin-bottom: 18px; }
+.cpp-toolsets dd > div { margin-bottom: 2px; }
+.cpp-toolsets ul { margin: 0; padding-left: 18px; }
+.cpp-toolsets .table td.wrap { white-space: normal; }

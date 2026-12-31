@@ -1,0 +1,33 @@
+/* Rule set designer: properties bar, analyzer groups of the rules table, includes and projects (theme colors only). */
+.rule-set .header h1 { font-size: 1.1em; }
+.ruleset-properties { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 6px 14px; border-bottom: 1px solid var(--border); }
+.ruleset-properties .textbox.wide { min-width: 360px; }
+.rule-set .tabs { padding: 0 14px; border-bottom: 1px solid var(--border); }
+.rule-set .table { width: 100%; border-collapse: collapse; }
+.rule-set .group-row td { background: var(--header); padding: 0; }
+.rule-set .table tr.modified td:first-child { font-weight: 600; }
+.rule-set .rule-id { font-family: var(--vscode-editor-font-family); }
+.rule-set td.buttons { display: flex; gap: 6px; justify-content: flex-end; }
+.rule-set .tag { margin-left: 6px; }
+.ruleset-info { padding: 4px 14px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }
+.ruleset-count { padding: 4px 14px; border-top: 1px solid var(--border); }
+.error-text { color: var(--vscode-errorForeground); }
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+.group-toggle:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.group-toggle .hint { font-weight: normal; }
+.rule-help { display: flex; align-items: flex-start; gap: 8px; border-top: 1px solid var(--border); }
+.rule-help .description { flex: 1; border-top: none; }
+.rule-help .button { margin: 6px 10px 0 0; }

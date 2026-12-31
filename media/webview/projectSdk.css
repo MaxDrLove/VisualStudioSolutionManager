@@ -1,0 +1,12 @@
+/* Project SDK Manager (theme colors only). */
+.project-sdk .content { display: flex; flex-direction: column; gap: 18px; }
+.project-sdk .section { gap: 6px; }
+.project-sdk .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.project-sdk .form { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.project-sdk .table td .textbox { width: 100%; min-width: 110px; }
+.project-sdk .path { word-break: break-all; color: var(--muted); }
+.section-title { font-weight: 600; }
+.moniker { font-family: var(--vscode-editor-font-family); }
+.warning-line { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); white-space: pre-wrap; }
+.link { color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
+.link:hover { text-decoration: underline; }

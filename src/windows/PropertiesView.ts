@@ -4,13 +4,14 @@
 // editable and applied immediately; the toolbar opens the Property Pages of projects and solutions.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { invoke } from '../core/SolutionParser';
 import { itemTypes } from '../properties';
 import { applyEdit } from '../ui';
-import { configurationLabel, groups, isUnloaded, same, SolutionExplorer, SolutionNode } from '../views/SolutionExplorer';
+import { configurationLabel, groups, isUnloaded, isWebsite, projectRoot, same, SolutionExplorer, SolutionNode } from '../views/SolutionExplorer';
 import { Window } from './Window';
 import { l10n } from '../core/l10n';
 
-interface Row {
+export interface Row {
   key: string;
   label: string;
   value: string | null;
@@ -26,6 +27,9 @@ interface State {
   pages: boolean;
   categories: { name: string; rows: Row[] }[];
 }
+
+/** Extra read-only categories contributed by feature areas for a node (e.g. project capabilities); failures are ignored. */
+export const propertyProviders: ((node: SolutionNode, explorer: SolutionExplorer) => Promise<{ name: string; rows: Row[] }[]>)[] = [];
 
 const readonly = (key: string, label: string, value: string | null | undefined, description?: string): Row =>
   ({ key, label, value: value ?? '', editor: 'readonly', description });
@@ -86,7 +90,13 @@ export class PropertiesView implements vscode.WebviewViewProvider {
     const empty: State = { name: '', type: '', kind: '', pages: false, categories: [] };
     if (!node) return empty;
     try {
-      return await this.describe(node);
+      const state = await this.describe(node);
+      for (const provider of propertyProviders) {
+        try {
+          state.categories.push(...(await provider(node, this.explorer)).filter(c => c.rows.length));
+        } catch { /* optional categories */ }
+      }
+      return state;
     } catch {
       return empty;
     }
@@ -120,15 +130,25 @@ export class PropertiesView implements vscode.WebviewViewProvider {
         const settings = explorer.settings(node.solution);
         const entry = info.projects.find(p => same(p.path, project.path)) ?? project;
         const startup = (settings.startup ?? []).some(s => same(s.project, project.path));
+        const website = isWebsite(project);
         const rows = [
           readonly('name', l10n.t('(Name)'), node.name, l10n.t('The name of the project.')),
-          readonly('file', l10n.t('Project File'), path.basename(project.path), l10n.t('The name of the file containing build, configuration, and other information about the project.')),
-          readonly('folder', l10n.t('Project Folder'), path.dirname(project.path), l10n.t('The location of the project file.')),
+          website ? readonly('type', l10n.t('Type'), l10n.t('Web Site'), l10n.t('A web site project: a folder without a project file.'))
+            : readonly('file', l10n.t('Project File'), path.basename(project.path), l10n.t('The name of the file containing build, configuration, and other information about the project.')),
+          website ? readonly('fullPath', l10n.t('Full Path'), projectRoot(project), l10n.t('The location of the web site.'))
+            : readonly('folder', l10n.t('Project Folder'), path.dirname(project.path), l10n.t('The location of the project file.')),
           readonly('mapping', l10n.t('Project configuration'), configurationLabel(entry.mapping)),
           readonly('startup', l10n.t('Startup project'), yesNo(startup))
         ];
-        if (node.kind === 'unloaded' || !project.exists || isUnloaded(settings, entry))
-          return state(l10n.t('Project Properties'), [{ name: misc, rows: [...rows, readonly('status', l10n.t('Status'), project.exists ? l10n.t('Unloaded') : l10n.t('Project not found'))] }]);
+        // Unavailable projects show where the solution expects them and why they could not be loaded, like Visual Studio.
+        const failure = project.exists && !isUnloaded(settings, entry) ? explorer.failure(node.solution, project.path) : undefined;
+        if (!project.exists || failure !== undefined)
+          return state(l10n.t('Project Properties'), [{ name: misc, rows: [...rows,
+            readonly('path', l10n.t('Path'), project.path, l10n.t('The location of the project in the solution.')),
+            readonly('status', l10n.t('Status'), failure !== undefined ? l10n.t('Load failed') : l10n.t('Project not found')),
+            readonly('error', l10n.t('Error'), failure ?? l10n.t('The project file was not found: {0}', project.path))] }]);
+        if (node.kind === 'unloaded' || isUnloaded(settings, entry))
+          return state(l10n.t('Project Properties'), [{ name: misc, rows: [...rows, readonly('status', l10n.t('Status'), l10n.t('Unloaded'))] }]);
         const evaluation = await explorer.evaluation(node.solution, project.path);
         const build = [
           readonly('configuration', l10n.t('Configuration'), configurationLabel({ configurationName: evaluation.configuration, platform: evaluation.platform })),
@@ -137,7 +157,12 @@ export class PropertiesView implements vscode.WebviewViewProvider {
           readonly('target', l10n.t('Target path'), evaluation.targetPath, l10n.t('The file produced by the build.')),
           readonly('sdk', l10n.t('SDK-style project'), yesNo(evaluation.sdkStyle))
         ].filter(row => row.value);
-        return state(l10n.t('Project Properties'), [{ name: misc, rows }, { name: l10n.t('Build'), rows: build }], evaluation.engine !== 'folder');
+        // Web sites: the WebsiteProperties section of the solution (virtual path, port, target framework...).
+        const site = website ? await invoke<{ properties: Record<string, string> }>(node.solution,
+          { action: 'solution.websiteProperties', data: { project: project.path } }, settings).catch(() => undefined) : undefined;
+        const siteRows = Object.entries(site?.properties ?? {}).map(([key, value]) => readonly(`site.${key}`, key, value));
+        return state(website ? l10n.t('Web Site Properties') : l10n.t('Project Properties'),
+          [{ name: misc, rows }, { name: l10n.t('Build'), rows: build }, { name: l10n.t('Web Site'), rows: siteRows }], evaluation.engine !== 'folder');
       }
       case 'file': {
         const file = node.file!;
@@ -148,7 +173,7 @@ export class PropertiesView implements vscode.WebviewViewProvider {
         if (!item) return state(l10n.t('File Properties'), []);
         const cpp = evaluation.language === 'cpp';
         const metadata = item.metadata;
-        const types = cpp ? itemTypes.cpp : itemTypes.dotnet;
+        const types = [...cpp ? itemTypes.cpp : itemTypes.dotnet, ...evaluation.itemTypes ?? []];
         const copy = [{ value: null, label: l10n.t('Do not copy') }, { value: 'PreserveNewest', label: l10n.t('Copy if newer') },
           { value: 'Always', label: l10n.t('Copy always') }];
         const copyValue = (value?: string) => !value || value === 'Never' ? null : value;

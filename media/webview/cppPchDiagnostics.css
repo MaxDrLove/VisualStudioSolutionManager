@@ -1,0 +1,7 @@
+/* PCH Diagnostics and C++ module diagnostics (Error List look). */
+.diagnostic { cursor: pointer; }
+.diagnostic:focus-visible td { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.diagnostic.error td:first-child { color: var(--vscode-editorError-foreground); }
+.diagnostic.warning td:first-child { color: var(--vscode-editorWarning-foreground); }
+.diagnostic.info td:first-child { color: var(--vscode-editorInfo-foreground); }
+.table td.wrap { white-space: normal; }

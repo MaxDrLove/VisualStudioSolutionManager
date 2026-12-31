@@ -14,14 +14,14 @@ export function registerWindows(context: vscode.ExtensionContext, explorer: Solu
   initWindows(context);
   const properties = new PropertiesView(explorer);
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(PropertiesView.id, properties, { webviewOptions: { retainContextWhenHidden: true } }));
-  view.onDidChangeSelection(event => properties.select(event.selection[0]), undefined, context.subscriptions);
+  explorer.onDidChangeSelection(selection => properties.select(selection[0]), undefined, context.subscriptions);
 
   const r = (name: string, handler: Parameters<typeof register>[3]) => register(context, explorer, name, handler, false);
   // F4: Properties window for the selected item.
-  r('showProperties', node => properties.show(node ?? view.selection[0]));
+  r('showProperties', node => properties.show(node ?? explorer.selection[0]));
   // Property Pages of a project, or of the solution (Startup Project, Project Dependencies, Configuration).
   r('propertyPages', async node => {
-    const target = node ?? view.selection[0];
+    const target = node ?? explorer.selection[0];
     if (target?.kind === 'project') await openPropertyPages(explorer, target.solution, target.project!.path, target.name);
     else if (target?.kind === 'solution' || !target) {
       const solution = target?.solution ?? explorer.current;

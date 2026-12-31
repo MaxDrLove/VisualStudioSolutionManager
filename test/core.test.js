@@ -5,7 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { fixture, buildFixture } = require('./fixture');
 const {
-  parseSolution, evaluateProject, evaluateProperties, editSolution, build, configurationTable, buildOrder, createCppProject, shutdown
+  parseSolution, evaluateProject, evaluateProperties, editSolution, build, configurationTable, buildOrder, createCppProject, invoke, shutdown
 } = require('../out/core/SolutionParser');
 
 test.after(shutdown);
@@ -178,6 +178,37 @@ test('Visual C++: native evaluation, filters and rename', { skip: process.platfo
   const solutionCode = await build(solution, undefined, 'Rebuild', {}, line => lines.push(line), new AbortController().signal);
   assert.equal(solutionCode, 0, lines.join('\n'));
   assert.ok(fs.existsSync(after.targetPath));
+});
+
+// Project Compatibility Checker facts: a C++ project using MFC and ATL (default toolset of Visual Studio MSBuild) lists
+// the libraries whose key file is missing from the toolset (MSB8041); a project without them lists none.
+test('Compatibility facts: MFC and ATL libraries of the C++ toolset', { skip: process.platform !== 'win32' }, async t => {
+  const { solution, file, write, cleanup } = fixture('slnx');
+  t.after(cleanup);
+  write('Demo.slnx', `<Solution><Configurations><Platform Name="x64" /></Configurations>
+    <Project Path="Mfc/Mfc.vcxproj" /><Project Path="Plain/Plain.vcxproj" /></Solution>`);
+  const vcxproj = (guid, libraries) => `<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <ItemGroup Label="ProjectConfigurations">
+      <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    </ItemGroup>
+    <PropertyGroup Label="Globals"><ProjectGuid>{${guid}}</ProjectGuid><WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion></PropertyGroup>
+    <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.Default.props" />
+    <PropertyGroup Label="Configuration"><ConfigurationType>Application</ConfigurationType><PlatformToolset>$(DefaultPlatformToolset)</PlatformToolset>${libraries}</PropertyGroup>
+    <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.props" />
+    <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.targets" />
+  </Project>`;
+  write('Mfc/Mfc.vcxproj', vcxproj('6C1B1D5E-0F4A-4E83-9E2B-1A7F0C9D3B21', '<UseOfMfc>Dynamic</UseOfMfc><UseOfAtl>Static</UseOfAtl>'));
+  write('Plain/Plain.vcxproj', vcxproj('9A4E2C7B-5D3F-4B1A-8C6E-2F0D9B7A1E53', ''));
+  const facts = await invoke(solution, { action: 'compatibilityFacts' });
+  const mfc = facts.projects.find(p => p.path === file('Mfc', 'Mfc.vcxproj'));
+  const plain = facts.projects.find(p => p.path === file('Plain', 'Plain.vcxproj'));
+  assert.equal(mfc.error, null);
+  const { VCToolsInstallDir: tools, MFC_KeyFile: mfcKey, ATL_KeyFile: atlKey } = mfc.properties;
+  assert.ok(fs.existsSync(tools), `VCToolsInstallDir: ${tools}`);
+  assert.equal(mfcKey.toLowerCase(), path.join(tools, 'atlmfc', 'lib', 'x64', 'mfcs140.lib').toLowerCase());
+  assert.equal(atlKey.toLowerCase(), path.join(tools, 'atlmfc', 'lib', 'x64', 'atls.lib').toLowerCase());
+  assert.deepEqual(mfc.missingLibraries, [...fs.existsSync(mfcKey) ? [] : ['MFC'], ...fs.existsSync(atlKey) ? [] : ['ATL']]);
+  assert.deepEqual(plain.missingLibraries, []);
 });
 
 const release = { active: { configurationName: 'Release', platform: 'x64' } };
@@ -430,6 +461,13 @@ test('Visual C++: project generation, filters, per-configuration properties and 
   assert.ok(scoped.properties.IncludePath);
   const release = await evaluateProperties(solution, project, {}, [], { configurationName: 'Release', platform: 'x64' });
   assert.notEqual(release.definitions.ClCompile.LanguageStandard, 'stdcpp17');
+  // C/C++ > Advanced settings read by the IntelliSense provider (Compile As, forced includes), on Release only.
+  const releaseScope = { configurationName: 'Release', platform: 'x64' };
+  await edit({ action: 'setProperty', kind: 'ClCompile', property: 'CompileAs', value: 'CompileAsCpp', scope: releaseScope });
+  await edit({ action: 'setProperty', kind: 'ClCompile', property: 'ForcedIncludeFiles', value: 'forced.h', scope: releaseScope });
+  const advanced = (await evaluateProperties(solution, project, {}, [], releaseScope)).definitions.ClCompile;
+  assert.equal(advanced.CompileAs, 'CompileAsCpp');
+  assert.equal(advanced.ForcedIncludeFiles, 'forced.h');
   const broken = file('Native', 'extra.cpp');
   await edit({ action: 'createFile', file: broken, value: 'int broken(', folder: 'Source Files' });
   await edit({ action: 'excludeFromConfiguration', files: [broken], scope: debug, flag: true });

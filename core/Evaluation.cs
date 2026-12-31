@@ -37,6 +37,8 @@ class Evaluation
     public List<Issue> Issues { get; set; } = [];
     public string? Vcpkg { get; set; }
     public List<string> VcpkgDependencies { get; set; } = [];
+    // Custom item types declared by the project (<AvailableItemName Include="X" />): extra Build Actions.
+    public string[] ItemTypes { get; set; } = [];
 
     public static readonly string[] FileTypes = [
         "Compile", "Content", "None", "EmbeddedResource", "Resource", "Page", "ApplicationDefinition",
@@ -76,7 +78,7 @@ class Evaluation
         ["ClCompile"] = ["WarningLevel", "TreatWarningAsError", "SDLCheck", "ConformanceMode", "LanguageStandard",
             "LanguageStandard_C", "PreprocessorDefinitions", "AdditionalIncludeDirectories", "Optimization", "RuntimeLibrary",
             "PrecompiledHeader", "PrecompiledHeaderFile", "MultiProcessorCompilation", "AdditionalOptions",
-            "DebugInformationFormat", "FunctionLevelLinking", "IntrinsicFunctions"],
+            "DebugInformationFormat", "FunctionLevelLinking", "IntrinsicFunctions", "CompileAs", "ForcedIncludeFiles"],
         ["Link"] = ["SubSystem", "AdditionalDependencies", "AdditionalLibraryDirectories", "GenerateDebugInformation",
             "EnableCOMDATFolding", "OptimizeReferences", "AdditionalOptions"],
         ["Lib"] = ["AdditionalDependencies", "AdditionalLibraryDirectories", "AdditionalOptions"]
@@ -283,7 +285,7 @@ class Evaluation
 
     // Out-of-process evaluation with -getProperty/-getItem. For C++ projects, probe.targets is imported after
     // Microsoft.Cpp.targets to expose the item definitions (compiler and linker settings) as items.
-    static async Task<RawEvaluation> Cli(string file, Dictionary<string, string> globals, bool nativeEngine,
+    internal static async Task<RawEvaluation> Cli(string file, Dictionary<string, string> globals, bool nativeEngine,
         string[] properties, string[] items)
     {
         var start = new ProcessStartInfo(nativeEngine ? await NativeMsBuildFor(file) : Environment.ProcessPath!)
@@ -374,17 +376,39 @@ class Evaluation
     }
 
     // Read-only fallback for projects that cannot be evaluated: lists the folder contents with a warning.
+    // Web sites (the project is a folder) list their subfolders too, so empty folders are shown, without the warning.
     static Evaluation FolderView(string location, string reason)
     {
-        var directory = Directory.Exists(location) ? location : Path.GetDirectoryName(location)!;
+        var website = Directory.Exists(location);
+        var directory = website ? location : Path.GetDirectoryName(location)!;
         var evaluation = new Evaluation { Engine = "folder", Language = LanguageOf(location) };
         foreach (var file in Disk(directory, 5000))
         {
             if (Solution.Paths.Equals(file, location)) continue;
             evaluation.Files.Add(new(file, Path.GetRelativePath(directory, file).Replace('\\', '/'), "None", true, false, []));
         }
+        if (website)
+        {
+            foreach (var folder in Folders(directory))
+                evaluation.Files.Add(new(folder, Path.GetRelativePath(directory, folder).Replace('\\', '/'), "Folder", true, false, []));
+            return evaluation;
+        }
         evaluation.Issues.Add(new("warning", reason, location));
         return evaluation;
+    }
+
+    // Subfolders listed by Disk (the same skipped folders).
+    static IEnumerable<string> Folders(string directory)
+    {
+        string[] folders;
+        try { folders = Directory.GetDirectories(directory); }
+        catch (UnauthorizedAccessException) { return []; }
+        return folders.Where(folder =>
+        {
+            var name = Path.GetFileName(folder);
+            return !Skipped.Contains(name) && !name.StartsWith('.') &&
+                (new DirectoryInfo(folder).Attributes & (FileAttributes.Hidden | FileAttributes.ReparsePoint)) == 0;
+        }).SelectMany(folder => Folders(folder).Prepend(folder)).Take(5000);
     }
 
     // .projitems file imported by a shared project (.shproj); it holds the shared items.
@@ -400,6 +424,25 @@ class Evaluation
     // File whose items are edited for a project: the .projitems file for shared projects, the project itself otherwise.
     public static string EditTarget(string project) =>
         LanguageOf(project) == "shared" ? Shared(project) : project;
+
+    // Custom item types declared literally in a project file (<AvailableItemName Include="X" />), the known ones excepted.
+    public static string[] DeclaredItemTypes(string file)
+    {
+        try
+        {
+            return XDocument.Load(file).Root!.Elements().Where(e => e.Name.LocalName == "ItemGroup").Elements()
+                .Where(e => e.Name.LocalName == "AvailableItemName")
+                .SelectMany(e => Values(e.Attribute("Include")?.Value))
+                .Where(name => IsItemTypeName(name) && !FileTypes.Contains(name, StringComparer.OrdinalIgnoreCase) &&
+                    !ReferenceTypes.Contains(name, StringComparer.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+        catch (Exception) { return []; }
+    }
+
+    // MSBuild item type names: a letter or underscore, then letters, digits, underscores or hyphens.
+    public static bool IsItemTypeName(string name) =>
+        name.Length > 0 && (char.IsAsciiLetter(name[0]) || name[0] == '_') && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
 
     // Evaluates a project for the active (or given) configuration and target framework: files with their logical
     // location (link, C++ filter), references, packages, properties, C++ item definitions and issues.
@@ -417,7 +460,8 @@ class Evaluation
         string[] properties = [.. BaseProperties, .. language == "cpp" ? CppProperties : DotnetProperties,
             .. extra == null ? [] : extra.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
         properties = properties.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        string[] items = [.. FileTypes, .. ReferenceTypes, .. language == "cpp" ? DefinitionMetadata.Keys.ToArray() : []];
+        var declared = DeclaredItemTypes(target);
+        string[] items = [.. FileTypes, .. ReferenceTypes, .. declared, .. language == "cpp" ? DefinitionMetadata.Keys.ToArray() : []];
         var globals = Evaluation.Globals(solution, project, configuration: configuration);
         RawEvaluation raw;
         string engine;
@@ -446,7 +490,8 @@ class Evaluation
             TargetFrameworks = frameworks, TargetPath = Value("TargetPath"), Engine = engine, Language = language,
             SdkStyle = language != "shared" && IsSdkStyle(file),
             Executable = language == "cpp" ? Value("ConfigurationType") == "Application"
-                : Value("OutputType").ToLowerInvariant() is "exe" or "winexe"
+                : Value("OutputType").ToLowerInvariant() is "exe" or "winexe",
+            ItemTypes = declared
         };
         foreach (var name in properties) evaluation.Properties[name] = Value(name);
         var choices = new List<ConfigurationPair>();

@@ -363,7 +363,8 @@ class Solution(string path, byte[] source, SolutionModel model, Settings? settin
                 supported = Supported(p.FilePath), exists = Path.Exists(FullPath(p)),
                 filtered = filter == null || filter.Contains(FullPath(p)),
                 mapping = ResolveConfiguration(p), build, deploy,
-                dependencies = (p.Dependencies ?? []).Select(FullPath)
+                dependencies = (p.Dependencies ?? []).Select(FullPath),
+                website = p.TypeId == SolutionFeatures.WebsiteType
             };
         })
     };

@@ -1,0 +1,29 @@
+/* C++ windows: tree rows (Property Manager, Filters editor), diagnostics and module views (theme colors only). */
+.cpp-tree { padding: 4px 0; }
+.pm-row, .tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  min-height: var(--row-height, 22px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pm-row:hover, .tree-row:hover { background: var(--hover); }
+.pm-row.selected, .tree-row.selected { background: var(--selection); color: var(--selection-foreground); }
+.pm-row:focus-visible, .tree-row:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.pm-row.missing, .tree-row.missing { color: var(--vscode-errorForeground); }
+.pm-row.hint { cursor: default; }
+.pm-config .name { font-weight: 600; }
+.pm-icon { width: 14px; text-align: center; color: var(--muted); }
+.pm-indent, .tree-indent { display: inline-block; flex: none; }
+[data-depth="1"] { width: 18px; }
+[data-depth="2"] { width: 36px; }
+[data-depth="3"] { width: 54px; }
+[data-depth="4"] { width: 72px; }
+[data-depth="5"] { width: 90px; }
+[data-depth="6"] { width: 108px; }
+[data-depth="7"] { width: 126px; }
+.pm-nested { flex-wrap: wrap; color: var(--muted); cursor: default; }
+.pm-nested > .pm-nested { flex-basis: 100%; padding-left: 0; }
+.details ul { margin: 0; padding-left: 18px; }

@@ -28,6 +28,9 @@ exports.run = async () => {
   const missing = await child(await child(undefined, 'Second.slnx'), 'Missing');
   const kind = node => node.contextValue.split(' ')[0];
   assert.equal(kind(missing), 'unloaded');
+  // Project tooltips name the detected technology, like the project type Visual Studio shows.
+  assert.equal(project.tooltip, `${path.join(root.fsPath, 'Lib', 'Lib.csproj')}\nC# (.NET SDK) · Microsoft.NET.Sdk`);
+  assert.match(missing.tooltip, /Missing\.csproj/);
   const invalid = await explorer.getChildren(await child(undefined, 'Invalid.slnx'));
   assert.equal(kind(invalid[0]), 'error');
   const solution = await child(undefined, 'Demo.slnx');

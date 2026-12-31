@@ -1,0 +1,5 @@
+/* Retarget Projects dialog. */
+.cpp-retarget .retarget-fields { flex-direction: row; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-bottom: 14px; }
+.cpp-retarget .retarget-fields .dropdown { min-width: 260px; }
+.cpp-retarget .rt-tag { margin-left: 6px; }
+.cpp-retarget .footer-left > span { display: flex; gap: 8px; }

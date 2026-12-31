@@ -1,0 +1,7 @@
+/* Project Overview (theme colors only). */
+.project-overview .overview { display: flex; flex-direction: column; gap: 14px; }
+.project-overview .columns { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.project-overview .columns > .section { flex: 1; min-width: 280px; }
+.project-overview .capabilities { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.project-overview .name { font-weight: 600; white-space: nowrap; }
+.project-overview dl.properties dd { word-break: break-all; }

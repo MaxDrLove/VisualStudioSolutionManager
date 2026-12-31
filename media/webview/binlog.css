@@ -1,0 +1,87 @@
+/* MSBuild Structured Log Viewer: summary bar, tree rows and details (theme colors only). */
+.binlog .split > .list { flex: 3; display: flex; flex-direction: column; }
+.binlog .split > .details { flex: 2; }
+.binlog .header .textbox.search { min-width: 280px; }
+.section-title { font-weight: 600; margin-top: 6px; }
+.clickable { cursor: pointer; }
+.error-text { color: var(--vscode-errorForeground); }
+.wrap { white-space: pre-wrap; word-break: break-word; }
+.link { color: var(--vscode-textLink-foreground); text-decoration: none; word-break: break-all; }
+.link:hover { text-decoration: underline; }
+.tag.success { background: var(--vscode-testing-iconPassed, var(--vscode-button-background)); color: var(--vscode-editor-background); }
+.log-summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 14px; border-bottom: 1px solid var(--border); }
+.counter { background: none; border: 1px solid var(--border); border-radius: 3px; color: inherit; padding: 1px 8px; cursor: pointer; font: inherit; }
+.counter:disabled { opacity: .6; cursor: default; }
+.counter.error .counter-value { color: var(--vscode-editorError-foreground); font-weight: 600; }
+.counter.warning .counter-value { color: var(--vscode-editorWarning-foreground); font-weight: 600; }
+.log-tree, .log-results { flex: 1; overflow: auto; min-height: 0; outline: none; font-size: .95em; }
+.log-tree:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.log-row { display: flex; align-items: center; gap: 6px; padding-top: 1px; padding-bottom: 1px; padding-right: 8px; white-space: nowrap; cursor: default; }
+.log-row:hover { background: var(--hover); }
+.log-row.selected { background: var(--selection); color: var(--selection-foreground); }
+.log-row.selected .hint { color: inherit; opacity: .8; }
+.log-row .twistie { flex: none; }
+.log-row .log-text { overflow: hidden; text-overflow: ellipsis; }
+.log-row .log-detail { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.log-row .duration { flex: none; }
+.log-row .code { font-weight: 600; }
+.log-row.kind-project .log-text, .log-row.kind-target .log-text, .log-row.kind-folder .log-text { font-weight: 600; }
+.log-row.kind-error .log-text, .log-row.failed > .kind-icon { color: var(--vscode-editorError-foreground); }
+.log-row.kind-warning .log-text { color: var(--vscode-editorWarning-foreground); }
+.log-row.selected.kind-error .log-text, .log-row.selected.kind-warning .log-text { color: inherit; }
+.log-row.kind-skipped, .log-row.kind-message .log-text { opacity: .9; }
+.log-row.result { padding-left: 8px; }
+.kind-icon { flex: none; width: 14px; text-align: center; color: var(--muted); }
+.kind-icon.error { color: var(--vscode-editorError-foreground); }
+.kind-icon.warning { color: var(--vscode-editorWarning-foreground); }
+.kind-icon.project { color: var(--vscode-symbolIcon-classForeground, var(--muted)); }
+.kind-icon.target { color: var(--vscode-symbolIcon-methodForeground, var(--muted)); }
+.kind-icon.task { color: var(--vscode-symbolIcon-functionForeground, var(--muted)); }
+.breadcrumbs { word-break: break-word; }
+pre.message { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: var(--vscode-editor-font-family); user-select: text; }
+.table.pairs { width: 100%; }
+.table.pairs td.name { white-space: nowrap; font-weight: 600; vertical-align: top; }
+.items { display: flex; flex-direction: column; gap: 4px; }
+.item-include { font-weight: 600; word-break: break-all; }
+.item-metadata { padding-left: 16px; word-break: break-all; }
+.log-row.depth-0 { padding-left: 4px; }
+.log-row.depth-1 { padding-left: 20px; }
+.log-row.depth-2 { padding-left: 36px; }
+.log-row.depth-3 { padding-left: 52px; }
+.log-row.depth-4 { padding-left: 68px; }
+.log-row.depth-5 { padding-left: 84px; }
+.log-row.depth-6 { padding-left: 100px; }
+.log-row.depth-7 { padding-left: 116px; }
+.log-row.depth-8 { padding-left: 132px; }
+.log-row.depth-9 { padding-left: 148px; }
+.log-row.depth-10 { padding-left: 164px; }
+.log-row.depth-11 { padding-left: 180px; }
+.log-row.depth-12 { padding-left: 196px; }
+.log-row.depth-13 { padding-left: 212px; }
+.log-row.depth-14 { padding-left: 228px; }
+.log-row.depth-15 { padding-left: 244px; }
+.log-row.depth-16 { padding-left: 260px; }
+.log-row.depth-17 { padding-left: 276px; }
+.log-row.depth-18 { padding-left: 292px; }
+.log-row.depth-19 { padding-left: 308px; }
+.log-row.depth-20 { padding-left: 324px; }
+.log-row.depth-21 { padding-left: 340px; }
+.log-row.depth-22 { padding-left: 356px; }
+.log-row.depth-23 { padding-left: 372px; }
+.log-row.depth-24 { padding-left: 388px; }
+.log-row.depth-25 { padding-left: 404px; }
+.log-row.depth-26 { padding-left: 420px; }
+.log-row.depth-27 { padding-left: 436px; }
+.log-row.depth-28 { padding-left: 452px; }
+.log-row.depth-29 { padding-left: 468px; }
+.log-row.depth-30 { padding-left: 484px; }
+.log-row.depth-31 { padding-left: 500px; }
+.log-row.depth-32 { padding-left: 516px; }
+.log-row.depth-33 { padding-left: 532px; }
+.log-row.depth-34 { padding-left: 548px; }
+.log-row.depth-35 { padding-left: 564px; }
+.log-row.depth-36 { padding-left: 580px; }
+.log-row.depth-37 { padding-left: 596px; }
+.log-row.depth-38 { padding-left: 612px; }
+.log-row.depth-39 { padding-left: 628px; }
+.log-row.depth-40 { padding-left: 644px; }

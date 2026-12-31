@@ -1,0 +1,53 @@
+/* Resource script designer. */
+.rc .split { flex: 1; min-height: 0; }
+.rc-list-pane { min-width: 220px; max-width: 320px; overflow: auto; }
+.rc-folder { display: flex; align-items: center; gap: 4px; padding: 2px 6px; cursor: pointer; font-weight: 600; }
+.rc-folder .twistie { width: 12px; }
+.rc-item { padding-left: 22px; cursor: pointer; }
+.rc-conditional { opacity: 0.75; font-style: italic; }
+.rc-details { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.rc-head { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--vscode-panel-border, transparent); }
+.rc-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 10px; }
+.rc-editor.scroll { display: block; overflow: auto; }
+.rc-editor h2 { font-size: 1.05em; margin: 10px 0 6px; }
+.rc-strings td, .rc-version td { padding: 1px 2px; }
+.rc-strings th:first-child { width: 28%; }
+.rc-strings th:nth-child(2) { width: 90px; }
+.rc-strings td:last-child { display: flex; gap: 2px; }
+.rc-strings .textbox, .rc-version .textbox { width: 100%; border-color: transparent; background: transparent; }
+.rc-strings .textbox:focus, .rc-strings .textbox:hover, .rc-version .textbox:focus, .rc-version .textbox:hover {
+  border-color: var(--vscode-input-border, var(--border));
+  background: var(--vscode-input-background);
+}
+.rc-version td:first-child { width: 30%; font-family: var(--vscode-editor-font-family, monospace); }
+.rc-link { background: none; border: none; color: var(--vscode-textLink-foreground); cursor: pointer; padding: 0 4px; }
+.rc-banner { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--vscode-inputValidation-warningBackground, transparent);
+  border: 1px solid var(--vscode-inputValidation-warningBorder, transparent); }
+.rc-preview { padding: 12px; }
+.rc-preview img { image-rendering: pixelated; min-width: 32px; min-height: 32px; max-width: 100%;
+  background: repeating-conic-gradient(#8884 0% 25%, transparent 0% 50%) 50% / 16px 16px; }
+.rc-text-block { white-space: pre-wrap; font-family: var(--vscode-editor-font-family, monospace); }
+.rc-dialog-host { padding: 12px; overflow: auto; }
+.rc-dialog { display: inline-block; border: 1px solid var(--vscode-widget-border, #888); background: #f0f0f0; color: #000;
+  font: 12px "Segoe UI", "MS Shell Dlg", sans-serif; box-shadow: 0 2px 8px #0004; }
+.rc-dialog-title { background: #fff; padding: 4px 8px; border-bottom: 1px solid #ccc; min-height: 16px; }
+.rc-dialog-client { position: relative; overflow: hidden; }
+.rc-c { position: absolute; box-sizing: border-box; overflow: hidden; white-space: nowrap; font-size: 11px; }
+.rc-button { border: 1px solid #adadad; background: #e1e1e1; display: flex; align-items: center; justify-content: center; }
+.rc-default { border-color: #0078d7; }
+.rc-text { white-space: normal; }
+.rc-center { text-align: center; }
+.rc-right { text-align: right; }
+.rc-edit, .rc-list, .rc-combo { border: 1px solid #7a7a7a; background: #fff; padding: 1px 3px; }
+.rc-combo { display: flex; justify-content: space-between; }
+.rc-group-box { border: 1px solid #dcdcdc; margin: 0; padding: 0 4px; }
+.rc-group-box legend { font-size: 11px; padding: 0 2px; }
+.rc-check { display: flex; align-items: center; gap: 3px; }
+.rc-check input { margin: 0; }
+.rc-icon { display: flex; align-items: center; justify-content: center; color: #555; }
+.rc-custom { border: 1px dashed #999; color: #555; font-size: 10px; padding: 1px 2px; }
+.rc-menu { list-style: none; padding-left: 16px; margin: 2px 0; }
+.rc-menu-item { display: flex; gap: 10px; padding: 1px 4px; cursor: default; }
+.rc-menu-item:hover { background: var(--vscode-list-hoverBackground); }
+.rc-menu-text { min-width: 140px; white-space: pre; }
+.rc-separator { border-top: 1px solid var(--vscode-panel-border, #8886); margin-top: 4px; }

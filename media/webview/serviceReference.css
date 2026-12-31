@@ -1,0 +1,15 @@
+/* WCF Web Service Reference (theme colors only). */
+.service-reference .body { display: flex; flex-direction: column; gap: 16px; }
+.service-reference .card { border: 1px solid var(--border); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.service-reference .field { display: flex; gap: 8px; }
+.service-reference .field-label { min-width: 220px; }
+.service-reference .field .textbox { min-width: 320px; flex: 1; }
+.service-reference .path-row { display: flex; gap: 6px; align-items: center; flex: 1; }
+.service-reference .mono { font-family: var(--vscode-editor-font-family); word-break: break-all; }
+.service-reference .columns { display: flex; gap: 24px; flex-wrap: wrap; }
+.service-reference .columns > div { flex: 1; min-width: 220px; }
+.service-reference .discovered ul { margin: 2px 0; padding-left: 18px; }
+.service-reference .tool-line { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.service-reference .tool-line.warning { border-left: 3px solid var(--vscode-editorWarning-foreground); }
+.service-reference .banner { padding: 6px 14px; border-bottom: 1px solid var(--border); border-left: 3px solid var(--vscode-button-background); white-space: pre-wrap; }
+.service-reference .reference { margin-bottom: 8px; }

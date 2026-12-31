@@ -7,13 +7,19 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { check } from './core/Cli';
 import {
+  discoverTools, missingToolMessage, msvcMissingMessage, Tool, ToolInfo, Tools, toolSetting, VisualStudio, visualStudioInstallations
+} from './core/BuildSystems';
+import {
   addPackage, addPort, compareVersions, createManifest, findVcpkg, listPackages, packageVersions, portName, readManifest, removePackage, removePort, searchPackages, searchPorts
 } from './core/Packages';
 import {
   buildOrder, comLibraries, Configuration, configurationTable, evaluateProject, evaluateProperties, projectChoices, toolReport
 } from './core/SolutionParser';
 import { identifier, installedTemplatePackages, installTemplatePackage, uninstallTemplatePackage } from './core/Templates';
+import { packagesConfigFile } from './core/ProjectTypes';
 import { configurationLabel, isUnloaded, same, SolutionExplorer, SolutionNode } from './views/SolutionExplorer';
+import { folderToolOverrides } from './folders';
+import { offerMigration } from './legacy';
 import { applyEdit, askName, checkSaved, confirm, currentSolution, errorText, need, register } from './ui';
 import { copyLabels, cppProperties, dotnetProperties, itemTypes, PropertyDefinition } from './properties';
 import { openConfigurationManager } from './windows/ConfigurationManager';
@@ -53,6 +59,33 @@ function markdown(value: unknown, depth = 0): string {
   if (typeof value === 'object') return Object.entries(value as Record<string, unknown>).map(([key, entry]) =>
     typeof entry === 'object' && entry !== null ? `${indent}- **${key}**\n${markdown(entry, depth + 1)}` : `${indent}- **${key}**: ${entry === '' || entry === null ? `_${l10n.t('not detected')}_` : String(entry)}\n`).join('');
   return `${indent}- ${String(value)}\n`;
+}
+
+/**
+ * Build tools of folder projects (CMake, CTest, Ninja, Make, Meson): version, path and where each one was found, or
+ * how to install it; on Windows, the Visual Studio installations whose MSVC tools Ninja and NMake builds use.
+ */
+async function nativeToolReport(): Promise<Record<string, string>> {
+  const overrides = folderToolOverrides();
+  const [tools, studios] = await Promise.all([
+    discoverTools({ overrides }).catch((): Tools => ({})),
+    process.platform === 'win32' ? visualStudioInstallations().catch((): VisualStudio[] => []) : Promise.resolve<VisualStudio[]>([])
+  ]);
+  const sources: Record<ToolInfo['source'], (tool: Tool) => string> = {
+    setting: tool => toolSetting(tool), path: () => 'PATH', 'visual-studio': () => 'Visual Studio', standard: () => l10n.t('standard folder')
+  };
+  const names: [Tool, string][] = [['cmake', 'CMake'], ['ctest', 'CTest'], ['ninja', 'Ninja'], ['make', 'Make'], ['meson', 'Meson']];
+  const report: Record<string, string> = {};
+  for (const [tool, name] of names) {
+    const info = tools[tool];
+    report[name] = info ? `${info.version ?? '?'} — \`${info.path}\` (${sources[info.source](tool)})`
+      : `_${l10n.t('not detected')}_ — ${missingToolMessage(tool, process.platform, overrides[tool])}`;
+  }
+  if (process.platform === 'win32') {
+    const msvc = studios.filter(studio => studio.vcvars);
+    report[l10n.t('MSVC for Ninja and NMake')] = msvc.length ? msvc.map(studio => `${studio.name} ${studio.version}`).join(', ') : `_${l10n.t('not detected')}_ — ${msvcMissingMessage()}`;
+  }
+  return report;
 }
 
 export function registerManagers(context: vscode.ExtensionContext, explorer: SolutionExplorer): void {
@@ -347,7 +380,7 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
             await vscode.env.clipboard.writeText(file);
             break;
           case 'type': {
-            const types = cpp ? itemTypes.cpp : itemTypes.dotnet;
+            const types = [...cpp ? itemTypes.cpp : itemTypes.dotnet, ...evaluation.itemTypes ?? []];
             const picked = await vscode.window.showQuickPick(types.map(label => ({ label, description: entries.some(e => e.kind === label) ? l10n.t('Current') : '' })),
               { title: l10n.t('Build Action') });
             if (picked) await applyEdit(explorer, solution, { action: 'setItemType', project, files: [file], item: picked.label });
@@ -458,6 +491,8 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
     const project = target.project!.path;
     const solution = target.solution;
     if (target.language === 'cpp') throw new Error(l10n.t('For C++ projects, use the vcpkg manager.'));
+    // The dotnet CLI manages PackageReference only: packages.config projects are migrated first, as Visual Studio proposes.
+    if (!await offerMigration(explorer, solution, project)) return;
     if (useWindows()) {
       await openPackageManager(explorer, { solution, project, cli, output });
       return;
@@ -529,7 +564,8 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
     }
     const info = await explorer.info(solution);
     const settings = explorer.settings(solution);
-    const dotnet = info.projects.filter(p => p.exists && /\.(cs|vb|fs)proj$/i.test(p.path) && !isUnloaded(settings, p));
+    // packages.config projects are left out: the dotnet CLI cannot manage them until they are migrated.
+    const dotnet = info.projects.filter(p => p.exists && /\.(cs|vb|fs)proj$/i.test(p.path) && !isUnloaded(settings, p) && !packagesConfigFile(p.path));
     const cwd = path.dirname(info.path);
     // Lists the packages of every loaded .NET project; projects that fail to list are skipped.
     const list = async (options: Parameters<typeof listPackages>[1], title: string) => {
@@ -703,9 +739,10 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
   r('showTools', async node => {
     // Without an open solution, a placeholder path in the workspace still lets the core detect the tools.
     const solution = await currentSolution(explorer, node).catch(() => path.join(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd(), '_.slnx'));
-    const report = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: l10n.t('Detecting SDKs and compilers...') },
-      () => toolReport(solution));
-    const document = await vscode.workspace.openTextDocument({ language: 'markdown', content: `# ${l10n.t('Detected SDKs and Compilers')}\n\n${markdown(report)}` });
+    const [report, native] = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: l10n.t('Detecting SDKs and compilers...') },
+      () => Promise.all([toolReport(solution), nativeToolReport()]));
+    const document = await vscode.workspace.openTextDocument({ language: 'markdown',
+      content: `# ${l10n.t('Detected SDKs and Compilers')}\n\n${markdown(report)}\n## ${l10n.t('Native build tools')}\n\n${markdown(native)}` });
     await vscode.window.showTextDocument(document, { preview: true });
   });
 

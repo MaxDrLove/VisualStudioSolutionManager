@@ -17,7 +17,10 @@ const nls = (key, text) => {
 };
 
 // ---- `when` clause helpers -------------------------------------------------------------------------------------------
-const V = 'view == drloveSolutionExplorer';
+// Context menus apply to the main tree and to the secondary Solution Explorer views (drloveSolutionExplorer1..3, see
+// scripts/manifest/solution.js); the title bar entries and the scope commands belong to the main tree (MAIN).
+const V = 'view =~ /^drloveSolutionExplorer[1-3]?$/';
+const MAIN = 'view == drloveSolutionExplorer';
 const kind = k => `viewItem =~ /^(${k})\\b/`;           // first word of contextValue: node kind
 const flag = f => `viewItem =~ /\\b(${f})\\b/`;          // any later word: node flag
 const not = f => `viewItem =~ /^(?!.*\\b(${f})\\b)/`;    // flag absent
@@ -141,7 +144,7 @@ add('selectConfiguration', kind('solution'), '2_config@2');
 add('setStartupProjects', kind('solution'), '2_config@3');
 add('projectDependencies', kind('solution'), '2_config@4');
 add('buildOrder', kind('solution'), '2_config@5');
-item.push({ submenu: 'drlove.add', when: and(`${kind('solution|solutionFolder|project|folder')} && ${editable}`), group: '3_add@1' });
+item.push({ submenu: 'drlove.add', when: `${and(`${kind('solution|solutionFolder|project|folder')} && ${editable}`)} || ${V} && ${kind('project|folder')} && ${flag('website')}`, group: '3_add@1' });
 add('manageSolutionNuGet', kind('solution'), '4_manage@1');
 add('analyze', kind('solution|project|issues'), '4_manage@3');
 add('saveSolutionFilter', kind('solution'), '4_manage@4');
@@ -175,14 +178,14 @@ add('moveProject', kind('project|unloaded'), '6_edit@5');
 add('renameProject', `${kind('project')} && ${editable}`, '6_edit@3');
 add('removeProject', kind('project|unloaded'), '6_edit@4');
 add('unloadProject', kind('project'), '6_edit@6');
-add('reloadProject', `${kind('unloaded')} && ${flag('unloadedLocal|outsideFilter')} && ${not('missing')}`, '6_edit@6');
+add('reloadProject', `${kind('unloaded')} && ${flag('unloadedLocal|outsideFilter')} && ${not('missing|unavailable')}`, '6_edit@6');
 add('projectProperties', `${kind('project')} && ${editable}`, '9_properties@1');
 // Files and folders
 add('openToSide', `${kind('file|solutionFile|extraFile')} && ${not('missing')}`, 'navigation@1');
 add('includeInProject', kind('extraFile'), '3_add@2');
-add('cut', `${kind('file|folder|project|unloaded|solutionFolder')} && ${editable} && ${not('link|virtual')}`, '6_edit@1');
+add('cut', `${kind('file|folder|project|unloaded|solutionFolder|solutionFile')} && ${editable} && ${not('link|virtual')}`, '6_edit@1');
 add('copy', `${kind('file|folder|extraFile')} && ${editable} && ${not('link|virtual')}`, '6_edit@1');
-add('paste', `${kind('solution|solutionFolder|project|folder|file')} && drlove.canPaste`, '6_edit@2');
+add('paste', `${kind('solution|solutionFolder|solutionFile|project|folder|file')} && drlove.canPaste`, '6_edit@2');
 add('renameFile', `${kind('file')} && ${editable}`, '6_edit@3');
 add('renameFolder', `${kind('folder')} && ${editable}`, '6_edit@3');
 add('removeFile', `${kind('file|folder')} && ${not('readonly')}`, '6_edit@4');
@@ -198,9 +201,9 @@ add('addReference', `${kind('dependencies')} || ${V} && ${kind('group')} && ${fl
 add('addAssemblyReference', `${kind('dependencies')} && ${notCpp} || ${V} && ${kind('group')} && ${flag('Reference')}`, '3_add@2');
 add('addFrameworkReference', `${kind('dependencies')} && ${dotnet} || ${V} && ${kind('group')} && ${flag('FrameworkReference')}`, '3_add@3');
 add('addComReference', `${kind('dependencies')} && ${notCpp} || ${V} && ${kind('group')} && ${flag('COMReference')}`, '3_add@4');
-add('removeReference', `${kind('reference|package')} && ${flag('explicit|Solution|Vcpkg')} && ${not('transitive|SharedProject')}`, '6_edit@4');
+add('removeReference', `${kind('reference|package')} && ${flag('explicit|Solution|Vcpkg')} && ${not('transitive')}`, '6_edit@4');
 // Navigation and clipboard
-add('scopeToThis', kind('solution|solutionFolder|project|folder'), '7_nav@1');
+add('scopeToThis', `${kind('solution|solutionFolder|project|folder')} && ${MAIN}`, '7_nav@1');
 add('openDefinition', `${kind('solution|project|unloaded')} && ${not('missing')} || ${V} && ${kind('reference')} && ${flag('hasFile')}`, '7_nav@2');
 add('openInTerminal', kind('solution|solutionFolder|project|folder'), '7_nav@3');
 add('revealInOS', kind('solution|project|unloaded|folder|file|extraFile|solutionFile'), '7_nav@4');
@@ -229,31 +232,31 @@ addTo('drlove.projectOnly', 'cleanProjectOnly', kind('project'), '1@3');
 
 // ---- View title bar: inline buttons ("navigation") and the "..." overflow menu -------------------------------------
 const title = [
-  { command: 'drlove.cancelBuild', when: `${V} && drlove.building`, group: 'navigation@0' },
-  { command: 'drlove.buildSolution', when: `${V} && drlove.solutionLoaded && !drlove.building`, group: 'navigation@1' },
-  { command: 'drlove.debugStartup', when: `${V} && drlove.startupDefined`, group: 'navigation@2' },
-  { command: 'drlove.search', when: V, group: 'navigation@3' },
-  { command: 'drlove.showAllFiles', when: `${V} && !drlove.showAll`, group: 'navigation@4' },
-  { command: 'drlove.hideAllFiles', when: `${V} && drlove.showAll`, group: 'navigation@4' },
-  { command: 'drlove.clearScope', when: `${V} && drlove.scoped`, group: 'navigation@5' },
-  { command: 'drlove.refresh', when: V, group: 'navigation@6' },
-  { command: 'drlove.showProperties', when: `${V} && drlove.solutionLoaded`, group: 'navigation@7' },
-  { command: 'drlove.openSolution', when: V, group: '1_solution@1' },
-  { command: 'drlove.newSolution', when: V, group: '1_solution@2' },
-  { command: 'drlove.newProject', when: `${V} && drlove.solutionLoaded`, group: '1_solution@3' },
-  { command: 'drlove.selectConfiguration', when: `${V} && drlove.solutionLoaded`, group: '2_config@1' },
-  { command: 'drlove.configurationManager', when: `${V} && drlove.solutionLoaded`, group: '2_config@2' },
-  { command: 'drlove.setStartupProjects', when: `${V} && drlove.solutionLoaded`, group: '2_config@3' },
-  { command: 'drlove.runStartup', when: `${V} && drlove.startupDefined`, group: '3_build@1' },
-  { command: 'drlove.rebuildSolution', when: `${V} && drlove.solutionLoaded`, group: '3_build@2' },
-  { command: 'drlove.cleanSolution', when: `${V} && drlove.solutionLoaded`, group: '3_build@3' },
-  { command: 'drlove.batchBuild', when: `${V} && drlove.solutionLoaded`, group: '3_build@4' },
-  { command: 'drlove.manageSolutionNuGet', when: `${V} && drlove.solutionLoaded`, group: '4_tools@1' },
-  { command: 'drlove.manageTemplates', when: V, group: '4_tools@2' },
-  { command: 'drlove.showTools', when: V, group: '4_tools@3' },
-  { command: 'drlove.analyze', when: `${V} && drlove.solutionLoaded`, group: '4_tools@4' },
-  { command: 'drlove.syncWithActiveDocument', when: V, group: '5_view@1' },
-  { command: 'drlove.gettingStarted', when: V, group: '6_help@1' }
+  { command: 'drlove.cancelBuild', when: `${MAIN} && drlove.building`, group: 'navigation@0' },
+  { command: 'drlove.buildSolution', when: `${MAIN} && drlove.solutionLoaded && !drlove.building`, group: 'navigation@1' },
+  { command: 'drlove.debugStartup', when: `${MAIN} && drlove.startupDefined`, group: 'navigation@2' },
+  { command: 'drlove.search', when: MAIN, group: 'navigation@3' },
+  { command: 'drlove.showAllFiles', when: `${MAIN} && !drlove.showAll`, group: 'navigation@4' },
+  { command: 'drlove.hideAllFiles', when: `${MAIN} && drlove.showAll`, group: 'navigation@4' },
+  { command: 'drlove.clearScope', when: `${MAIN} && drlove.scoped`, group: 'navigation@5' },
+  { command: 'drlove.refresh', when: MAIN, group: 'navigation@6' },
+  { command: 'drlove.showProperties', when: `${MAIN} && drlove.solutionLoaded`, group: 'navigation@7' },
+  { command: 'drlove.openSolution', when: MAIN, group: '1_solution@1' },
+  { command: 'drlove.newSolution', when: MAIN, group: '1_solution@2' },
+  { command: 'drlove.newProject', when: `${MAIN} && drlove.solutionLoaded`, group: '1_solution@3' },
+  { command: 'drlove.selectConfiguration', when: `${MAIN} && drlove.solutionLoaded`, group: '2_config@1' },
+  { command: 'drlove.configurationManager', when: `${MAIN} && drlove.solutionLoaded`, group: '2_config@2' },
+  { command: 'drlove.setStartupProjects', when: `${MAIN} && drlove.solutionLoaded`, group: '2_config@3' },
+  { command: 'drlove.runStartup', when: `${MAIN} && drlove.startupDefined`, group: '3_build@1' },
+  { command: 'drlove.rebuildSolution', when: `${MAIN} && drlove.solutionLoaded`, group: '3_build@2' },
+  { command: 'drlove.cleanSolution', when: `${MAIN} && drlove.solutionLoaded`, group: '3_build@3' },
+  { command: 'drlove.batchBuild', when: `${MAIN} && drlove.solutionLoaded`, group: '3_build@4' },
+  { command: 'drlove.manageSolutionNuGet', when: `${MAIN} && drlove.solutionLoaded`, group: '4_tools@1' },
+  { command: 'drlove.manageTemplates', when: MAIN, group: '4_tools@2' },
+  { command: 'drlove.showTools', when: MAIN, group: '4_tools@3' },
+  { command: 'drlove.analyze', when: `${MAIN} && drlove.solutionLoaded`, group: '4_tools@4' },
+  { command: 'drlove.syncWithActiveDocument', when: MAIN, group: '5_view@1' },
+  { command: 'drlove.gettingStarted', when: MAIN, group: '6_help@1' }
 ];
 
 // ---- Keyboard shortcuts: tree editing keys plus optional Visual Studio global shortcuts ---------------------------
@@ -317,17 +320,24 @@ const walkthroughs = [{
 const customEditors = [];
 const extraSettings = {};
 const extraViews = [];
+const extraActivation = [];
 const api = {
-  nls, V, kind, flag, not, and, editable, cpp, notCpp, dotnet,
+  nls, V, MAIN, kind, flag, not, and, editable, cpp, notCpp, dotnet,
   /** Command: id without "drlove.", English title, optional codicon, whether it is shown in the Command Palette. */
   command: (id, commandTitle, icon, palette) => commands.push([id, commandTitle, icon, palette]),
   /** Solution Explorer context menu entry (view/item/context); `when` gets the view condition added. */
   context: (command, when, group) => add(command, when, group),
+  /** Context menu entry of another view: { command: 'drlove.x', when (with its own view condition), group }. */
+  item: entry => item.push(entry),
   /** Entry of a submenu: 'drlove.add', 'drlove.projectTools', 'drlove.analyzeMenu' (no view condition needed). */
   menu: (menu, command, when, group) => addTo(menu, command, when, group),
-  /** Solution Explorer title bar entry: { command: 'drlove.x', when, group }. */
-  title: entry => title.push(entry),
+  /** View title bar entry: { command: 'drlove.x', when (with the view condition), group }; `V` designates the main Solution Explorer tree there. */
+  title: entry => title.push({ ...entry, ...entry.when ? { when: entry.when.split(V).join(MAIN) } : {} }),
+  /** Title bar entry of a secondary Solution Explorer view (its `when` is used as is). */
+  viewTitle: entry => title.push(entry),
   keybinding: entry => keybindings.push(entry),
+  /** Activation event, for example 'workspaceContains:CMakeLists.txt'. */
+  activation: event => extraActivation.push(event),
   /** Designer: { viewType: 'drlove.x', displayName, filenamePattern: '*.resx' | ['*.a', '*.b'], priority: 'default' | 'option' }. */
   customEditor: ({ viewType, displayName, filenamePattern, priority = 'default' }) => customEditors.push({
     viewType, displayName: nls(`customEditor.${viewType.replace(/^drlove\./, '')}`, displayName),
@@ -348,7 +358,7 @@ Object.assign(pkg, {
   name: 'drlove-solution-manager',
   displayName: nls('extension.displayName', 'Dr.Love Solution Manager'),
   description: nls('extension.description', 'Visual Studio 2026, 2022 and 2019 Solution Explorer for VS Code: .sln/.slnx solutions, C#, VB, F# and C++ projects, configurations, MSBuild builds, debugging, NuGet and vcpkg.'),
-  version: '0.9.0',
+  version: '0.10.0',
   publisher: 'drlove',
   license: 'MIT',
   icon: 'media/icon.png',
@@ -358,7 +368,7 @@ Object.assign(pkg, {
   homepage: `${repository}#readme`,
   keywords: ['visual studio', 'solution explorer', 'sln', 'slnx', 'csproj', 'vcxproj', 'msbuild', 'nuget', 'vcpkg', 'c#', 'c++', 'f#', 'vb'],
   categories: ['Programming Languages', 'Debuggers', 'Other'],
-  activationEvents: ['onView:drloveSolutionExplorer', 'workspaceContains:**/*.{sln,slnx,slnf}'],
+  activationEvents: ['onView:drloveSolutionExplorer', 'workspaceContains:**/*.{sln,slnx,slnf}', ...extraActivation],
   // Runtime messages: l10n/bundle.l10n.<language>.json, selected by VS Code from its display language.
   l10n: './l10n'
 });
@@ -423,7 +433,7 @@ pkg.capabilities = {
 };
 pkg.scripts = {
   ...pkg.scripts,
-  test: 'npm run compile && node --test test/menus.test.js test/l10n.test.js test/network.test.js test/core.test.js "test/unit/*.test.js"',
+  test: 'npm run compile && node --test test/menus.test.js test/l10n.test.js test/network.test.js test/core.test.js test/native.test.js test/legacy.test.js test/vstest.test.js "test/unit/*.test.js"',
   manifest: 'node scripts/generate-manifest.js',
   l10n: 'node scripts/l10n.js',
   media: 'node scripts/render-media.js',

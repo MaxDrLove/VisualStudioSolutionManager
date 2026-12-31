@@ -1,0 +1,19 @@
+/* EditorConfig designer: sections pane, preamble switches, option tables (theme colors only). */
+.editor-config .header h1 { font-size: 1.1em; }
+.editor-config .preamble { gap: 16px; }
+.editor-config .preamble .level { width: 80px; }
+.editor-config .sections { display: flex; flex-direction: column; }
+.editor-config .sections .nav-item { padding-left: 14px; font-family: var(--vscode-editor-font-family); }
+.section-buttons { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
+.editor-config .tabs { padding: 0 14px; border-bottom: 1px solid var(--border); }
+.editor-config .table { width: 100%; border-collapse: collapse; }
+.editor-config .group-row td { background: var(--header); font-weight: 600; }
+.editor-config .table tr.modified td:first-child { font-weight: 600; }
+.editor-config .rule-id { font-family: var(--vscode-editor-font-family); }
+.editor-config .value-cell .textbox, .naming .textbox { width: 100%; min-width: 120px; }
+.naming-tab .section-title { margin: 12px 0 6px; }
+.naming-tab .section-title:first-child { margin-top: 0; }
+.editorconfig-info { padding: 4px 14px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }
+.rules-count { padding: 4px 14px; border-top: 1px solid var(--border); }
+.error-text { color: var(--vscode-errorForeground); }
+.no-section p { margin: 0 0 8px; }

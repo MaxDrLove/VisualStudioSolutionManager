@@ -19,7 +19,19 @@ class Changes
         try
         {
             using (stream) stream.Write(replacement);
-            File.Replace(temp, file, null);
+            // A concurrent reader (the helper's own read requests, an antivirus, an indexer) may hold the file for a moment.
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Replace(temp, file, null);
+                    break;
+                }
+                catch (IOException error) when (attempt < 30 && (error.HResult & 0xFFFF) is 32 or 33)
+                {
+                    Thread.Sleep(100);
+                }
+            }
         }
         finally { File.Delete(temp); }
     }

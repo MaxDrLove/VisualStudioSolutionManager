@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath } = require('@vscode/test-electron');
-const { fixture, writeBuildProject } = require('./fixture');
+const { fixture, writeBuildProject, writeTestProject, legacyFixture } = require('./fixture');
 
 const suites = {
   // Tree, navigation, refresh, build and launch on a .slnx workspace.
@@ -44,14 +44,76 @@ const suites = {
     const { write } = data;
     writeBuildProject(data);
     write('Lib/data.json', '{}');
+  },
+  // Folder Projects (Open Folder mode) next to the solution: a CMake project (library, executable and test) and an
+  // NMake makefile (Windows) or GNU makefile.
+  folders(data) {
+    const { write } = data;
+    write('Native/CMakeLists.txt', [
+      'cmake_minimum_required(VERSION 3.15)', 'project(Native C)', 'enable_testing()',
+      'add_library(core STATIC core.c)', 'add_executable(hello main.c)', 'target_link_libraries(hello PRIVATE core)',
+      'add_test(NAME hello COMMAND hello)', ''
+    ].join('\n'));
+    write('Native/core.c', 'int core_value(void) { return 42; }\n');
+    write('Native/main.c', '#include <stdio.h>\nint core_value(void);\nint main(void) { printf("%d\\n", core_value()); return 0; }\n');
+    write('Legacy/tool.c', '#include <stdio.h>\nint main(void) { puts("tool"); return 0; }\n');
+    write('Legacy/Makefile', process.platform === 'win32'
+      ? '!IFNDEF CFG\nCFG = Debug\n!ENDIF\n\nall: tool.exe\n\ntool.exe: tool.c\n\tcl /nologo /Fetool.exe tool.c\n\nslow:\n\tping -n 120 127.0.0.1 >nul\n\nclean:\n\t-del /q tool.exe tool.obj 2>nul\n'
+      : '.PHONY: all slow clean\nall: tool\n\ntool: tool.c\n\tcc -o tool tool.c\n\nslow:\n\tsleep 120\n\nclean:\n\trm -f tool\n');
+  },
+  // C/C++ IntelliSense through the C/C++ extension: a solution for the Visual C++ project that the test creates, and a
+  // CMake project whose include folder, define and C++ standard come from its targets. Static assertions fail with a
+  // known message only when IntelliSense uses the provided defines and include folders.
+  intellisense(data) {
+    const { write } = data;
+    write('.vscode/settings.json', JSON.stringify({ 'C_Cpp.default.configurationProvider': 'drlove.drlove-solution-manager', 'C_Cpp.errorSquiggles': 'enabled' }, null, 2));
+    write('Native.slnx', '<Solution><Configurations><Platform Name="x64" /></Configurations></Solution>');
+    write('Cm/CMakeLists.txt', [
+      'cmake_minimum_required(VERSION 3.15)', 'project(Cm CXX)', 'add_executable(app main.cpp)', 'target_include_directories(app PRIVATE include)',
+      'target_compile_definitions(app PRIVATE CM_FEATURE=1)', 'target_compile_features(app PRIVATE cxx_std_20)', ''
+    ].join('\n'));
+    write('Cm/include/cm.h', '#define CM_VALUE 2\n');
+    write('Cm/main.cpp', '#include "cm.h"\nstatic_assert(CM_FEATURE == 2, "drlove-cmake-define");\nstatic_assert(CM_VALUE == 3, "drlove-cmake-include");\nint main() { return 0; }\n');
+  },
+  // Legacy .NET Framework solution using packages.config (legacyFixture) with a local package source, alone in the
+  // workspace. Restored packages go to .vs/nuget-packages (NUGET_PACKAGES, see launch), never to the user's cache.
+  legacy(data) {
+    for (const entry of fs.readdirSync(data.root)) fs.rmSync(path.join(data.root, entry), { recursive: true, force: true });
+    legacyFixture({ root: data.root, feed: true });
+  },
+  // Test Explorer: an MSTest project (writeTestProject) alone in its solution and a CMake project with CTest tests
+  // (Native), none of them built before the tests run, and the C# and C/C++ extensions for Debug.
+  testing(data) {
+    for (const entry of fs.readdirSync(data.root)) fs.rmSync(path.join(data.root, entry), { recursive: true, force: true });
+    writeTestProject(data);
+    data.write('Testing.slnx', '<Solution>\n  <Project Path="Tests/Tests.csproj" />\n</Solution>\n');
+    data.write('Native/CMakeLists.txt', [
+      'cmake_minimum_required(VERSION 3.20)', 'project(Native C)', 'enable_testing()', 'add_executable(tool main.c)',
+      'add_test(NAME passes COMMAND tool pass)', 'add_test(NAME fails COMMAND tool fail)',
+      'add_test(NAME skipped COMMAND tool skip)', 'set_tests_properties(skipped PROPERTIES SKIP_RETURN_CODE 77)',
+      'add_test(NAME disabled COMMAND tool pass)', 'set_tests_properties(disabled PROPERTIES DISABLED TRUE)',
+      'add_test(NAME env COMMAND tool env)', 'set_tests_properties(env PROPERTIES ENVIRONMENT "PROBE_VALUE=42" LABELS unit)', ''
+    ].join('\n'));
+    data.write('Native/main.c', [
+      '#include <stdio.h>', '#include <stdlib.h>', '#include <string.h>', 'int main(int argc, char **argv) {',
+      '  const char *mode = argc > 1 ? argv[1] : "pass";', '  printf("mode %s\\n", mode);',
+      '  if (!strcmp(mode, "fail")) { fprintf(stderr, "failure detail\\n"); return 3; }', '  if (!strcmp(mode, "skip")) return 77;',
+      '  if (!strcmp(mode, "env")) { const char *value = getenv("PROBE_VALUE"); printf("env %s\\n", value ? value : "-"); return value && !strcmp(value, "42") ? 0 : 1; }',
+      '  return 0;', '}', ''
+    ].join('\n'));
   }
 };
 
-const tests = { main: 'vscode.test.js', ui: 'ui.test.js', debug: 'debug.test.js', l10n: 'l10n.host.test.js', windows: 'windows.test.js' };
+const tests = {
+  main: 'vscode.test.js', ui: 'ui.test.js', debug: 'debug.test.js', l10n: 'l10n.host.test.js', windows: 'windows.test.js', folders: 'folders.test.js',
+  intellisense: 'intellisense.test.js', legacy: 'legacy.host.test.js', testing: 'testing.host.test.js'
+};
 // Extensions each suite needs, installed in its own isolated extensions folder.
 const required = {
   debug: ['ms-dotnettools.csharp', ...process.platform === 'win32' ? ['ms-vscode.cpptools'] : []],
-  l10n: ['ms-ceintl.vscode-language-pack-fr']
+  l10n: ['ms-ceintl.vscode-language-pack-fr'],
+  intellisense: ['ms-vscode.cpptools'],
+  testing: ['ms-dotnettools.csharp', 'ms-vscode.cpptools']
 };
 
 function installExtensions(executable, directory, ids) {
@@ -92,7 +154,9 @@ async function launch(executable, name) {
       `--extensions-dir=${extensionsDirectory}`,
       `--extensionDevelopmentPath=${path.resolve(__dirname, '..')}`,
       `--extensionTestsPath=${path.join(__dirname, tests[name])}`
-    ], { stdio: 'inherit', timeout: Number(process.env.DRLOVE_TEST_TIMEOUT) || 3600000, env: { ...process.env, DRLOVE_TEST_ROOT: root } });
+    ], { stdio: 'inherit', timeout: Number(process.env.DRLOVE_TEST_TIMEOUT) || 3600000, env: {
+      ...process.env, DRLOVE_TEST_ROOT: root, ...name === 'legacy' ? { NUGET_PACKAGES: path.join(root, '.vs', 'nuget-packages') } : {}
+    } });
   } finally {
     cleanup();
   }

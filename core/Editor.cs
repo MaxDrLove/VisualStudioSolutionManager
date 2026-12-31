@@ -793,7 +793,7 @@ static partial class Editor
                 // Nothing to validate, since globs keep including the files until they are deleted.
                 var paths = Files(request).Select(Path.TrimEndingDirectorySeparator).ToList();
                 bool Match(string full) => paths.Any(p => ProjectXml.Under(full, p, p) != null);
-                Xml().Forget(Match, name => Evaluation.FileTypes.Contains(name), removals: true);
+                Xml().Forget(Match, name => Evaluation.FileTypes.Contains(name) || before.ItemTypes.Contains(name), removals: true);
                 if (cpp && File.Exists(project + ".filters")) FiltersXml().Forget(Match, removals: true);
                 break;
             }
@@ -984,7 +984,8 @@ static partial class Editor
             case "setItemType":
             {
                 var type = request.Item ?? throw new ArgumentException(L.T("No item type was specified."));
-                if (!Evaluation.FileTypes.Contains(type) || type == "Folder") throw new ArgumentException(L.T("This Build Action is not supported."));
+                if (!Evaluation.FileTypes.Contains(type) && !before.ItemTypes.Contains(type) || type == "Folder")
+                    throw new ArgumentException(L.T("This Build Action is not supported."));
                 var files = Files(request).ToList();
                 foreach (var file in files)
                 {

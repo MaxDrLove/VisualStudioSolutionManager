@@ -20,7 +20,7 @@ static class Features
     public static readonly Feature[] All =
     [
         new SolutionFeatures(), new ProjectFeatures(), new CppFeatures(), new ResourceFeatures(),
-        new ServiceFeatures(), new AnalysisFeatures(), new DiagnosticsFeatures()
+        new ServiceFeatures(), new AnalysisFeatures(), new DiagnosticsFeatures(), new LegacyFeatures()
     ];
 
     public static Feature? For(string action) => All.FirstOrDefault(feature => feature.Actions.Contains(action));

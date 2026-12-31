@@ -1,0 +1,19 @@
+/* Build Events (theme colors only). */
+.build-events .events-layout { display: flex; flex: 1; min-height: 0; }
+.build-events .events { display: flex; flex-direction: column; gap: 12px; flex: 3; min-width: 0; }
+.build-events .macros { flex: 2; min-width: 260px; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-left: 1px solid var(--border); min-height: 0; }
+.build-events .macros .name { font-family: var(--vscode-editor-font-family); white-space: nowrap; }
+.build-events .macros .value { word-break: break-all; }
+.textarea {
+  width: 100%; resize: vertical; min-height: 4.5em; padding: 4px 6px;
+  font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size, inherit);
+  color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--border)); border-radius: 2px;
+}
+.textarea:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.textarea[readonly] { opacity: .7; }
+.build-events .expanded pre { margin: 2px 0 0; padding: 4px 6px; white-space: pre-wrap; word-break: break-all; background: var(--vscode-textCodeBlock-background, var(--hover)); font-family: var(--vscode-editor-font-family); }
+.section-title { font-weight: 600; }
+.warning-line { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); white-space: pre-wrap; }
+.link { color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
+.link:hover { text-decoration: underline; }

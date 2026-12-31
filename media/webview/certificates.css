@@ -1,0 +1,12 @@
+/* Certificate Manager (theme colors only). */
+.certificates .body { display: flex; flex-direction: column; gap: 16px; }
+.certificates .card { border: 1px solid var(--border); padding: 10px 12px; }
+.certificates .status-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.certificates .file-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.certificates .mono { font-family: var(--vscode-editor-font-family); word-break: break-all; }
+.certificates .message { white-space: pre-wrap; }
+.certificates .error-text { color: var(--vscode-errorForeground); white-space: pre-wrap; }
+.certificates .export .field { display: flex; gap: 8px; }
+.certificates .export .field-label { min-width: 130px; }
+.certificates .export .textbox { min-width: 280px; }
+.certificates .path-row { display: inline-flex; gap: 6px; align-items: center; }

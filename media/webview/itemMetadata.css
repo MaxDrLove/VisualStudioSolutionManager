@@ -1,0 +1,14 @@
+/* Item Metadata editor (theme colors only). */
+.item-metadata .split > .list { flex: 2; }
+.item-metadata .split > .details { flex: 3; }
+.item-metadata .path { word-break: break-all; }
+.item-metadata .name { font-weight: 600; white-space: nowrap; }
+.item-metadata .actions { white-space: nowrap; }
+.item-metadata .actions .button + .button { margin-left: 4px; }
+.item-metadata .row { display: flex; align-items: center; gap: 8px; }
+.item-metadata dl.properties dd { word-break: break-all; }
+.item-metadata .link { display: block; }
+.section-title { font-weight: 600; }
+.warning-line { color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); white-space: pre-wrap; }
+.link { color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
+.link:hover { text-decoration: underline; }

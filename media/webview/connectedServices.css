@@ -1,0 +1,18 @@
+/* Connected Services (theme colors only). */
+.connected-services .body { display: flex; flex-direction: column; gap: 16px; }
+.connected-services .card { border: 1px solid var(--border); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.connected-services .add-cards { display: flex; gap: 10px; flex-wrap: wrap; }
+.connected-services .add-card { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; width: 240px; padding: 10px 12px;
+  border: 1px solid var(--border); background: var(--vscode-editorWidget-background, transparent); color: inherit; font: inherit; cursor: pointer; }
+.connected-services .add-card:hover { background: var(--hover); }
+.connected-services .add-card:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+.connected-services .field { display: flex; gap: 8px; }
+.connected-services .field-label { min-width: 200px; }
+.connected-services .field .textbox { min-width: 300px; flex: 1; }
+.connected-services .path-row { display: flex; gap: 6px; align-items: center; flex: 1; }
+.connected-services .table { width: 100%; }
+.connected-services .table td { vertical-align: top; }
+.connected-services .table td.actions { white-space: nowrap; text-align: right; width: 1%; }
+.connected-services .table td.actions .button { margin-left: 4px; }
+.connected-services .mono { font-family: var(--vscode-editor-font-family); word-break: break-all; }
+.connected-services .banner { padding: 6px 14px; border-bottom: 1px solid var(--border); border-left: 3px solid var(--vscode-button-background); white-space: pre-wrap; }

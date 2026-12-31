@@ -20,9 +20,10 @@ Press **F5** in VS Code to start an Extension Development Host.
 
 | Part | Where | Role |
 | --- | --- | --- |
-| Extension | `src/` (TypeScript) | Tree view, commands, quick pick dialogs, builds, launch and debug integration, status bar toolbar |
-| Windows | `src/windows/`, `media/webview/` | Graphical windows (webviews): Property Pages, Properties view, Configuration Manager, Solution Property Pages, NuGet / vcpkg, Batch Build |
-| Core client | `src/core/` | JSON protocol client for the .NET helper, CLI wrappers (dotnet, NuGet, vcpkg), parsers |
+| Extension | `src/` (TypeScript) | Tree view, commands, quick pick dialogs, builds, launch and debug integration, status bar toolbar, Folder Projects (`folders.ts`), Test Explorer (`testing.ts`), C/C++ IntelliSense provider (`intellisense.ts`), packages.config migration (`legacy.ts`) |
+| Windows | `src/windows/`, `media/webview/` | Graphical windows (webviews): Property Pages, Properties view, Configuration Manager, Solution Property Pages, NuGet / vcpkg, Batch Build, designers (`editors.ts`) |
+| Feature areas | `src/features/`, `core/Features/`, `scripts/manifest/` | Solution, projects, cpp, resources, services, analysis and diagnostics tools (see [Feature areas](#feature-areas)) |
+| Core client | `src/core/` | Pure modules without `vscode` (unit tested): JSON protocol client for the .NET helper, CLI wrappers (dotnet, NuGet, vcpkg), project type detection, native build systems, VSTest and CTest clients, IntelliSense configurations, file format parsers |
 | .NET helper | `core/` (C#, .NET 8) | Persistent process: in-process MSBuild evaluation, Visual Studio/MSBuild discovery, transactional edits of `.sln`/`.slnx`/`.slnf`/project files, build runner |
 | Manifest | `scripts/generate-manifest.js` | Generates commands, menus, keybindings, walkthrough and settings in `package.json` |
 | Media | `media/`, `scripts/render-media.js` | Logo, activity bar and project icons, banner, screenshots |
@@ -67,15 +68,17 @@ Each area owns one file per layer, so areas evolve independently:
 ## Tests
 
 ```powershell
-npm test                                  # core, menus, network and feature unit tests (Node test runner)
+npm test                                  # menus, l10n, network, core, native, legacy, vstest and unit tests (Node test runner)
 $env:VSCODE_EXECUTABLE_PATH = "<path to Code.exe>"   # optional: reuse an installed VS Code
-npm run test:vscode                       # host suites: main, ui, debug, l10n and windows
+npm run test:vscode                       # host suites: main, ui, debug, l10n, windows, folders, intellisense, legacy, testing
 npm run test:vscode -- windows            # a single suite ($env:DRLOVE_WINDOWS = 'properties' for one window)
 ```
 
 - `test/core.test.js` builds real temporary solutions with the .NET CLI (SDK 10+ for `dotnet new sln --format`).
 - `test/network.test.js` needs Internet access (nuget.org, dotnet new, vcpkg).
-- The `debug` suite installs the C# and C/C++ extensions into `.vscode-test/extensions` when they are missing.
+- `test/native.test.js` and the `folders` suite build with the installed CMake, Ninja and NMake/make; cases whose tools are missing are skipped.
+- The `debug`, `intellisense` and `testing` suites install the C# and C/C++ extensions into `.vscode-test/extensions` when they are missing.
+- Each `test/windows/*.js` module must leave the fixture as it found it (restore the project files it changes), because the modules run one after the other in the same workspace.
 
 Please add a focused test for every bug fix, ideally in an existing test file.
 

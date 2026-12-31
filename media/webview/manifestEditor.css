@@ -1,0 +1,5 @@
+/* Manifest designer sections. */
+.manifest-section { padding: 4px 12px 10px; border-bottom: 1px solid var(--vscode-panel-border, transparent); }
+.manifest-section h2 { font-size: 1.05em; margin: 8px 0 6px; font-weight: 600; }
+.manifest-section .field { max-width: 520px; }
+.manifest-section .checkbox, .manifest-section label { display: flex; margin: 3px 0; }

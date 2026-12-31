@@ -10,8 +10,16 @@ const { Window } = require('../out/windows/Window');
 const { evaluateProject } = require('../out/core/SolutionParser');
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// A check reading a file that the .NET helper is replacing (atomic File.Replace) can meet a sharing violation (EBUSY or
+// EPERM on Windows): it is evaluated again on the next poll.
 async function until(check, message, timeout = 60000) {
-  for (const started = Date.now(); Date.now() - started < timeout; await sleep(100)) if (await check()) return;
+  for (const started = Date.now(); Date.now() - started < timeout; await sleep(100)) {
+    try {
+      if (await check()) return;
+    } catch (error) {
+      if (error.code !== 'EBUSY' && error.code !== 'EPERM') throw error;
+    }
+  }
   throw new Error(message);
 }
 

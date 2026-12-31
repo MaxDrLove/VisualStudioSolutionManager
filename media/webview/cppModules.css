@@ -1,0 +1,11 @@
+/* C++ Modules: module list, dependency details and problems (Error List look). */
+.cpp-modules .content { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.cpp-modules .link { color: var(--vscode-textLink-foreground); text-decoration: none; }
+.cpp-modules .link:hover { text-decoration: underline; }
+.cpp-modules .details ul, .cpp-modules .list ul { margin: 4px 0; padding-left: 18px; }
+.cpp-modules .grid { max-width: 900px; }
+.diagnostic { cursor: pointer; }
+.diagnostic.error td:first-child { color: var(--vscode-editorError-foreground); }
+.diagnostic.warning td:first-child { color: var(--vscode-editorWarning-foreground); }
+.diagnostic.info td:first-child { color: var(--vscode-editorInfo-foreground); }
+.table td.wrap { white-space: normal; }

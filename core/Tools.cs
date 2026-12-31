@@ -77,7 +77,7 @@ static class Tools
     }
 
     // Installed Windows 10/11 SDK versions, newest first.
-    static List<string> WindowsSdks()
+    public static List<string> WindowsSdks()
     {
         var versions = new List<string>();
         if (!OperatingSystem.IsWindows()) return versions;

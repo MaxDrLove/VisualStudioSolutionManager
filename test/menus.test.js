@@ -164,11 +164,18 @@ test('dependency and reference context menus', () => {
   expect('reference ProjectReference cs explicit present hasFile', ['removeReference', 'openDefinition', 'copyPath'], []);
   expect('reference ProjectReference cs explicit broken hasFile', ['removeReference', 'openDefinition'], []);
   expect('reference FrameworkReference cs implicit present', [], ['removeReference', 'openDefinition']);
-  expect('reference SharedProject cs explicit present hasFile', ['openDefinition'], ['removeReference']);
+  expect('reference SharedProject cs explicit present hasFile', ['openDefinition', 'removeReference'], []);
   expect('reference Vcpkg cpp', ['removeReference'], ['openDefinition']);
   expect('reference Solution cpp hasFile', ['removeReference', 'openDefinition'], []);
   expect('package transitive cs', ['manageNuGet'], ['removeReference']);
   expect('issues', ['analyze'], ['build']);
+  // packages.config projects: "Migrate packages.config to PackageReference..." on References and on the file (.NET only).
+  expect('dependencies cs packagesConfig', ['migratePackagesConfig', 'manageNuGet'], []);
+  expect('file vb None local present packagesConfig', ['migratePackagesConfig', 'openToSide'], []);
+  expect('dependencies cs', [], ['migratePackagesConfig']);
+  expect('file cs None local present', [], ['migratePackagesConfig']);
+  expect('dependencies cpp packagesConfig', [], ['migratePackagesConfig']);
+  expect('project cs editable', [], ['migratePackagesConfig']);
 });
 
 // Visual Studio shortcuts are active only in the focused explorer tree (not while typing) and follow the
@@ -191,4 +198,71 @@ test('keyboard shortcuts', () => {
   assert.deepEqual(active('ctrl+shift+b', tree), ['drlove.buildSolution']);
   assert.deepEqual(active('ctrl+shift+b', { ...tree, 'drlove.building': true }), []);
   assert.deepEqual(active('ctrl+pausebreak', { 'drlove.building': true }), ['drlove.cancelBuild']);
+  // Open Folder mode: Ctrl+Shift+B builds the folder project when no solution is loaded.
+  const folderMode = { 'config.drlove.visualStudioKeybindings': true, 'drlove.folderProjects': true };
+  assert.deepEqual(active('ctrl+shift+b', folderMode), ['drlove.folderBuild']);
+  assert.deepEqual(active('ctrl+shift+b', { ...tree, 'drlove.folderProjects': true }), ['drlove.buildSolution'], 'a loaded solution wins');
+  assert.deepEqual(active('ctrl+shift+b', { ...folderMode, 'drlove.building': true }), []);
+  // Secondary Solution Explorer views route the editing keys to their own selection.
+  const view = { ...tree, focusedView: 'drloveSolutionExplorer2' };
+  const routed = (key, context) => bindings(key).filter(b => evaluate(b.when ?? 'true', context)).map(b => `${b.command}:${b.args?.view}:${b.args?.command}`);
+  assert.deepEqual(routed('f2', view), ['drlove.inView:2:rename']);
+  assert.deepEqual(routed('delete', view), ['drlove.inView:2:delete']);
+  assert.deepEqual(routed('ctrl+v', view), []);
+  assert.deepEqual(routed('ctrl+v', { ...view, 'drlove.canPaste': true }), ['drlove.inView:2:paste']);
+  assert.deepEqual(routed('f2', { ...view, inputFocus: true }), []);
+});
+
+// Folder Projects view (CMake, Meson, Ninja, Make): build commands on every project, configuration commands on CMake
+// and Meson projects, Delete Cache once CMake is configured, Start and Debug on executable targets; Solution Explorer
+// and Folder Projects commands never appear in each other's view.
+test('Folder Projects context menus', () => {
+  const folder = { view: 'drloveFolderProjects' };
+  expect('folderProject cmake configurable presets configured', ['folderBuild', 'folderRebuild', 'folderClean', 'folderTest', 'folderConfigure',
+    'folderSelectConfiguration', 'folderDeleteCache', 'folderOpenBuildFile'], ['build', 'rename', 'folderRun', 'folderBuildTarget'], folder);
+  expect('folderProject cmake configurable', ['folderConfigure', 'folderSelectConfiguration'], ['folderDeleteCache'], folder);
+  expect('folderProject meson configurable', ['folderConfigure', 'folderSelectConfiguration'], ['folderDeleteCache'], folder);
+  expect('folderProject make', ['folderBuild', 'folderRebuild', 'folderClean', 'folderOpenBuildFile'], ['folderConfigure', 'folderSelectConfiguration', 'folderDeleteCache'], folder);
+  expect('folderTarget executable runnable', ['folderBuildTarget', 'folderDebug', 'folderRun', 'folderOpenBuildFile'], ['folderBuild', 'folderClean'], folder);
+  expect('folderTarget static-library', ['folderBuildTarget', 'folderOpenBuildFile'], ['folderDebug', 'folderRun'], folder);
+  expect('folderFile', [], ['folderBuild', 'folderBuildTarget', 'openToSide', 'folderOpenBuildFile'], folder);
+  expect('folderInfo', [], ['folderBuild', 'folderBuildTarget'], folder);
+  expect('project cs', ['build'], ['folderBuild', 'folderBuildTarget', 'folderRun']);
+});
+
+// Solution filters, solution items, shared projects, web sites, unavailable projects and the secondary Solution
+// Explorer views (drloveSolutionExplorer1..3 share the context menus of the main tree).
+test('solution area context menus and views', () => {
+  expect('solution slnf', ['updateSolutionFilter', 'editSolutionFilter', 'hideUnloadedProjects', 'newSolutionItem', 'addExistingWebSite',
+    'newSolutionExplorerView', 'scopeToThis'], ['showUnloadedProjects', 'scopeViewToThis']);
+  expect('solution slnx', ['editSolutionFilter', 'showUnloadedProjects'], ['updateSolutionFilter', 'hideUnloadedProjects'], { 'drlove.hideUnloaded': true });
+  expect('solutionFolder', ['newSolutionItem', 'moveToSolutionFolder', 'newSolutionExplorerView'], ['renameSolutionItem']);
+  expect('solutionFile', ['renameSolutionItem', 'moveToSolutionFolder', 'cut'], []);
+  expect('solutionFile missing', ['moveToSolutionFolder'], ['renameSolutionItem']);
+  expect('project cs editable inFilter', ['loadDirectDependencies', 'loadDependencyTree', 'addSharedReference', 'newSolutionExplorerView'], []);
+  expect('project cs editable', ['addSharedReference'], ['loadDirectDependencies', 'loadDependencyTree']);
+  expect('project fs editable', [], ['addSharedReference']);
+  expect('unloaded cs editable outsideFilter inFilter', ['loadDirectDependencies', 'reloadProject'], ['locateProject', 'retryProjectLoad']);
+  expect('dependencies cs', ['addSharedReference'], []);
+  expect('group SharedProject cs', ['addSharedReference'], []);
+  expect('unloaded cs editable missing unavailable', ['locateProject', 'retryProjectLoad', 'removeProject', 'moveProject'], ['reloadProject', 'loadDirectDependencies']);
+  expect('unloaded cs editable unavailable loadFailed', ['locateProject', 'retryProjectLoad', 'openDefinition'], ['reloadProject']);
+  expect('project other readonly website', ['newWebSiteItem', 'addWebSiteFile', 'newWebSiteFolder'], ['newItem', 'addFile', 'renameProject', 'addSharedReference']);
+  expect('folder physical other readonly website', ['newWebSiteItem', 'newWebSiteFolder', 'renameWebSiteItem', 'deleteWebSiteItem'], ['newItem', 'renameFolder', 'deleteItem']);
+  expect('file other None local present readonly website', ['renameWebSiteItem', 'deleteWebSiteItem', 'openToSide'], ['renameFile', 'deleteItem']);
+  // A secondary view shows the same context menus, with its own "Scope to This".
+  const secondary = { view: 'drloveSolutionExplorer1' };
+  expect('project cs editable', ['build', 'newItem', 'addReference', 'renameProject', 'scopeViewToThis', 'newSolutionExplorerView'], ['scopeToThis'], secondary);
+  expect('file cs Compile local present', ['renameFile', 'deleteItem', 'cut', 'copy'], [], secondary);
+  assert.equal(visible('project cs editable', { view: 'workbench.explorer.fileView' }).size, 0);
+  // The secondary views and their title bar buttons are contributed and shown only while used.
+  const views = pkg.contributes.views.drlove.map(v => v.id);
+  for (const n of [1, 2, 3]) {
+    assert.ok(views.includes(`drloveSolutionExplorer${n}`));
+    assert.equal(pkg.contributes.views.drlove.find(v => v.id === `drloveSolutionExplorer${n}`).when, `drlove.view${n}`);
+    const titles = menus['view/title'].filter(e => evaluate(e.when, { view: `drloveSolutionExplorer${n}` })).map(e => e.command);
+    assert.deepEqual(titles.sort(), [`drlove.closeView${n}`, 'drlove.refresh', `drlove.showAllFilesView${n}`].sort());
+  }
+  const main = menus['view/title'].filter(e => evaluate(e.when, { view: 'drloveSolutionExplorer', 'drlove.solutionLoaded': true })).map(e => e.command);
+  assert.ok(main.includes('drlove.search') && main.includes('drlove.hideUnloadedProjects') && !main.includes('drlove.closeView1'));
 });

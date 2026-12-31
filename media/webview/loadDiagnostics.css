@@ -1,0 +1,62 @@
+/* Project Load Diagnostics: project list, details tabs, import tree (theme colors only). */
+.load-diagnostics .split > .list { flex: 2; }
+.load-diagnostics .split > .details { flex: 3; }
+.load-diagnostics .details-title { display: flex; align-items: center; gap: 10px; }
+.load-diagnostics .details-title h2 { margin-right: auto; word-break: break-all; }
+.load-diagnostics .tab-content { min-height: 0; }
+.section-title { font-weight: 600; margin-top: 6px; }
+.clickable { cursor: pointer; }
+.tag.muted { background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); opacity: .8; }
+.error-text { color: var(--vscode-errorForeground); }
+.wrap { white-space: pre-wrap; word-break: break-word; }
+.link { color: var(--vscode-textLink-foreground); text-decoration: none; word-break: break-all; }
+.link:hover { text-decoration: underline; }
+.path { word-break: break-all; }
+.table.messages td.wrap { white-space: pre-wrap; }
+.suggestions { display: flex; flex-direction: column; gap: 8px; }
+.suggestion { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-left: 3px solid var(--border); }
+.suggestion.error { border-left-color: var(--vscode-editorError-foreground); }
+.suggestion.warning { border-left-color: var(--vscode-editorWarning-foreground); }
+.suggestion.info { border-left-color: var(--vscode-editorInfo-foreground, var(--border)); }
+.suggestion-text { display: flex; gap: 8px; align-items: baseline; }
+.imports { display: flex; flex-direction: column; font-family: var(--vscode-editor-font-family); font-size: .95em; }
+.import { display: flex; gap: 8px; align-items: baseline; padding-top: 1px; padding-bottom: 1px; cursor: pointer; white-space: nowrap; }
+.import:hover { background: var(--hover); }
+.import .path { overflow: hidden; text-overflow: ellipsis; }
+.import .import-name { font-weight: 600; }
+.import.special .import-name { color: var(--vscode-textLink-foreground); }
+.import.sdk .import-name { font-style: italic; }
+.import.condition, .import.noMatch, .import.empty { opacity: .7; }
+.import .condition { color: var(--vscode-debugTokenExpression-string, var(--muted)); overflow: hidden; text-overflow: ellipsis; }
+ul.values { margin: 0; padding-left: 18px; }
+.import.depth-0 { padding-left: 4px; }
+.import.depth-1 { padding-left: 18px; }
+.import.depth-2 { padding-left: 32px; }
+.import.depth-3 { padding-left: 46px; }
+.import.depth-4 { padding-left: 60px; }
+.import.depth-5 { padding-left: 74px; }
+.import.depth-6 { padding-left: 88px; }
+.import.depth-7 { padding-left: 102px; }
+.import.depth-8 { padding-left: 116px; }
+.import.depth-9 { padding-left: 130px; }
+.import.depth-10 { padding-left: 144px; }
+.import.depth-11 { padding-left: 158px; }
+.import.depth-12 { padding-left: 172px; }
+.import.depth-13 { padding-left: 186px; }
+.import.depth-14 { padding-left: 200px; }
+.import.depth-15 { padding-left: 214px; }
+.import.depth-16 { padding-left: 228px; }
+.import.depth-17 { padding-left: 242px; }
+.import.depth-18 { padding-left: 256px; }
+.import.depth-19 { padding-left: 270px; }
+.import.depth-20 { padding-left: 284px; }
+.import.depth-21 { padding-left: 298px; }
+.import.depth-22 { padding-left: 312px; }
+.import.depth-23 { padding-left: 326px; }
+.import.depth-24 { padding-left: 340px; }
+.import.depth-25 { padding-left: 354px; }
+.import.depth-26 { padding-left: 368px; }
+.import.depth-27 { padding-left: 382px; }
+.import.depth-28 { padding-left: 396px; }
+.import.depth-29 { padding-left: 410px; }
+.import.depth-30 { padding-left: 424px; }

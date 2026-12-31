@@ -1,0 +1,15 @@
+/* Item Types editor (theme colors only). */
+.item-types .split > .list { flex: 3; }
+.item-types .split > .details { flex: 2; }
+.group-row td { font-weight: 600; background: var(--vscode-sideBarSectionHeader-background, transparent); }
+.table tr.group-row:hover td { background: var(--vscode-sideBarSectionHeader-background, transparent); }
+.group-row .badge { margin-left: 6px; }
+.item-types .path { word-break: break-all; }
+.item-types .tag + .tag { margin-left: 4px; }
+.item-types .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.item-types ul.chosen { margin: 0; padding-left: 18px; max-height: 160px; overflow: auto; color: var(--muted); }
+.item-types .build-actions { display: flex; flex-direction: column; gap: 10px; }
+.item-types tr.custom td:first-child { font-weight: 600; }
+.section-title { font-weight: 600; }
+.link { color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
+.link:hover { text-decoration: underline; }

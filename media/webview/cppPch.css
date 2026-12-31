@@ -1,0 +1,6 @@
+/* Precompiled Headers manager. */
+.cpp-pch .section { margin-bottom: 16px; }
+.cpp-pch .grid { max-width: 900px; }
+.cpp-pch .description { max-width: 900px; }
+.cpp-pch .table td .textbox { width: 100%; min-width: 140px; }
+.cpp-pch .table td .tag { margin-right: 4px; }

@@ -37,7 +37,7 @@ export function targetOf(node: SolutionNode): Target {
 export function registerFeature(context: vscode.ExtensionContext, explorer: SolutionExplorer, name: string, handler: FeatureHandler,
   exclusive = true): void {
   context.subscriptions.push(vscode.commands.registerCommand(`drlove.${name}`, async (arg?: unknown, all?: unknown) => {
-    const selected = explorer.view?.selection ?? [];
+    const selected = explorer.selection;
     const node = arg instanceof SolutionNode ? arg : arg === undefined ? selected[0] : undefined;
     const nodes = Array.isArray(all) && all.length && all.every(n => n instanceof SolutionNode) ? all as SolutionNode[]
       : node ? (arg === undefined ? [...selected] : [node]) : [];

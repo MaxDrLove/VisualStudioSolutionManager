@@ -1,0 +1,19 @@
+/* Localization Manager: culture columns, highlighted missing and empty translations, completion bars. */
+.loc-table td { vertical-align: top; padding: 1px 2px; white-space: normal; }
+.loc-table th { vertical-align: bottom; }
+.loc-key { font-weight: 600; min-width: 140px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+td.loc-key { padding: 4px 8px; }
+.loc-culture { min-width: 180px; }
+.loc-culture-title { display: flex; align-items: center; gap: 4px; }
+.loc-culture-name { font-weight: 600; }
+.loc-culture-display { color: var(--muted); font-weight: normal; }
+.loc-completion { font-weight: normal; }
+.loc-completion.incomplete { color: var(--vscode-editorWarning-foreground); }
+.loc-progress { height: 3px; margin-top: 3px; background: color-mix(in srgb, var(--border) 60%, transparent); }
+.loc-progress-bar { height: 100%; background: var(--vscode-progressBar-background); }
+.loc-cell .textbox { width: 100%; border-color: transparent; background: transparent; }
+.loc-cell .textbox:focus, .loc-cell .textbox:hover { border-color: var(--vscode-input-border, var(--border)); background: var(--vscode-input-background); }
+.loc-missing { background: color-mix(in srgb, var(--vscode-editorError-foreground) 14%, transparent); }
+.loc-empty { background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 14%, transparent); }
+.loc-comment { color: var(--muted); }
+textarea.cell { resize: vertical; font-family: inherit; min-height: 22px; line-height: 1.35; white-space: pre-wrap; }

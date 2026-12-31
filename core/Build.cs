@@ -62,6 +62,8 @@ static class Build
         var cancelled = Task.Run(Console.ReadLine);
         ProcessStartInfo start;
         bool native;
+        // Like Visual Studio, Restore and builds also restore the packages of packages.config projects.
+        bool packagesConfig;
         string? temporary = null;
         if (request.Project != null)
         {
@@ -70,6 +72,7 @@ static class Build
             if (Evaluation.LanguageOf(file) == "shared")
                 throw new InvalidOperationException(L.T("A shared project is built by the projects that import it."));
             native = await Evaluation.UsesNativeMsBuild(file);
+            packagesConfig = PackagesConfig.FileOf(file) != null;
             var (msbuild, problem) = await Engine(native, [file], Path.GetDirectoryName(file)!);
             if (problem != null) return Fail(file, problem);
             if (native && target == "Test") throw new InvalidOperationException(L.T("Tests are run with dotnet test on .NET SDK projects."));
@@ -88,6 +91,7 @@ static class Build
             native = false;
             foreach (var project in loaded)
                 if (await Evaluation.UsesNativeMsBuild(project)) native = true;
+            packagesConfig = loaded.Any(project => PackagesConfig.FileOf(project) != null);
             if (native && target == "Test") throw new InvalidOperationException(L.T("Running solution tests requires .NET SDK projects only."));
             var file = solution.FilePath;
             if (loaded.Count == 0) throw new InvalidOperationException(L.T("There is no loaded project to build."));
@@ -117,8 +121,16 @@ static class Build
         try
         {
             if (native && target is "Build" or "Rebuild" or "Publish") start.ArgumentList.Add("-restore");
+            if (packagesConfig && target is "Restore" or "Build" or "Rebuild" or "Publish") start.Property("RestorePackagesConfig", "true");
             if (native || target == "Rebuild") start.ArgumentList.Add("-target:" + target);
             start.ArgumentList.Add("-verbosity:minimal");
+            // "Build with Binary Log" (diagnostics feature area): the whole build is recorded for the structured log viewer.
+            if (request.OptionalText("binaryLog") is { Length: > 0 } binaryLog)
+            {
+                binaryLog = Path.GetFullPath(binaryLog);
+                Directory.CreateDirectory(Path.GetDirectoryName(binaryLog)!);
+                start.ArgumentList.Add("-bl:" + binaryLog);
+            }
             if (target != "Test")
             {
                 start.ArgumentList.Add("-nodeReuse:false");

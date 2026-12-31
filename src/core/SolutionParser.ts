@@ -98,6 +98,8 @@ export interface Evaluation {
   issues: Issue[];
   vcpkg: string | null;
   vcpkgDependencies: string[];
+  /** Custom item types declared by the project (AvailableItemName), offered as extra Build Actions. */
+  itemTypes?: string[];
 }
 
 export interface ConfigurationTable {
@@ -290,8 +292,9 @@ export type Target = 'Build' | 'Rebuild' | 'Clean' | 'Restore' | 'Publish' | 'Te
 
 // Builds in a dedicated helper process that streams MSBuild output line by line. Aborting the signal writes
 // "cancel" to its stdin; resolves with the exit code (2 when cancelled before starting).
+// `data` is the free-form payload of the request (e.g. { binaryLog } to record the build in a binary log).
 export function build(solution: string, project: string | undefined, target: Target, settings: Settings,
-  log: (line: string) => void, signal: AbortSignal, projectOnly = false): Promise<number> {
+  log: (line: string) => void, signal: AbortSignal, projectOnly = false, data?: Record<string, unknown>): Promise<number> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return resolve(2);
     const child = spawn('dotnet', [host], { cwd: path.dirname(host), windowsHide: true, env: environment() });
@@ -307,6 +310,6 @@ export function build(solution: string, project: string | undefined, target: Tar
       if (code === null) reject(new Error(l10n.t('Build interrupted: {0}', reason)));
       else resolve(code);
     });
-    child.stdin.write(JSON.stringify({ action: 'build', solution, project, target, settings, flag: projectOnly }) + '\n');
+    child.stdin.write(JSON.stringify({ action: 'build', solution, project, target, settings, flag: projectOnly, data }) + '\n');
   });
 }

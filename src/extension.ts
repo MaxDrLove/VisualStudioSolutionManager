@@ -3,9 +3,14 @@ import { registerBuilds } from './builds';
 import { DragAndDrop, registerCommands } from './commands';
 import { shutdown } from './core/SolutionParser';
 import { registerFeatures } from './features';
+import { registerFolderProjects } from './folders';
+import { CppConfigurations, registerIntelliSense } from './intellisense';
+import { registerLegacy } from './legacy';
 import { registerManagers } from './managers';
 import { registerStatusBar } from './statusBar';
+import { registerTesting, TestExplorer } from './testing';
 import { SolutionExplorer } from './views/SolutionExplorer';
+import { FolderProjects } from './views/FolderProjects';
 import { registerWindows } from './windows';
 
 // Files whose changes alter the tree structure (solutions, projects, MSBuild imports, filters, vcpkg/launch settings).
@@ -13,7 +18,9 @@ const structural = /\.(slnx?|slnf|\w+proj|projitems|props|targets|filters)$|[\\/
 // Build output and tool folders never trigger a refresh.
 const ignored = /[\\/](node_modules|bin|obj|\.git|\.vs)([\\/]|$)/i;
 
-export function activate(context: vscode.ExtensionContext): SolutionExplorer {
+export function activate(context: vscode.ExtensionContext): SolutionExplorer & {
+  folderProjects: FolderProjects; intelliSense: CppConfigurations; testExplorer: TestExplorer;
+} {
   const explorer = new SolutionExplorer(context.workspaceState);
   const view = vscode.window.createTreeView('drloveSolutionExplorer', {
     treeDataProvider: explorer, canSelectMany: true, showCollapseAll: true, dragAndDropController: new DragAndDrop(explorer)
@@ -35,10 +42,18 @@ export function activate(context: vscode.ExtensionContext): SolutionExplorer {
     vscode.commands.executeCommand('workbench.action.openWalkthrough', `${context.extension.id}#gettingStarted`, false)));
   registerCommands(context, explorer);
   registerManagers(context, explorer);
-  registerBuilds(context, explorer);
+  const builds = registerBuilds(context, explorer);
   registerWindows(context, explorer, view);
   registerStatusBar(context, explorer);
   registerFeatures(context, explorer, view);
+  // Legacy .NET projects: packages.config to PackageReference migration.
+  registerLegacy(context, explorer);
+  // CMake, Meson, Ninja and Make projects of the workspace folders (Folder Projects view).
+  const folderProjects = registerFolderProjects(context, explorer, builds);
+  // C/C++ IntelliSense of Visual C++ and CMake projects through the C/C++ extension.
+  const intelliSense = registerIntelliSense(context, explorer, folderProjects);
+  // .NET tests of the solutions in the Testing view (Visual Studio's Test Explorer).
+  const testExplorer = registerTesting(context, explorer, builds, folderProjects);
 
   // Track Active Item (drlove.trackActiveItem): reveal the active editor's file in the tree, debounced.
   let tracking: NodeJS.Timeout | undefined;
@@ -67,7 +82,7 @@ export function activate(context: vscode.ExtensionContext): SolutionExplorer {
     if (event.affectsConfiguration('drlove')) explorer.refresh();
   }));
   void explorer.updateContext();
-  return explorer;
+  return Object.assign(explorer, { folderProjects, intelliSense, testExplorer });
 }
 
 export function deactivate(): void {

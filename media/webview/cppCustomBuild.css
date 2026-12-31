@@ -1,0 +1,4 @@
+/* Custom Build Tool window. */
+.cpp-custom-build .list-item .meta.cb-custom { color: var(--vscode-textLink-foreground); }
+.cpp-custom-build .details .field { margin: 2px 0; }
+.cpp-custom-build #not-custom { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }

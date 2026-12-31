@@ -9,6 +9,7 @@ import {
   addPackage, addPort, createManifest, findVcpkg, ListedPackage, listPackages, PackageResult, packageVersions, Port, portName,
   readManifest, removePackage, removePort, searchPackages, searchPorts
 } from '../core/Packages';
+import { packagesConfigFile } from '../core/ProjectTypes';
 import { applyEdit, checkSaved, errorText } from '../ui';
 import { isUnloaded, same, SolutionExplorer } from '../views/SolutionExplorer';
 import { Window } from './Window';
@@ -66,7 +67,9 @@ export async function openPackageManager(explorer: SolutionExplorer, options: Pa
     if (project) return [{ path: project, name: projectName(project) }];
     const info = await explorer.info(solution);
     const settings = explorer.settings(solution);
-    return info.projects.filter(p => p.exists && /\.(cs|vb|fs)proj$/i.test(p.path) && !isUnloaded(settings, p)).map(p => ({ path: p.path, name: p.name }));
+    // packages.config projects are left out: the dotnet CLI cannot manage them until they are migrated.
+    return info.projects.filter(p => p.exists && /\.(cs|vb|fs)proj$/i.test(p.path) && !isUnloaded(settings, p) && !packagesConfigFile(p.path))
+      .map(p => ({ path: p.path, name: p.name }));
   };
   const fromEvaluation = async (file: string) => (await explorer.evaluation(solution, file)).references
     .filter(r => r.kind === 'PackageReference' && !r.implicit).map(r => ({ id: r.name, project: file, version: r.version ?? '' }));

@@ -1,0 +1,14 @@
+/* Settings designer: in-place grid editors. */
+.settings .header .field .dropdown { min-width: 150px; }
+.settings-grid td { padding: 1px 2px; }
+.settings-grid th:first-child { width: 24%; }
+.settings-grid th:nth-child(2) { width: 22%; }
+.settings-grid th:nth-child(3) { width: 14%; }
+.settings-grid .textbox, .settings-grid .dropdown { width: 100%; border-color: transparent; background: transparent; }
+.settings-grid .textbox:focus, .settings-grid .textbox:hover, .settings-grid .dropdown:focus, .settings-grid .dropdown:hover {
+  border-color: var(--vscode-input-border, var(--border));
+  background: var(--vscode-input-background);
+}
+.settings-grid .dropdown option { background: var(--vscode-dropdown-background); }
+.settings-grid tr.selected .textbox, .settings-grid tr.selected .dropdown { color: inherit; }
+.settings-value { display: flex; align-items: center; gap: 4px; }

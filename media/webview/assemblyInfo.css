@@ -1,0 +1,8 @@
+/* Assembly Information dialog. */
+.assembly-fields { padding: 8px 16px; max-width: 640px; }
+.assembly-fields .field { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 8px; margin: 4px 0; }
+.assembly-fields .checkbox { margin: 8px 0 8px 158px; }
+.assembly-row { display: flex; gap: 6px; }
+.assembly-row .textbox { flex: 1; }
+.assembly-fields .textbox.invalid { border-color: var(--vscode-inputValidation-errorBorder, red); }
+.assembly-fields .hint { margin-top: 12px; }

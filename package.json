@@ -2,7 +2,7 @@
   "name": "drlove-solution-manager",
   "displayName": "%extension.displayName%",
   "description": "%extension.description%",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "publisher": "drlove",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -43,7 +43,15 @@
   ],
   "activationEvents": [
     "onView:drloveSolutionExplorer",
-    "workspaceContains:**/*.{sln,slnx,slnf}"
+    "workspaceContains:**/*.{sln,slnx,slnf}",
+    "workspaceContains:CMakeLists.txt",
+    "workspaceContains:*/CMakeLists.txt",
+    "workspaceContains:CMakePresets.json",
+    "workspaceContains:meson.build",
+    "workspaceContains:build.ninja",
+    "workspaceContains:Makefile",
+    "workspaceContains:makefile",
+    "workspaceContains:GNUmakefile"
   ],
   "main": "./out/extension.js",
   "l10n": "./l10n",
@@ -79,6 +87,34 @@
           "icon": "media/activitybar.svg",
           "contextualTitle": "Dr.Love",
           "when": "drlove.solutionLoaded"
+        },
+        {
+          "id": "drloveFolderProjects",
+          "name": "%view.drloveFolderProjects%",
+          "icon": "media/activitybar.svg",
+          "contextualTitle": "Dr.Love",
+          "when": "drlove.folderProjects"
+        },
+        {
+          "id": "drloveSolutionExplorer1",
+          "name": "%view.drloveSolutionExplorer1%",
+          "icon": "media/activitybar.svg",
+          "contextualTitle": "Dr.Love",
+          "when": "drlove.view1"
+        },
+        {
+          "id": "drloveSolutionExplorer2",
+          "name": "%view.drloveSolutionExplorer2%",
+          "icon": "media/activitybar.svg",
+          "contextualTitle": "Dr.Love",
+          "when": "drlove.view2"
+        },
+        {
+          "id": "drloveSolutionExplorer3",
+          "name": "%view.drloveSolutionExplorer3%",
+          "icon": "media/activitybar.svg",
+          "contextualTitle": "Dr.Love",
+          "when": "drlove.view3"
         }
       ]
     },
@@ -660,6 +696,518 @@
         "command": "drlove.delete",
         "title": "%command.delete%",
         "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.manageAnalyzers",
+        "title": "%command.manageAnalyzers%",
+        "category": "Dr.Love",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "drlove.sourceGenerators",
+        "title": "%command.sourceGenerators%",
+        "category": "Dr.Love",
+        "icon": "$(symbol-event)"
+      },
+      {
+        "command": "drlove.addAnalyzer",
+        "title": "%command.addAnalyzer%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.newEditorConfig",
+        "title": "%command.newEditorConfig%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.newEmptyEditorConfig",
+        "title": "%command.newEmptyEditorConfig%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.openEditorConfigDesigner",
+        "title": "%command.openEditorConfigDesigner%",
+        "category": "Dr.Love",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "drlove.migrateRuleSet",
+        "title": "%command.migrateRuleSet%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.cppPropertyManager",
+        "title": "%command.cppPropertyManager%",
+        "category": "Dr.Love",
+        "icon": "$(layers)"
+      },
+      {
+        "command": "drlove.cppFilters",
+        "title": "%command.cppFilters%",
+        "category": "Dr.Love",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "drlove.cppPrecompiledHeaders",
+        "title": "%command.cppPrecompiledHeaders%",
+        "category": "Dr.Love",
+        "icon": "$(file-binary)"
+      },
+      {
+        "command": "drlove.cppPchDiagnostics",
+        "title": "%command.cppPchDiagnostics%",
+        "category": "Dr.Love",
+        "icon": "$(warning)"
+      },
+      {
+        "command": "drlove.cppModules",
+        "title": "%command.cppModules%",
+        "category": "Dr.Love",
+        "icon": "$(symbol-module)"
+      },
+      {
+        "command": "drlove.cppNewModule",
+        "title": "%command.cppNewModule%",
+        "category": "Dr.Love",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "drlove.cppBuildCustomizations",
+        "title": "%command.cppBuildCustomizations%",
+        "category": "Dr.Love",
+        "icon": "$(extensions)"
+      },
+      {
+        "command": "drlove.cppCustomBuildTool",
+        "title": "%command.cppCustomBuildTool%",
+        "category": "Dr.Love",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "drlove.cppRetarget",
+        "title": "%command.cppRetarget%",
+        "category": "Dr.Love",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "drlove.cppToolsets",
+        "title": "%command.cppToolsets%",
+        "category": "Dr.Love",
+        "icon": "$(server-environment)"
+      },
+      {
+        "command": "drlove.projectLoadDiagnostics",
+        "title": "%command.projectLoadDiagnostics%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.designTimeInspector",
+        "title": "%command.designTimeInspector%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.compatibilityChecker",
+        "title": "%command.compatibilityChecker%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.buildWithBinaryLog",
+        "title": "%command.buildWithBinaryLog%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.openBinaryLog",
+        "title": "%command.openBinaryLog%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.folderRefresh",
+        "title": "%command.folderRefresh%",
+        "category": "Dr.Love",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "drlove.folderConfigure",
+        "title": "%command.folderConfigure%",
+        "category": "Dr.Love",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "drlove.folderBuild",
+        "title": "%command.folderBuild%",
+        "category": "Dr.Love",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "drlove.folderRebuild",
+        "title": "%command.folderRebuild%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.folderClean",
+        "title": "%command.folderClean%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.folderTest",
+        "title": "%command.folderTest%",
+        "category": "Dr.Love",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "drlove.folderBuildTarget",
+        "title": "%command.folderBuildTarget%",
+        "category": "Dr.Love",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "drlove.folderDebug",
+        "title": "%command.folderDebug%",
+        "category": "Dr.Love",
+        "icon": "$(debug-start)"
+      },
+      {
+        "command": "drlove.folderRun",
+        "title": "%command.folderRun%",
+        "category": "Dr.Love",
+        "icon": "$(run)"
+      },
+      {
+        "command": "drlove.folderSelectConfiguration",
+        "title": "%command.folderSelectConfiguration%",
+        "category": "Dr.Love",
+        "icon": "$(settings)"
+      },
+      {
+        "command": "drlove.folderDeleteCache",
+        "title": "%command.folderDeleteCache%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.folderOpenBuildFile",
+        "title": "%command.folderOpenBuildFile%",
+        "category": "Dr.Love",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "drlove.migratePackagesConfig",
+        "title": "%command.migratePackagesConfig%",
+        "category": "Dr.Love",
+        "icon": "$(package)"
+      },
+      {
+        "command": "drlove.targetFrameworks",
+        "title": "%command.targetFrameworks%",
+        "category": "Dr.Love",
+        "icon": "$(versions)"
+      },
+      {
+        "command": "drlove.projectSdk",
+        "title": "%command.projectSdk%",
+        "category": "Dr.Love",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "drlove.buildEvents",
+        "title": "%command.buildEvents%",
+        "category": "Dr.Love",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "drlove.itemTypes",
+        "title": "%command.itemTypes%",
+        "category": "Dr.Love",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "drlove.customBuildActions",
+        "title": "%command.customBuildActions%",
+        "category": "Dr.Love",
+        "icon": "$(symbol-enum)"
+      },
+      {
+        "command": "drlove.projectCapabilities",
+        "title": "%command.projectCapabilities%",
+        "category": "Dr.Love",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "drlove.projectOverview",
+        "title": "%command.projectOverview%",
+        "category": "Dr.Love",
+        "icon": "$(info)"
+      },
+      {
+        "command": "drlove.itemMetadata",
+        "title": "%command.itemMetadata%",
+        "category": "Dr.Love",
+        "icon": "$(tag)"
+      },
+      {
+        "command": "drlove.resourceView",
+        "title": "%command.resourceView%",
+        "category": "Dr.Love",
+        "icon": "$(file-media)"
+      },
+      {
+        "command": "drlove.openResourceEditor",
+        "title": "%command.openResourceEditor%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.openManifestEditor",
+        "title": "%command.openManifestEditor%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.localizationManager",
+        "title": "%command.localizationManager%",
+        "category": "Dr.Love",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "drlove.addApplicationManifest",
+        "title": "%command.addApplicationManifest%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.assemblyInformation",
+        "title": "%command.assemblyInformation%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.signing",
+        "title": "%command.signing%",
+        "category": "Dr.Love",
+        "icon": "$(key)"
+      },
+      {
+        "command": "drlove.connectedServices",
+        "title": "%command.connectedServices%",
+        "category": "Dr.Love",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "drlove.addConnectedService",
+        "title": "%command.addConnectedService%",
+        "category": "Dr.Love",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "drlove.addServiceReference",
+        "title": "%command.addServiceReference%",
+        "category": "Dr.Love",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "drlove.addRestApiClient",
+        "title": "%command.addRestApiClient%",
+        "category": "Dr.Love",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "drlove.addDockerSupport",
+        "title": "%command.addDockerSupport%",
+        "category": "Dr.Love",
+        "icon": "$(package)"
+      },
+      {
+        "command": "drlove.addOrchestratorSupport",
+        "title": "%command.addOrchestratorSupport%",
+        "category": "Dr.Love",
+        "icon": "$(layers)"
+      },
+      {
+        "command": "drlove.manageUserSecrets",
+        "title": "%command.manageUserSecrets%",
+        "category": "Dr.Love",
+        "icon": "$(key)"
+      },
+      {
+        "command": "drlove.environments",
+        "title": "%command.environments%",
+        "category": "Dr.Love",
+        "icon": "$(symbol-enum)"
+      },
+      {
+        "command": "drlove.certificates",
+        "title": "%command.certificates%",
+        "category": "Dr.Love",
+        "icon": "$(workspace-trusted)"
+      },
+      {
+        "command": "drlove.containerSettings",
+        "title": "%command.containerSettings%",
+        "category": "Dr.Love",
+        "icon": "$(package)"
+      },
+      {
+        "command": "drlove.publishContainer",
+        "title": "%command.publishContainer%",
+        "category": "Dr.Love",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "drlove.loadDirectDependencies",
+        "title": "%command.loadDirectDependencies%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.loadDependencyTree",
+        "title": "%command.loadDependencyTree%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.hideUnloadedProjects",
+        "title": "%command.hideUnloadedProjects%",
+        "category": "Dr.Love",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "drlove.showUnloadedProjects",
+        "title": "%command.showUnloadedProjects%",
+        "category": "Dr.Love",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "drlove.updateSolutionFilter",
+        "title": "%command.updateSolutionFilter%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.editSolutionFilter",
+        "title": "%command.editSolutionFilter%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.newSolutionItem",
+        "title": "%command.newSolutionItem%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.renameSolutionItem",
+        "title": "%command.renameSolutionItem%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.moveToSolutionFolder",
+        "title": "%command.moveToSolutionFolder%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.addSharedReference",
+        "title": "%command.addSharedReference%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.newWebSiteItem",
+        "title": "%command.newWebSiteItem%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.addWebSiteFile",
+        "title": "%command.addWebSiteFile%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.newWebSiteFolder",
+        "title": "%command.newWebSiteFolder%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.renameWebSiteItem",
+        "title": "%command.renameWebSiteItem%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.deleteWebSiteItem",
+        "title": "%command.deleteWebSiteItem%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.addExistingWebSite",
+        "title": "%command.addExistingWebSite%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.locateProject",
+        "title": "%command.locateProject%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.retryProjectLoad",
+        "title": "%command.retryProjectLoad%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.newSolutionExplorerView",
+        "title": "%command.newSolutionExplorerView%",
+        "category": "Dr.Love",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "drlove.scopeViewToThis",
+        "title": "%command.scopeViewToThis%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.inView",
+        "title": "%command.inView%",
+        "category": "Dr.Love"
+      },
+      {
+        "command": "drlove.showAllFilesView1",
+        "title": "%command.showAllFilesView1%",
+        "category": "Dr.Love",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "drlove.hideAllFilesView1",
+        "title": "%command.hideAllFilesView1%",
+        "category": "Dr.Love",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "drlove.closeView1",
+        "title": "%command.closeView1%",
+        "category": "Dr.Love",
+        "icon": "$(close)"
+      },
+      {
+        "command": "drlove.showAllFilesView2",
+        "title": "%command.showAllFilesView2%",
+        "category": "Dr.Love",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "drlove.hideAllFilesView2",
+        "title": "%command.hideAllFilesView2%",
+        "category": "Dr.Love",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "drlove.closeView2",
+        "title": "%command.closeView2%",
+        "category": "Dr.Love",
+        "icon": "$(close)"
+      },
+      {
+        "command": "drlove.showAllFilesView3",
+        "title": "%command.showAllFilesView3%",
+        "category": "Dr.Love",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "drlove.hideAllFilesView3",
+        "title": "%command.hideAllFilesView3%",
+        "category": "Dr.Love",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "drlove.closeView3",
+        "title": "%command.closeView3%",
+        "category": "Dr.Love",
+        "icon": "$(close)"
       }
     ],
     "submenus": [
@@ -927,6 +1475,314 @@
           "when": "false"
         },
         {
+          "command": "drlove.manageAnalyzers",
+          "when": "false"
+        },
+        {
+          "command": "drlove.sourceGenerators",
+          "when": "false"
+        },
+        {
+          "command": "drlove.addAnalyzer",
+          "when": "false"
+        },
+        {
+          "command": "drlove.newEditorConfig",
+          "when": "false"
+        },
+        {
+          "command": "drlove.newEmptyEditorConfig",
+          "when": "false"
+        },
+        {
+          "command": "drlove.openEditorConfigDesigner",
+          "when": "false"
+        },
+        {
+          "command": "drlove.migrateRuleSet",
+          "when": "false"
+        },
+        {
+          "command": "drlove.cppPropertyManager",
+          "when": "false"
+        },
+        {
+          "command": "drlove.cppFilters",
+          "when": "false"
+        },
+        {
+          "command": "drlove.cppPrecompiledHeaders",
+          "when": "false"
+        },
+        {
+          "command": "drlove.cppPchDiagnostics",
+          "when": "false"
+        },
+        {
+          "command": "drlove.cppModules",
+          "when": "false"
+        },
+        {
+          "command": "drlove.cppNewModule",
+          "when": "false"
+        },
+        {
+          "command": "drlove.cppBuildCustomizations",
+          "when": "false"
+        },
+        {
+          "command": "drlove.cppCustomBuildTool",
+          "when": "false"
+        },
+        {
+          "command": "drlove.designTimeInspector",
+          "when": "false"
+        },
+        {
+          "command": "drlove.folderConfigure",
+          "when": "false"
+        },
+        {
+          "command": "drlove.folderBuild",
+          "when": "false"
+        },
+        {
+          "command": "drlove.folderRebuild",
+          "when": "false"
+        },
+        {
+          "command": "drlove.folderClean",
+          "when": "false"
+        },
+        {
+          "command": "drlove.folderTest",
+          "when": "false"
+        },
+        {
+          "command": "drlove.folderBuildTarget",
+          "when": "false"
+        },
+        {
+          "command": "drlove.folderDebug",
+          "when": "false"
+        },
+        {
+          "command": "drlove.folderRun",
+          "when": "false"
+        },
+        {
+          "command": "drlove.folderDeleteCache",
+          "when": "false"
+        },
+        {
+          "command": "drlove.folderOpenBuildFile",
+          "when": "false"
+        },
+        {
+          "command": "drlove.migratePackagesConfig",
+          "when": "false"
+        },
+        {
+          "command": "drlove.targetFrameworks",
+          "when": "false"
+        },
+        {
+          "command": "drlove.projectSdk",
+          "when": "false"
+        },
+        {
+          "command": "drlove.buildEvents",
+          "when": "false"
+        },
+        {
+          "command": "drlove.itemTypes",
+          "when": "false"
+        },
+        {
+          "command": "drlove.customBuildActions",
+          "when": "false"
+        },
+        {
+          "command": "drlove.projectCapabilities",
+          "when": "false"
+        },
+        {
+          "command": "drlove.projectOverview",
+          "when": "false"
+        },
+        {
+          "command": "drlove.itemMetadata",
+          "when": "false"
+        },
+        {
+          "command": "drlove.resourceView",
+          "when": "false"
+        },
+        {
+          "command": "drlove.openResourceEditor",
+          "when": "false"
+        },
+        {
+          "command": "drlove.openManifestEditor",
+          "when": "false"
+        },
+        {
+          "command": "drlove.localizationManager",
+          "when": "false"
+        },
+        {
+          "command": "drlove.addApplicationManifest",
+          "when": "false"
+        },
+        {
+          "command": "drlove.assemblyInformation",
+          "when": "false"
+        },
+        {
+          "command": "drlove.signing",
+          "when": "false"
+        },
+        {
+          "command": "drlove.connectedServices",
+          "when": "false"
+        },
+        {
+          "command": "drlove.addConnectedService",
+          "when": "false"
+        },
+        {
+          "command": "drlove.addServiceReference",
+          "when": "false"
+        },
+        {
+          "command": "drlove.addRestApiClient",
+          "when": "false"
+        },
+        {
+          "command": "drlove.addDockerSupport",
+          "when": "false"
+        },
+        {
+          "command": "drlove.addOrchestratorSupport",
+          "when": "false"
+        },
+        {
+          "command": "drlove.manageUserSecrets",
+          "when": "false"
+        },
+        {
+          "command": "drlove.environments",
+          "when": "false"
+        },
+        {
+          "command": "drlove.containerSettings",
+          "when": "false"
+        },
+        {
+          "command": "drlove.publishContainer",
+          "when": "false"
+        },
+        {
+          "command": "drlove.loadDirectDependencies",
+          "when": "false"
+        },
+        {
+          "command": "drlove.loadDependencyTree",
+          "when": "false"
+        },
+        {
+          "command": "drlove.newSolutionItem",
+          "when": "false"
+        },
+        {
+          "command": "drlove.renameSolutionItem",
+          "when": "false"
+        },
+        {
+          "command": "drlove.moveToSolutionFolder",
+          "when": "false"
+        },
+        {
+          "command": "drlove.addSharedReference",
+          "when": "false"
+        },
+        {
+          "command": "drlove.newWebSiteItem",
+          "when": "false"
+        },
+        {
+          "command": "drlove.addWebSiteFile",
+          "when": "false"
+        },
+        {
+          "command": "drlove.newWebSiteFolder",
+          "when": "false"
+        },
+        {
+          "command": "drlove.renameWebSiteItem",
+          "when": "false"
+        },
+        {
+          "command": "drlove.deleteWebSiteItem",
+          "when": "false"
+        },
+        {
+          "command": "drlove.addExistingWebSite",
+          "when": "false"
+        },
+        {
+          "command": "drlove.locateProject",
+          "when": "false"
+        },
+        {
+          "command": "drlove.retryProjectLoad",
+          "when": "false"
+        },
+        {
+          "command": "drlove.scopeViewToThis",
+          "when": "false"
+        },
+        {
+          "command": "drlove.inView",
+          "when": "false"
+        },
+        {
+          "command": "drlove.showAllFilesView1",
+          "when": "false"
+        },
+        {
+          "command": "drlove.hideAllFilesView1",
+          "when": "false"
+        },
+        {
+          "command": "drlove.closeView1",
+          "when": "false"
+        },
+        {
+          "command": "drlove.showAllFilesView2",
+          "when": "false"
+        },
+        {
+          "command": "drlove.hideAllFilesView2",
+          "when": "false"
+        },
+        {
+          "command": "drlove.closeView2",
+          "when": "false"
+        },
+        {
+          "command": "drlove.showAllFilesView3",
+          "when": "false"
+        },
+        {
+          "command": "drlove.hideAllFilesView3",
+          "when": "false"
+        },
+        {
+          "command": "drlove.closeView3",
+          "when": "false"
+        },
+        {
           "command": "drlove.cancelBuild",
           "when": "drlove.building"
         }
@@ -1056,353 +1912,673 @@
           "command": "drlove.gettingStarted",
           "when": "view == drloveSolutionExplorer",
           "group": "6_help@1"
+        },
+        {
+          "command": "drlove.cancelBuild",
+          "when": "view == drloveFolderProjects && drlove.building",
+          "group": "navigation@0"
+        },
+        {
+          "command": "drlove.folderRefresh",
+          "when": "view == drloveFolderProjects",
+          "group": "navigation@2"
+        },
+        {
+          "command": "drlove.showTools",
+          "when": "view == drloveFolderProjects",
+          "group": "1_tools@1"
+        },
+        {
+          "command": "drlove.hideUnloadedProjects",
+          "when": "view == drloveSolutionExplorer && drlove.solutionLoaded && !drlove.hideUnloaded",
+          "group": "5_view@2"
+        },
+        {
+          "command": "drlove.showUnloadedProjects",
+          "when": "view == drloveSolutionExplorer && drlove.solutionLoaded && drlove.hideUnloaded",
+          "group": "5_view@2"
+        },
+        {
+          "command": "drlove.showAllFilesView1",
+          "when": "view == drloveSolutionExplorer1 && !drlove.view1ShowAll",
+          "group": "navigation@4"
+        },
+        {
+          "command": "drlove.hideAllFilesView1",
+          "when": "view == drloveSolutionExplorer1 && drlove.view1ShowAll",
+          "group": "navigation@4"
+        },
+        {
+          "command": "drlove.refresh",
+          "when": "view == drloveSolutionExplorer1",
+          "group": "navigation@6"
+        },
+        {
+          "command": "drlove.closeView1",
+          "when": "view == drloveSolutionExplorer1",
+          "group": "navigation@9"
+        },
+        {
+          "command": "drlove.showAllFilesView2",
+          "when": "view == drloveSolutionExplorer2 && !drlove.view2ShowAll",
+          "group": "navigation@4"
+        },
+        {
+          "command": "drlove.hideAllFilesView2",
+          "when": "view == drloveSolutionExplorer2 && drlove.view2ShowAll",
+          "group": "navigation@4"
+        },
+        {
+          "command": "drlove.refresh",
+          "when": "view == drloveSolutionExplorer2",
+          "group": "navigation@6"
+        },
+        {
+          "command": "drlove.closeView2",
+          "when": "view == drloveSolutionExplorer2",
+          "group": "navigation@9"
+        },
+        {
+          "command": "drlove.showAllFilesView3",
+          "when": "view == drloveSolutionExplorer3 && !drlove.view3ShowAll",
+          "group": "navigation@4"
+        },
+        {
+          "command": "drlove.hideAllFilesView3",
+          "when": "view == drloveSolutionExplorer3 && drlove.view3ShowAll",
+          "group": "navigation@4"
+        },
+        {
+          "command": "drlove.refresh",
+          "when": "view == drloveSolutionExplorer3",
+          "group": "navigation@6"
+        },
+        {
+          "command": "drlove.closeView3",
+          "when": "view == drloveSolutionExplorer3",
+          "group": "navigation@9"
         }
       ],
       "view/item/context": [
         {
           "command": "drlove.build",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "1_build@1"
         },
         {
           "command": "drlove.rebuild",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "1_build@2"
         },
         {
           "command": "drlove.clean",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "1_build@3"
         },
         {
           "command": "drlove.restore",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "1_build@4"
         },
         {
           "command": "drlove.test",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "1_build@5"
         },
         {
           "command": "drlove.batchBuild",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "1_build@6"
         },
         {
           "command": "drlove.configurationManager",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "2_config@1"
         },
         {
           "command": "drlove.selectConfiguration",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "2_config@2"
         },
         {
           "command": "drlove.setStartupProjects",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "2_config@3"
         },
         {
           "command": "drlove.projectDependencies",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "2_config@4"
         },
         {
           "command": "drlove.buildOrder",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "2_config@5"
         },
         {
           "submenu": "drlove.add",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|solutionFolder|project|folder)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|solutionFolder|project|folder)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project|folder)\\b/ && viewItem =~ /\\b(website)\\b/",
           "group": "3_add@1"
         },
         {
           "command": "drlove.manageSolutionNuGet",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "4_manage@1"
         },
         {
           "command": "drlove.analyze",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|project|issues)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|project|issues)\\b/",
           "group": "4_manage@3"
         },
         {
           "command": "drlove.saveSolutionFilter",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "4_manage@4"
         },
         {
           "command": "drlove.migrateSolution",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/ && viewItem =~ /\\b(sln)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/ && viewItem =~ /\\b(sln)\\b/",
           "group": "4_manage@5"
         },
         {
           "submenu": "drlove.analyzeMenu",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|project)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|project)\\b/",
           "group": "4_manage@6"
         },
         {
           "submenu": "drlove.projectTools",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|project)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|project)\\b/",
           "group": "5_settings@0"
         },
         {
           "command": "drlove.renameSolutionFolder",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solutionFolder)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solutionFolder)\\b/",
           "group": "6_edit@3"
         },
         {
           "command": "drlove.removeSolutionFolder",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solutionFolder)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solutionFolder)\\b/",
           "group": "6_edit@4"
         },
         {
           "command": "drlove.removeSolutionItem",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solutionFile)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solutionFile)\\b/",
           "group": "6_edit@4"
         },
         {
           "command": "drlove.build",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/",
           "group": "1_build@1"
         },
         {
           "command": "drlove.rebuild",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/",
           "group": "1_build@2"
         },
         {
           "command": "drlove.clean",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/",
           "group": "1_build@3"
         },
         {
           "submenu": "drlove.projectOnly",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/",
           "group": "1_build@4"
         },
         {
           "command": "drlove.restore",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
           "group": "1_build@5"
         },
         {
           "command": "drlove.publish",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
           "group": "1_build@6"
         },
         {
           "command": "drlove.test",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
           "group": "1_build@7"
         },
         {
           "command": "drlove.setStartup",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/",
           "group": "2_debug@1"
         },
         {
           "command": "drlove.debugProject",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/",
           "group": "2_debug@2"
         },
         {
           "command": "drlove.runProject",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/",
           "group": "2_debug@3"
         },
         {
           "command": "drlove.selectLaunchProfile",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
           "group": "2_debug@4"
         },
         {
           "command": "drlove.openLaunchSettings",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
           "group": "2_debug@5"
         },
         {
           "command": "drlove.manageNuGet",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project|dependencies|group|package)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project|dependencies|group|package)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
           "group": "4_manage@1"
         },
         {
           "command": "drlove.manageVcpkg",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project|dependencies|group)\\b/ && viewItem =~ /\\b(cpp)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project|dependencies|group)\\b/ && viewItem =~ /\\b(cpp)\\b/",
           "group": "4_manage@2"
         },
         {
           "command": "drlove.projectDependencies",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project|unloaded)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project|unloaded)\\b/",
           "group": "5_settings@1"
         },
         {
           "command": "drlove.mapProject",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/",
           "group": "5_settings@2"
         },
         {
           "command": "drlove.selectFramework",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
           "group": "5_settings@3"
         },
         {
           "command": "drlove.moveProject",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project|unloaded)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project|unloaded)\\b/",
           "group": "6_edit@5"
         },
         {
           "command": "drlove.renameProject",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
           "group": "6_edit@3"
         },
         {
           "command": "drlove.removeProject",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project|unloaded)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project|unloaded)\\b/",
           "group": "6_edit@4"
         },
         {
           "command": "drlove.unloadProject",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/",
           "group": "6_edit@6"
         },
         {
           "command": "drlove.reloadProject",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(unloaded)\\b/ && viewItem =~ /\\b(unloadedLocal|outsideFilter)\\b/ && viewItem =~ /^(?!.*\\b(missing)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(unloaded)\\b/ && viewItem =~ /\\b(unloadedLocal|outsideFilter)\\b/ && viewItem =~ /^(?!.*\\b(missing|unavailable)\\b)/",
           "group": "6_edit@6"
         },
         {
           "command": "drlove.projectProperties",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
           "group": "9_properties@1"
         },
         {
           "command": "drlove.openToSide",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(file|solutionFile|extraFile)\\b/ && viewItem =~ /^(?!.*\\b(missing)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file|solutionFile|extraFile)\\b/ && viewItem =~ /^(?!.*\\b(missing)\\b)/",
           "group": "navigation@1"
         },
         {
           "command": "drlove.includeInProject",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(extraFile)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(extraFile)\\b/",
           "group": "3_add@2"
         },
         {
           "command": "drlove.cut",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(file|folder|project|unloaded|solutionFolder)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /^(?!.*\\b(link|virtual)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file|folder|project|unloaded|solutionFolder|solutionFile)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /^(?!.*\\b(link|virtual)\\b)/",
           "group": "6_edit@1"
         },
         {
           "command": "drlove.copy",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(file|folder|extraFile)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /^(?!.*\\b(link|virtual)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file|folder|extraFile)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /^(?!.*\\b(link|virtual)\\b)/",
           "group": "6_edit@1"
         },
         {
           "command": "drlove.paste",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|solutionFolder|project|folder|file)\\b/ && drlove.canPaste",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|solutionFolder|solutionFile|project|folder|file)\\b/ && drlove.canPaste",
           "group": "6_edit@2"
         },
         {
           "command": "drlove.renameFile",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(file)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
           "group": "6_edit@3"
         },
         {
           "command": "drlove.renameFolder",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(folder)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(folder)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
           "group": "6_edit@3"
         },
         {
           "command": "drlove.removeFile",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(file|folder)\\b/ && viewItem =~ /^(?!.*\\b(readonly)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file|folder)\\b/ && viewItem =~ /^(?!.*\\b(readonly)\\b)/",
           "group": "6_edit@4"
         },
         {
           "command": "drlove.deleteItem",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(file|extraFile)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /^(?!.*\\b(link)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file|extraFile)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /^(?!.*\\b(link)\\b)/",
           "group": "6_edit@5"
         },
         {
           "command": "drlove.deleteItem",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(folder)\\b/ && viewItem =~ /\\b(physical)\\b/ && viewItem =~ /^(?!.*\\b(virtual|readonly)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(folder)\\b/ && viewItem =~ /\\b(physical)\\b/ && viewItem =~ /^(?!.*\\b(virtual|readonly)\\b)/",
           "group": "6_edit@5"
         },
         {
           "command": "drlove.removeFilter",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(folder)\\b/ && viewItem =~ /\\b(filter)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(folder)\\b/ && viewItem =~ /\\b(filter)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
           "group": "6_edit@5"
         },
         {
           "command": "drlove.fileProperties",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(file)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
           "group": "9_properties@1"
         },
         {
           "command": "drlove.propertyPages",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
           "group": "9_properties@1"
         },
         {
           "command": "drlove.showProperties",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(file)\\b/ && viewItem =~ /\\b(readonly|missing)\\b/ || view == drloveSolutionExplorer && viewItem =~ /^(folder|reference|package|solutionFolder|solutionFile|extraFile|unloaded)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file)\\b/ && viewItem =~ /\\b(readonly|missing)\\b/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(folder|reference|package|solutionFolder|solutionFile|extraFile|unloaded)\\b/",
           "group": "9_properties@2"
         },
         {
           "command": "drlove.addReference",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(dependencies)\\b/ || view == drloveSolutionExplorer && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(ProjectReference)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(dependencies)\\b/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(ProjectReference)\\b/",
           "group": "3_add@1"
         },
         {
           "command": "drlove.addAssemblyReference",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(dependencies)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/ || view == drloveSolutionExplorer && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(Reference)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(dependencies)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(Reference)\\b/",
           "group": "3_add@2"
         },
         {
           "command": "drlove.addFrameworkReference",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(dependencies)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ || view == drloveSolutionExplorer && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(FrameworkReference)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(dependencies)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(FrameworkReference)\\b/",
           "group": "3_add@3"
         },
         {
           "command": "drlove.addComReference",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(dependencies)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/ || view == drloveSolutionExplorer && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(COMReference)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(dependencies)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(COMReference)\\b/",
           "group": "3_add@4"
         },
         {
           "command": "drlove.removeReference",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(reference|package)\\b/ && viewItem =~ /\\b(explicit|Solution|Vcpkg)\\b/ && viewItem =~ /^(?!.*\\b(transitive|SharedProject)\\b)/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(reference|package)\\b/ && viewItem =~ /\\b(explicit|Solution|Vcpkg)\\b/ && viewItem =~ /^(?!.*\\b(transitive)\\b)/",
           "group": "6_edit@4"
         },
         {
           "command": "drlove.scopeToThis",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|solutionFolder|project|folder)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|solutionFolder|project|folder)\\b/ && view == drloveSolutionExplorer",
           "group": "7_nav@1"
         },
         {
           "command": "drlove.openDefinition",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|project|unloaded)\\b/ && viewItem =~ /^(?!.*\\b(missing)\\b)/ || view == drloveSolutionExplorer && viewItem =~ /^(reference)\\b/ && viewItem =~ /\\b(hasFile)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|project|unloaded)\\b/ && viewItem =~ /^(?!.*\\b(missing)\\b)/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(reference)\\b/ && viewItem =~ /\\b(hasFile)\\b/",
           "group": "7_nav@2"
         },
         {
           "command": "drlove.openInTerminal",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|solutionFolder|project|folder)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|solutionFolder|project|folder)\\b/",
           "group": "7_nav@3"
         },
         {
           "command": "drlove.revealInOS",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|project|unloaded|folder|file|extraFile|solutionFile)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|project|unloaded|folder|file|extraFile|solutionFile)\\b/",
           "group": "7_nav@4"
         },
         {
           "command": "drlove.copyPath",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|project|unloaded|folder|file|extraFile|solutionFile)\\b/ || view == drloveSolutionExplorer && viewItem =~ /^(reference)\\b/ && viewItem =~ /\\b(hasFile)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|project|unloaded|folder|file|extraFile|solutionFile)\\b/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(reference)\\b/ && viewItem =~ /\\b(hasFile)\\b/",
           "group": "8_copy@1"
         },
         {
           "command": "drlove.copyRelativePath",
-          "when": "view == drloveSolutionExplorer && viewItem =~ /^(solution|project|unloaded|folder|file|extraFile|solutionFile)\\b/",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|project|unloaded|folder|file|extraFile|solutionFile)\\b/",
           "group": "8_copy@2"
+        },
+        {
+          "command": "drlove.addAnalyzer",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(dependencies)\\b/ && viewItem =~ /\\b(cs|vb)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(Analyzer)\\b/ && viewItem =~ /\\b(cs|vb)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_add@5"
+        },
+        {
+          "command": "drlove.manageAnalyzers",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(dependencies)\\b/ && viewItem =~ /\\b(cs|vb)\\b/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(Analyzer)\\b/ && viewItem =~ /\\b(cs|vb)\\b/",
+          "group": "4_manage@4"
+        },
+        {
+          "command": "drlove.sourceGenerators",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(dependencies)\\b/ && viewItem =~ /\\b(cs|vb)\\b/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(Analyzer)\\b/ && viewItem =~ /\\b(cs|vb)\\b/",
+          "group": "4_manage@5"
+        },
+        {
+          "command": "drlove.openEditorConfigDesigner",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file|solutionFile|extraFile)\\b/ && viewItem =~ /^(?!.*\\b(missing)\\b)/ && resourceFilename =~ /^\\.editorconfig$|\\.globalconfig$/i",
+          "group": "navigation@2"
+        },
+        {
+          "command": "drlove.migrateRuleSet",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file|solutionFile|extraFile)\\b/ && viewItem =~ /^(?!.*\\b(missing)\\b)/ && resourceExtname =~ /^\\.ruleset$/i",
+          "group": "4_manage@4"
+        },
+        {
+          "command": "drlove.cppRetarget",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "5_settings@5"
+        },
+        {
+          "command": "drlove.cppRetarget",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
+          "group": "2_config@6"
+        },
+        {
+          "command": "drlove.cppFilters",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(folder)\\b/ && viewItem =~ /\\b(filter)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "9_properties@3"
+        },
+        {
+          "command": "drlove.cppCustomBuildTool",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file)\\b/ && viewItem =~ /\\b(cpp)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(present)\\b/",
+          "group": "9_properties@2"
+        },
+        {
+          "command": "drlove.folderBuild",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderProject\\b/ && !drlove.building",
+          "group": "inline@1"
+        },
+        {
+          "command": "drlove.folderBuild",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderProject\\b/",
+          "group": "1_build@1"
+        },
+        {
+          "command": "drlove.folderRebuild",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderProject\\b/",
+          "group": "1_build@2"
+        },
+        {
+          "command": "drlove.folderClean",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderProject\\b/",
+          "group": "1_build@3"
+        },
+        {
+          "command": "drlove.folderTest",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderProject\\b/",
+          "group": "1_build@4"
+        },
+        {
+          "command": "drlove.folderConfigure",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderProject\\b.*\\bconfigurable\\b/",
+          "group": "2_config@1"
+        },
+        {
+          "command": "drlove.folderSelectConfiguration",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderProject\\b.*\\bconfigurable\\b/",
+          "group": "2_config@2"
+        },
+        {
+          "command": "drlove.folderDeleteCache",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderProject cmake\\b.*\\bconfigured\\b/",
+          "group": "2_config@3"
+        },
+        {
+          "command": "drlove.folderOpenBuildFile",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderProject\\b/ || view == drloveFolderProjects && viewItem =~ /^folderTarget\\b/",
+          "group": "3_nav@1"
+        },
+        {
+          "command": "drlove.folderDebug",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderTarget\\b.*\\brunnable\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "drlove.folderRun",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderTarget\\b.*\\brunnable\\b/",
+          "group": "inline@2"
+        },
+        {
+          "command": "drlove.folderBuildTarget",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderTarget\\b/ && !drlove.building",
+          "group": "inline@3"
+        },
+        {
+          "command": "drlove.folderBuildTarget",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderTarget\\b/",
+          "group": "1_build@1"
+        },
+        {
+          "command": "drlove.folderDebug",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderTarget\\b.*\\brunnable\\b/",
+          "group": "2_debug@1"
+        },
+        {
+          "command": "drlove.folderRun",
+          "when": "view == drloveFolderProjects && viewItem =~ /^folderTarget\\b.*\\brunnable\\b/",
+          "group": "2_debug@2"
+        },
+        {
+          "command": "drlove.migratePackagesConfig",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(dependencies|file)\\b/ && viewItem =~ /\\b(packagesConfig)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/",
+          "group": "4_manage@3"
+        },
+        {
+          "command": "drlove.itemMetadata",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file|folder)\\b/ && viewItem =~ /\\b(cs|vb|fs|cpp|other)\\b/ && viewItem =~ /^(?!.*\\b(readonly)\\b)/",
+          "group": "9_properties@3"
+        },
+        {
+          "command": "drlove.openResourceEditor",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file)\\b/ && viewItem =~ /\\b(ResourceCompile)\\b/ && viewItem =~ /\\b(present)\\b/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "drlove.resourceView",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file)\\b/ && viewItem =~ /\\b(ResourceCompile)\\b/ && viewItem =~ /\\b(present)\\b/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/",
+          "group": "4_manage@5"
+        },
+        {
+          "command": "drlove.openResourceEditor",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/",
+          "group": "4_manage@6"
+        },
+        {
+          "command": "drlove.openManifestEditor",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file)\\b/ && viewItem =~ /\\b(Manifest)\\b/ && viewItem =~ /\\b(present)\\b/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "drlove.localizationManager",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file)\\b/ && viewItem =~ /\\b(EmbeddedResource)\\b/ && viewItem =~ /\\b(present)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/",
+          "group": "4_manage@5"
+        },
+        {
+          "command": "drlove.manageUserSecrets",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "4_manage@2"
+        },
+        {
+          "command": "drlove.loadDirectDependencies",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project|unloaded)\\b/ && viewItem =~ /\\b(inFilter)\\b/ && viewItem =~ /^(?!.*\\b(unavailable)\\b)/",
+          "group": "6_edit@7"
+        },
+        {
+          "command": "drlove.loadDependencyTree",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project|unloaded)\\b/ && viewItem =~ /\\b(inFilter)\\b/ && viewItem =~ /^(?!.*\\b(unavailable)\\b)/",
+          "group": "6_edit@8"
+        },
+        {
+          "command": "drlove.hideUnloadedProjects",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/ && !drlove.hideUnloaded",
+          "group": "4_manage@7"
+        },
+        {
+          "command": "drlove.showUnloadedProjects",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/ && drlove.hideUnloaded",
+          "group": "4_manage@7"
+        },
+        {
+          "command": "drlove.updateSolutionFilter",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/ && viewItem =~ /\\b(slnf)\\b/",
+          "group": "4_manage@8"
+        },
+        {
+          "command": "drlove.editSolutionFilter",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution)\\b/",
+          "group": "4_manage@9"
+        },
+        {
+          "command": "drlove.renameSolutionItem",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solutionFile)\\b/ && viewItem =~ /^(?!.*\\b(missing)\\b)/",
+          "group": "6_edit@3"
+        },
+        {
+          "command": "drlove.moveToSolutionFolder",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solutionFolder|solutionFile)\\b/",
+          "group": "6_edit@5"
+        },
+        {
+          "command": "drlove.addSharedReference",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(dependencies)\\b/ && viewItem =~ /\\b(cs|vb|cpp)\\b/ || view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(group)\\b/ && viewItem =~ /\\b(SharedProject)\\b/",
+          "group": "3_add@5"
+        },
+        {
+          "command": "drlove.renameWebSiteItem",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file|folder)\\b/ && viewItem =~ /\\b(website)\\b/",
+          "group": "6_edit@3"
+        },
+        {
+          "command": "drlove.deleteWebSiteItem",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(file|folder)\\b/ && viewItem =~ /\\b(website)\\b/",
+          "group": "6_edit@5"
+        },
+        {
+          "command": "drlove.locateProject",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(unloaded)\\b/ && viewItem =~ /\\b(unavailable)\\b/ && viewItem =~ /^(?!.*\\b(website)\\b)/",
+          "group": "6_edit@6"
+        },
+        {
+          "command": "drlove.retryProjectLoad",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(unloaded)\\b/ && viewItem =~ /\\b(unavailable)\\b/",
+          "group": "6_edit@7"
+        },
+        {
+          "command": "drlove.newSolutionExplorerView",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|solutionFolder|project|folder)\\b/",
+          "group": "7_nav@1.5"
+        },
+        {
+          "command": "drlove.scopeViewToThis",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && view =~ /^drloveSolutionExplorer[1-3]$/ && viewItem =~ /^(solution|solutionFolder|project|folder)\\b/",
+          "group": "7_nav@1"
         }
       ],
       "drlove.add": [
@@ -1470,6 +2646,86 @@
           "command": "drlove.addComReference",
           "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
           "group": "2@4"
+        },
+        {
+          "command": "drlove.addAnalyzer",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb)\\b/",
+          "group": "2@5"
+        },
+        {
+          "command": "drlove.newEditorConfig",
+          "when": "viewItem =~ /^(solution|project|folder)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3@1"
+        },
+        {
+          "command": "drlove.newEmptyEditorConfig",
+          "when": "viewItem =~ /^(solution|project|folder)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3@2"
+        },
+        {
+          "command": "drlove.cppNewModule",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "1@5"
+        },
+        {
+          "command": "drlove.addApplicationManifest",
+          "when": "viewItem =~ /^(project|folder)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb|fs|cpp)\\b/",
+          "group": "1@5"
+        },
+        {
+          "command": "drlove.addConnectedService",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3@1"
+        },
+        {
+          "command": "drlove.addServiceReference",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3@2"
+        },
+        {
+          "command": "drlove.addRestApiClient",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3@3"
+        },
+        {
+          "command": "drlove.addDockerSupport",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3@4"
+        },
+        {
+          "command": "drlove.addOrchestratorSupport",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3@5"
+        },
+        {
+          "command": "drlove.newSolutionItem",
+          "when": "viewItem =~ /^(solution|solutionFolder)\\b/",
+          "group": "2@0"
+        },
+        {
+          "command": "drlove.addSharedReference",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb|cpp)\\b/",
+          "group": "2@5"
+        },
+        {
+          "command": "drlove.newWebSiteItem",
+          "when": "viewItem =~ /^(project|folder)\\b/ && viewItem =~ /\\b(website)\\b/",
+          "group": "1@1"
+        },
+        {
+          "command": "drlove.addWebSiteFile",
+          "when": "viewItem =~ /^(project|folder)\\b/ && viewItem =~ /\\b(website)\\b/",
+          "group": "1@2"
+        },
+        {
+          "command": "drlove.newWebSiteFolder",
+          "when": "viewItem =~ /^(project|folder)\\b/ && viewItem =~ /\\b(website)\\b/",
+          "group": "1@4"
+        },
+        {
+          "command": "drlove.addExistingWebSite",
+          "when": "viewItem =~ /^(solution|solutionFolder)\\b/",
+          "group": "1@4"
         }
       ],
       "drlove.projectOnly": [
@@ -1489,8 +2745,170 @@
           "group": "1@3"
         }
       ],
-      "drlove.projectTools": [],
-      "drlove.analyzeMenu": []
+      "drlove.projectTools": [
+        {
+          "command": "drlove.manageAnalyzers",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb)\\b/",
+          "group": "2_analysis@1"
+        },
+        {
+          "command": "drlove.sourceGenerators",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb)\\b/",
+          "group": "2_analysis@2"
+        },
+        {
+          "command": "drlove.cppPropertyManager",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_cpp@1"
+        },
+        {
+          "command": "drlove.cppFilters",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_cpp@2"
+        },
+        {
+          "command": "drlove.cppPrecompiledHeaders",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_cpp@3"
+        },
+        {
+          "command": "drlove.cppModules",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_cpp@4"
+        },
+        {
+          "command": "drlove.cppBuildCustomizations",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_cpp@5"
+        },
+        {
+          "command": "drlove.cppCustomBuildTool",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_cpp@6"
+        },
+        {
+          "command": "drlove.cppToolsets",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_cpp@7"
+        },
+        {
+          "command": "drlove.targetFrameworks",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb|fs)\\b/",
+          "group": "1_project@1"
+        },
+        {
+          "command": "drlove.projectSdk",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb|fs)\\b/",
+          "group": "1_project@2"
+        },
+        {
+          "command": "drlove.buildEvents",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb|fs|cpp)\\b/",
+          "group": "1_project@3"
+        },
+        {
+          "command": "drlove.itemTypes",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb|fs|cpp|other)\\b/",
+          "group": "2_items@1"
+        },
+        {
+          "command": "drlove.customBuildActions",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb|fs|cpp|other)\\b/",
+          "group": "2_items@2"
+        },
+        {
+          "command": "drlove.projectCapabilities",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb|fs|cpp|other)\\b/",
+          "group": "3_info@1"
+        },
+        {
+          "command": "drlove.projectOverview",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb|fs|cpp|other)\\b/",
+          "group": "3_info@2"
+        },
+        {
+          "command": "drlove.assemblyInformation",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb|fs)\\b/",
+          "group": "3@1"
+        },
+        {
+          "command": "drlove.signing",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/ && viewItem =~ /\\b(cs|vb|fs)\\b/",
+          "group": "3@2"
+        },
+        {
+          "command": "drlove.connectedServices",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_services@1"
+        },
+        {
+          "command": "drlove.environments",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_services@2"
+        },
+        {
+          "command": "drlove.certificates",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/",
+          "group": "3_services@3"
+        },
+        {
+          "command": "drlove.containerSettings",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_services@4"
+        },
+        {
+          "command": "drlove.publishContainer",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/",
+          "group": "3_services@5"
+        },
+        {
+          "command": "drlove.certificates",
+          "when": "viewItem =~ /^(solution)\\b/",
+          "group": "3_services@3"
+        }
+      ],
+      "drlove.analyzeMenu": [
+        {
+          "command": "drlove.manageAnalyzers",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb)\\b/",
+          "group": "1_analyzers@1"
+        },
+        {
+          "command": "drlove.sourceGenerators",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb)\\b/",
+          "group": "1_analyzers@2"
+        },
+        {
+          "command": "drlove.cppPchDiagnostics",
+          "when": "viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cpp)\\b/ && viewItem =~ /^(?!.*\\b(readonly|missing)\\b)/",
+          "group": "3_cpp@1"
+        },
+        {
+          "command": "drlove.projectLoadDiagnostics",
+          "when": "viewItem =~ /^(solution|project)\\b/",
+          "group": "2_diagnostics@1"
+        },
+        {
+          "command": "drlove.designTimeInspector",
+          "when": "viewItem =~ /^(project)\\b/",
+          "group": "2_diagnostics@2"
+        },
+        {
+          "command": "drlove.compatibilityChecker",
+          "when": "viewItem =~ /^(solution)\\b/",
+          "group": "2_diagnostics@3"
+        },
+        {
+          "command": "drlove.buildWithBinaryLog",
+          "when": "viewItem =~ /^(solution|project)\\b/",
+          "group": "3_binlog@1"
+        },
+        {
+          "command": "drlove.openBinaryLog",
+          "when": "viewItem =~ /^(solution|project)\\b/",
+          "group": "3_binlog@2"
+        }
+      ]
     },
     "keybindings": [
       {
@@ -1562,6 +2980,291 @@
         "command": "drlove.search",
         "key": "ctrl+;",
         "when": "config.drlove.visualStudioKeybindings && drlove.solutionLoaded"
+      },
+      {
+        "command": "drlove.folderBuild",
+        "key": "ctrl+shift+b",
+        "mac": "cmd+shift+b",
+        "when": "config.drlove.visualStudioKeybindings && drlove.folderProjects && !drlove.solutionLoaded && !drlove.building"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 1,
+          "command": "rename"
+        },
+        "key": "f2",
+        "when": "focusedView == drloveSolutionExplorer1 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 1,
+          "command": "delete"
+        },
+        "key": "delete",
+        "mac": "cmd+backspace",
+        "when": "focusedView == drloveSolutionExplorer1 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 1,
+          "command": "copy"
+        },
+        "key": "ctrl+c",
+        "mac": "cmd+c",
+        "when": "focusedView == drloveSolutionExplorer1 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 1,
+          "command": "cut"
+        },
+        "key": "ctrl+x",
+        "mac": "cmd+x",
+        "when": "focusedView == drloveSolutionExplorer1 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 1,
+          "command": "paste"
+        },
+        "key": "ctrl+v",
+        "mac": "cmd+v",
+        "when": "focusedView == drloveSolutionExplorer1 && !inputFocus && drlove.canPaste"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 1,
+          "command": "properties"
+        },
+        "key": "alt+enter",
+        "when": "focusedView == drloveSolutionExplorer1 && !inputFocus && listHasSelectionOrFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 1,
+          "command": "showProperties"
+        },
+        "key": "f4",
+        "when": "focusedView == drloveSolutionExplorer1 && !inputFocus && listHasSelectionOrFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 2,
+          "command": "rename"
+        },
+        "key": "f2",
+        "when": "focusedView == drloveSolutionExplorer2 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 2,
+          "command": "delete"
+        },
+        "key": "delete",
+        "mac": "cmd+backspace",
+        "when": "focusedView == drloveSolutionExplorer2 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 2,
+          "command": "copy"
+        },
+        "key": "ctrl+c",
+        "mac": "cmd+c",
+        "when": "focusedView == drloveSolutionExplorer2 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 2,
+          "command": "cut"
+        },
+        "key": "ctrl+x",
+        "mac": "cmd+x",
+        "when": "focusedView == drloveSolutionExplorer2 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 2,
+          "command": "paste"
+        },
+        "key": "ctrl+v",
+        "mac": "cmd+v",
+        "when": "focusedView == drloveSolutionExplorer2 && !inputFocus && drlove.canPaste"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 2,
+          "command": "properties"
+        },
+        "key": "alt+enter",
+        "when": "focusedView == drloveSolutionExplorer2 && !inputFocus && listHasSelectionOrFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 2,
+          "command": "showProperties"
+        },
+        "key": "f4",
+        "when": "focusedView == drloveSolutionExplorer2 && !inputFocus && listHasSelectionOrFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 3,
+          "command": "rename"
+        },
+        "key": "f2",
+        "when": "focusedView == drloveSolutionExplorer3 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 3,
+          "command": "delete"
+        },
+        "key": "delete",
+        "mac": "cmd+backspace",
+        "when": "focusedView == drloveSolutionExplorer3 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 3,
+          "command": "copy"
+        },
+        "key": "ctrl+c",
+        "mac": "cmd+c",
+        "when": "focusedView == drloveSolutionExplorer3 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 3,
+          "command": "cut"
+        },
+        "key": "ctrl+x",
+        "mac": "cmd+x",
+        "when": "focusedView == drloveSolutionExplorer3 && !inputFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 3,
+          "command": "paste"
+        },
+        "key": "ctrl+v",
+        "mac": "cmd+v",
+        "when": "focusedView == drloveSolutionExplorer3 && !inputFocus && drlove.canPaste"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 3,
+          "command": "properties"
+        },
+        "key": "alt+enter",
+        "when": "focusedView == drloveSolutionExplorer3 && !inputFocus && listHasSelectionOrFocus"
+      },
+      {
+        "command": "drlove.inView",
+        "args": {
+          "view": 3,
+          "command": "showProperties"
+        },
+        "key": "f4",
+        "when": "focusedView == drloveSolutionExplorer3 && !inputFocus && listHasSelectionOrFocus"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "drlove.editorConfig",
+        "displayName": "%customEditor.editorConfig%",
+        "selector": [
+          {
+            "filenamePattern": ".editorconfig"
+          },
+          {
+            "filenamePattern": "*.globalconfig"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "drlove.ruleSet",
+        "displayName": "%customEditor.ruleSet%",
+        "selector": [
+          {
+            "filenamePattern": "*.ruleset"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "drlove.binlog",
+        "displayName": "%customEditor.binlog%",
+        "selector": [
+          {
+            "filenamePattern": "*.binlog"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "drlove.resxEditor",
+        "displayName": "%customEditor.resxEditor%",
+        "selector": [
+          {
+            "filenamePattern": "*.resx"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "drlove.settingsEditor",
+        "displayName": "%customEditor.settingsEditor%",
+        "selector": [
+          {
+            "filenamePattern": "*.settings"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "drlove.resourceEditor",
+        "displayName": "%customEditor.resourceEditor%",
+        "selector": [
+          {
+            "filenamePattern": "*.rc"
+          },
+          {
+            "filenamePattern": "*.rc2"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "drlove.manifestEditor",
+        "displayName": "%customEditor.manifestEditor%",
+        "selector": [
+          {
+            "filenamePattern": "*.manifest"
+          }
+        ],
+        "priority": "option"
       }
     ],
     "configuration": {
@@ -1609,6 +3312,57 @@
             "%configuration.dialogStyle.window%",
             "%configuration.dialogStyle.quickPick%"
           ]
+        },
+        "drlove.cmakePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "%configuration.cmakePath%"
+        },
+        "drlove.ninjaPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "%configuration.ninjaPath%"
+        },
+        "drlove.makePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "%configuration.makePath%"
+        },
+        "drlove.mesonPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "%configuration.mesonPath%"
+        },
+        "drlove.cmakeGenerator": {
+          "type": "string",
+          "default": "",
+          "examples": [
+            "Ninja",
+            "Ninja Multi-Config",
+            "Visual Studio 18 2026",
+            "Visual Studio 17 2022",
+            "Unix Makefiles"
+          ],
+          "description": "%configuration.cmakeGenerator%"
+        },
+        "drlove.cppIntelliSense": {
+          "type": "boolean",
+          "default": true,
+          "description": "%configuration.cppIntelliSense%"
+        },
+        "drlove.testExplorer": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "default": "auto",
+          "description": "%configuration.testExplorer%"
         }
       }
     },
@@ -1631,7 +3385,7 @@
     "compile:core": "dotnet publish core/SolutionManager.csproj -c Release -o out/core/host --nologo",
     "compile": "npm run compile:core && tsc -p .",
     "watch": "npm run compile:core && tsc -watch -p .",
-    "test": "npm run compile && node --test test/menus.test.js test/l10n.test.js test/network.test.js test/core.test.js \"test/unit/*.test.js\"",
+    "test": "npm run compile && node --test test/menus.test.js test/l10n.test.js test/network.test.js test/core.test.js test/native.test.js test/legacy.test.js test/vstest.test.js \"test/unit/*.test.js\"",
     "test:vscode": "npm run compile && node test/run.js",
     "vscode:prepublish": "npm run compile",
     "manifest": "node scripts/generate-manifest.js",

@@ -1,0 +1,31 @@
+/* Analyzers manager: assembly groups of the rule table, severities, rule description pane (theme colors only). */
+.analyzers .header h1 { font-size: 1.1em; }
+.analyzers .header .tabs { border-bottom: none; padding: 0; }
+.analyzers .table { width: 100%; border-collapse: collapse; }
+.analyzers .group-row td { background: var(--header); padding: 0; }
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+.group-toggle:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.group-toggle .hint { font-weight: normal; }
+.rule-id { font-family: var(--vscode-editor-font-family); }
+.severity.error { color: var(--vscode-editorError-foreground); }
+.severity.warning { color: var(--vscode-editorWarning-foreground); }
+.table tr.selected .severity { color: inherit; }
+.rule-help { display: flex; align-items: flex-start; gap: 8px; border-top: 1px solid var(--border); }
+.rule-help .description { flex: 1; border-top: none; }
+.rule-help .button { margin: 6px 10px 0 0; }
+.analyzers-info { padding: 4px 14px; border-bottom: 1px solid var(--border); white-space: pre-wrap; }
+.analyzers .path { color: var(--muted); max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+.analyzers .tag { margin-left: 6px; }
