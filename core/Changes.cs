@@ -12,22 +12,25 @@ class Changes
     // Atomically replaces the content of `file` (temporary file + File.Replace), provided it still holds `expected`.
     static void Write(string file, byte[] expected, byte[] replacement)
     {
-        if (new FileInfo(file).LinkTarget != null || !File.ReadAllBytes(file).SequenceEqual(expected))
-            throw new IOException(L.T("The file \"{0}\" is a link or was modified after it was read.", file));
         var temp = Path.Combine(Path.GetDirectoryName(file)!, Path.GetRandomFileName());
         var stream = new FileStream(temp, FileMode.CreateNew);
         try
         {
             using (stream) stream.Write(replacement);
-            // A concurrent reader (the helper's own read requests, an antivirus, an indexer) may hold the file for a moment.
+            // Another process (the helper's own read requests, an antivirus, an indexer, a sync client) may hold the file
+            // for a moment: sharing or lock violation (32, 33), or ERROR_UNABLE_TO_REMOVE_REPLACED (1175) when it gets in
+            // the way while the original is removed. Both files then keep their names, so the replacement is retried;
+            // the content is checked before every attempt so that a retry never overwrites a change made in the meantime.
             for (var attempt = 1; ; attempt++)
             {
                 try
                 {
+                    if (new FileInfo(file).LinkTarget != null || !File.ReadAllBytes(file).SequenceEqual(expected))
+                        throw new IOException(L.T("The file \"{0}\" is a link or was modified after it was read.", file));
                     File.Replace(temp, file, null);
                     break;
                 }
-                catch (IOException error) when (attempt < 30 && (error.HResult & 0xFFFF) is 32 or 33)
+                catch (IOException error) when (attempt < 30 && (error.HResult & 0xFFFF) is 32 or 33 or 1175)
                 {
                     Thread.Sleep(100);
                 }

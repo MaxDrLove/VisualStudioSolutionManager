@@ -54,6 +54,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   Studio) reported success although no package was restored: NuGet restores `packages.config` with Visual Studio
   MSBuild only. A `DRLOVE2` warning in the Problems panel now explains it and suggests the migration to
   `PackageReference`.
+- An edit could fail with "Unable to remove the file to be replaced." when another process held the project file at
+  the moment it was replaced (seen on Windows Server 2025 with Retarget Projects). The replacement is now retried like
+  the other momentary sharing conflicts, and the file content is checked again before each attempt so that a change
+  made in the meantime is never overwritten.
 
 ## [0.10.0] — 2026-12-31
 
