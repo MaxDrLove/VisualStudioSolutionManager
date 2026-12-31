@@ -288,7 +288,7 @@ export function comLibraries(solution: string): Promise<{ guid: string; name: st
   return invoke(solution, { action: 'comLibraries' });
 }
 
-export type Target = 'Build' | 'Rebuild' | 'Clean' | 'Restore' | 'Publish' | 'Test';
+export type Target = 'Build' | 'Rebuild' | 'Clean' | 'Restore' | 'Publish' | 'Test' | 'Pack';
 
 // Builds in a dedicated helper process that streams MSBuild output line by line. Aborting the signal writes
 // "cancel" to its stdin; resolves with the exit code (2 when cancelled before starting).

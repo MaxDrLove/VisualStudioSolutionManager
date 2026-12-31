@@ -162,6 +162,15 @@ export function isUnloaded(settings: Settings, project: ProjectInfo): boolean {
 const helperFailures = () => [l10n.t('.NET helper process stopped.'), l10n.t('The .NET helper process did not respond in time.'),
   l10n.t('.NET helper process stopped ({0}).', '\0').split('\0')[0]];
 
+/** Filter of the main tree (Pending Changes, Open Files): only matching files and the items containing them are shown. */
+export interface TreeFilter {
+  /** Value of the drlove.treeFilter context key; also prefixes the node ids, so filtered trees keep their own expansion state. */
+  id: string;
+  /** Shown at the top of the tree while the filter is active. */
+  message: string;
+  matches(file: string): boolean;
+}
+
 export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
   constructor(private readonly state: vscode.Memento) {}
 
@@ -242,6 +251,22 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
   async setHideUnloaded(value: boolean): Promise<void> {
     await this.state.update('drlove.hideUnloaded', value);
     this.refresh();
+  }
+
+  private treeFilter?: TreeFilter;
+  /** Active filter of the main tree, if any. */
+  get filter(): TreeFilter | undefined { return this.treeFilter; }
+  /** Filters the main tree (secondary Solution Explorer views are not filtered), or shows everything again. */
+  async setFilter(filter: TreeFilter | undefined): Promise<void> {
+    this.treeFilter = filter;
+    if (this.main) this.main.message = filter?.message;
+    await vscode.commands.executeCommand('setContext', 'drlove.treeFilter', filter?.id ?? '');
+    this.changed.fire(undefined);
+  }
+
+  /** Redraws the tree from the loaded solutions and evaluations (e.g. the files matching the filter changed). */
+  redraw(): void {
+    this.changed.fire(undefined);
   }
 
   /** Error of a project that failed to load, if any. */
@@ -381,13 +406,49 @@ export class SolutionExplorer implements vscode.TreeDataProvider<SolutionNode> {
   }
 
   async getChildren(node?: SolutionNode): Promise<SolutionNode[]> {
+    const filter = this.treeFilter;
     if (!node) {
       if (this.scope) return [this.scope];
       const list = await this.solutions();
       void this.updateContext();
-      return attach(undefined, list.map(file => this.solutionNode(file, list.length === 1)));
+      const roots = attach(undefined, list.map(file => this.solutionNode(file, list.length === 1 || !!filter)));
+      if (filter) for (const root of roots) root.id = `${filter.id}:${root.id}`;
+      return roots;
     }
-    return this.childrenOf(node, this.showAll);
+    const children = await this.childrenOf(node, this.showAll);
+    if (!filter) return children;
+    const kept: SolutionNode[] = [];
+    for (const child of children) if (await this.matches(filter, child)) kept.push(child);
+    // Like Visual Studio, a filtered tree is fully expanded down to the matching files.
+    for (const child of kept)
+      if (child.collapsibleState === vscode.TreeItemCollapsibleState.Collapsed && (child.kind !== 'file' || child.children.some(c => filter.matches(c.file ?? ''))))
+        child.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
+    return kept;
+  }
+
+  // Whether a node stays in the filtered tree: a matching file, or an item containing one. Projects are matched through
+  // their evaluated items (workspace projects only: others are evaluated after approval, when expanded).
+  private async matches(filter: TreeFilter, node: SolutionNode): Promise<boolean> {
+    switch (node.kind) {
+      case 'file': case 'solutionFile': case 'extraFile':
+        if (node.file && filter.matches(node.file)) return true;
+        break;
+      case 'folder': case 'solutionFolder':
+        break;
+      case 'project': {
+        const project = node.project!;
+        if (filter.matches(project.path)) return true;
+        if (!vscode.workspace.getWorkspaceFolder(vscode.Uri.file(project.path))) return false;
+        const evaluation = await this.evaluation(node.solution, project.path).catch(() => undefined);
+        return !!evaluation?.files.some(item => item.kind !== 'Folder' && filter.matches(item.path));
+      }
+      case 'unloaded':
+        return filter.matches(node.project!.path);
+      default:
+        return false;
+    }
+    for (const child of node.children) if (await this.matches(filter, child)) return true;
+    return false;
   }
 
   /** Root node of a solution (expanded when it is the only one). */

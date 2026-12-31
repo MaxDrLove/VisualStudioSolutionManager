@@ -8,7 +8,7 @@ const vscode = require('vscode');
 const { applyEdit } = require('../../out/ui');
 const { withCppProject, buildProject } = require('./cpp/fixture');
 
-const problems = file => vscode.languages.getDiagnostics(vscode.Uri.file(file)).filter(d => d.source === 'Dr.Love PCH');
+const problems = file => vscode.languages.getDiagnostics(vscode.Uri.file(file)).filter(d => d.source === 'MS PCH');
 
 module.exports = async helpers => {
   const { assert, explorer, solution, open, click, change, until, check } = helpers;

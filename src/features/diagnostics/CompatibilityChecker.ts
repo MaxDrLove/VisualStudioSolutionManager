@@ -14,7 +14,7 @@ import { downloadSdk, openLocation, request } from './common';
 
 let collection: vscode.DiagnosticCollection | undefined;
 
-/** Problems panel entries of the checker (source "Dr.Love", one collection for every solution). */
+/** Problems panel entries of the checker (source "MS", one collection for every solution). */
 export function compatibilityDiagnostics(): vscode.DiagnosticCollection {
   return collection ??= vscode.languages.createDiagnosticCollection('drlove-compatibility');
 }
@@ -33,7 +33,7 @@ function publish(solution: string, findings: Finding[]): void {
     const severity = finding.severity === 'error' ? vscode.DiagnosticSeverity.Error
       : finding.severity === 'warning' ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Information;
     const entry = new vscode.Diagnostic(new vscode.Range(line, column, line, column + 1), `${finding.projectName}: ${finding.message}`, severity);
-    entry.source = 'Dr.Love';
+    entry.source = 'MS';
     entry.code = finding.code;
     const list = byFile.get(finding.file) ?? [];
     list.push(entry);

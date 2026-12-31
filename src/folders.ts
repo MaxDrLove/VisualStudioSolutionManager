@@ -1,6 +1,6 @@
 // Commands of the Folder Projects view (src/views/FolderProjects.ts): Configure, Build, Rebuild, Clean and Run Tests
 // of CMake, Meson, Ninja and Make projects, Build / Start / Debug of a target, Select Configuration (or CMake preset),
-// Delete Cache and Reconfigure, Open Build File. Builds share the Dr.Love build output, the Problems panel and Cancel
+// Delete Cache and Reconfigure, Open Build File. Builds share the "MS — Build" output, the Problems panel and Cancel
 // Build with solution builds, and run the installed tools (src/core/BuildSystems.ts).
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -39,7 +39,7 @@ export function registerFolderProjects(context: vscode.ExtensionContext, explore
   // Runs Configure / Build / Rebuild / Clean / Test like a solution build: output, Problems, progress and Cancel Build.
   // Returns false when cancelled; throws when the build fails.
   const execute = async (project: FolderProject, action: FolderAction, target?: string): Promise<boolean> => {
-    if (explorer.busy) throw new Error(l10n.t('A Dr.Love operation is already running.'));
+    if (explorer.busy) throw new Error(l10n.t('MS Solution Manager is already running an operation.'));
     const steps = planFolderAction(project, action, { tools: await tools(), settings: provider.settings(project), presets: provider.presets(project), target });
     const configuration = provider.configurationLabel(project);
     const label = `${labels[action]()}${target ? ` ${target}` : ''} — ${provider.label(project)}${configuration ? ` · ${configuration}` : ''}`;
@@ -130,11 +130,11 @@ export function registerFolderProjects(context: vscode.ExtensionContext, explore
       const setting = toolSetting(error.tool);
       const override = vscode.workspace.getConfiguration().get<string>(setting, '');
       const open = l10n.t('Open Settings');
-      if (await vscode.window.showErrorMessage(`Dr.Love: ${missingToolMessage(error.tool, process.platform, override)}`, open) === open)
+      if (await vscode.window.showErrorMessage(`MS: ${missingToolMessage(error.tool, process.platform, override)}`, open) === open)
         await vscode.commands.executeCommand('workbench.action.openSettings', setting);
       return;
     }
-    void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+    void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
   };
 
   const command = (name: string, handler: (node: FolderNode | undefined) => Promise<unknown>) =>
@@ -185,7 +185,7 @@ export function registerFolderProjects(context: vscode.ExtensionContext, explore
         throw new Error(l10n.t('Unable to start the debugger for {0}.', target.name));
       return;
     }
-    const task = new vscode.Task({ type: 'drlove', project: program }, vscode.TaskScope.Workspace, target.name, 'Dr.Love',
+    const task = new vscode.Task({ type: 'drlove', project: program }, vscode.TaskScope.Workspace, target.name, 'MS',
       new vscode.ProcessExecution(program, [], { cwd: path.dirname(program) }), []);
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true };
     await vscode.tasks.executeTask(task);

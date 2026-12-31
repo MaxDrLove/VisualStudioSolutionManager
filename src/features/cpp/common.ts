@@ -65,7 +65,7 @@ export async function openFile(file: string, line = 0): Promise<void> {
 
 let collection: vscode.DiagnosticCollection | undefined;
 
-/** "Dr.Love C++" diagnostics in the Problems view, replaced per source (pch, modules) and project. */
+/** "MS PCH" and "MS C++ modules" diagnostics in the Problems view, replaced per source (pch, modules) and project. */
 export function initDiagnostics(context: vscode.ExtensionContext): void {
   collection = vscode.languages.createDiagnosticCollection('drlove-cpp');
   context.subscriptions.push(collection);
@@ -85,7 +85,7 @@ export function publish(source: 'pch' | 'modules', project: string, diagnostics:
     const diagnostic = new vscode.Diagnostic(new vscode.Range(line, 0, line, 1000),
       item.configurations.length ? `${item.message} (${item.configurations.join(', ')})` : item.message, severity);
     diagnostic.code = item.code;
-    diagnostic.source = source === 'pch' ? l10n.t('Dr.Love PCH') : l10n.t('Dr.Love C++ modules');
+    diagnostic.source = source === 'pch' ? l10n.t('MS PCH') : l10n.t('MS C++ modules');
     const file = lower(item.file);
     next.set(file, [...next.get(file) ?? [], diagnostic]);
   }

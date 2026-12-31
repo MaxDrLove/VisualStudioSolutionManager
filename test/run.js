@@ -34,7 +34,7 @@ const suites = {
   debug(data) {
     const { write } = data;
     writeBuildProject(data);
-    write('Lib/Class1.cs', 'var message = "Dr.Love";\nSystem.Console.WriteLine(message);\n');
+    write('Lib/Class1.cs', 'var message = "MS Solution Manager";\nSystem.Console.WriteLine(message);\n');
     write('Debug.slnx', '<Solution>\n  <Configurations><Platform Name="x64" /></Configurations>\n  <Project Path="Lib/Lib.csproj" />\n</Solution>\n');
   },
   // French display language (language pack + --locale=fr): manifest, tree and .NET helper messages are translated.
@@ -81,9 +81,11 @@ const suites = {
     for (const entry of fs.readdirSync(data.root)) fs.rmSync(path.join(data.root, entry), { recursive: true, force: true });
     legacyFixture({ root: data.root, feed: true });
   },
-  // Test Explorer: an MSTest project (writeTestProject) alone in its solution and a CMake project with CTest tests
-  // (Native), none of them built before the tests run, and the C# and C/C++ extensions for Debug.
-  testing(data) {
+  // Test Explorer: an MSTest project (writeTestProject) alone in its solution, a CMake project with CTest tests (Native)
+  // and, on Windows, a Native Unit Test project (CppUnitTest) from the extension's template in its own solution (Visual
+  // Studio MSBuild builds C++ projects, and builds them with .NET SDK projects only when it can load the .NET SDK), none
+  // of them built before the tests run, and the C# and C/C++ extensions for Debug.
+  async testing(data) {
     for (const entry of fs.readdirSync(data.root)) fs.rmSync(path.join(data.root, entry), { recursive: true, force: true });
     writeTestProject(data);
     data.write('Testing.slnx', '<Solution>\n  <Project Path="Tests/Tests.csproj" />\n</Solution>\n');
@@ -101,13 +103,55 @@ const suites = {
       '  if (!strcmp(mode, "env")) { const char *value = getenv("PROBE_VALUE"); printf("env %s\\n", value ? value : "-"); return value && !strcmp(value, "42") ? 0 : 1; }',
       '  return 0;', '}', ''
     ].join('\n'));
+    if (process.platform === 'win32') await writeCppTestProject(data);
+  },
+  // Git integration with the built-in Git extension (disabled in the other suites' profile, enabled here by the workspace
+  // settings): the Demo solution with a buildable Lib, committed, without any pending change.
+  git(data) {
+    const { write, root } = data;
+    writeBuildProject(data);
+    // A final line break, so that appending lines leaves the committed ones unchanged for Annotate.
+    write('Lib/Class1.cs', 'System.Console.WriteLine("OK");\n');
+    write('.gitignore', 'bin/\nobj/\n.vs/\n.vscode/\n');
+    write('.vscode/settings.json', JSON.stringify({ 'git.enabled': true, 'git.autoRepositoryDetection': true }, null, 2));
+    const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
+    git('init', '-q');
+    git('config', 'user.name', 'MS Test');
+    git('config', 'user.email', 'ms.test@example.com');
+    git('config', 'core.autocrlf', 'false');
+    git('add', '-A');
+    git('commit', '-qm', 'Initial commit');
   }
 };
 
 const tests = {
   main: 'vscode.test.js', ui: 'ui.test.js', debug: 'debug.test.js', l10n: 'l10n.host.test.js', windows: 'windows.test.js', folders: 'folders.test.js',
-  intellisense: 'intellisense.test.js', legacy: 'legacy.host.test.js', testing: 'testing.host.test.js'
+  intellisense: 'intellisense.test.js', legacy: 'legacy.host.test.js', testing: 'testing.host.test.js', git: 'git.host.test.js'
 };
+
+// UnitTests.slnx with CppTests/CppTests.vcxproj, created like New Project > C++ Native Unit Test Project, and tests that
+// pass, fail, are ignored and write to the log. Nothing is left when C++ projects cannot be created on this machine.
+async function writeCppTestProject(data) {
+  const { createCppProject, editSolution } = require('../out/core/SolutionParser');
+  const solution = path.join(data.root, 'UnitTests.slnx');
+  try {
+    data.write('UnitTests.slnx', '<Solution>\n</Solution>\n');
+    const project = path.join(data.root, 'CppTests', 'CppTests.vcxproj');
+    await createCppProject(solution, project, 'test', ['x64']);
+    await editSolution(solution, { action: 'addProjects', files: [project] });
+    data.write('CppTests/CppTests.cpp', [
+      '#include "CppUnitTest.h"', '', 'using namespace Microsoft::VisualStudio::CppUnitTestFramework;', '', 'namespace Probe', '{',
+      '    TEST_CLASS(MathTests)', '    {', '    public:', '        TEST_METHOD(Adds)', '        {', '            int sum = 2 + 2;',
+      '            Assert::AreEqual(4, sum);', '        }', '', '        TEST_METHOD(Fails)', '        {', '            Assert::AreEqual(5, 2 + 2, L"two and two");',
+      '        }', '', '        BEGIN_TEST_METHOD_ATTRIBUTE(Ignored)', '            TEST_IGNORE()', '        END_TEST_METHOD_ATTRIBUTE()', '',
+      '        TEST_METHOD(Ignored)', '        {', '        }', '', '        TEST_METHOD(Logs)', '        {', '            Logger::WriteMessage("log line");',
+      '        }', '    };', '}', ''
+    ].join('\r\n'));
+  } catch (error) {
+    console.log(`testing: no C++ test project (${error.message})`);
+    for (const entry of ['UnitTests.slnx', 'CppTests']) fs.rmSync(path.join(data.root, entry), { recursive: true, force: true });
+  }
+}
 // Extensions each suite needs, installed in its own isolated extensions folder.
 const required = {
   debug: ['ms-dotnettools.csharp', ...process.platform === 'win32' ? ['ms-vscode.cpptools'] : []],
@@ -130,7 +174,7 @@ async function launch(executable, name) {
   const { root, cleanup } = data;
   const profile = path.resolve(__dirname, '..', '.vscode-test');
   try {
-    suites[name](data);
+    await suites[name](data);
     const extensions = !!required[name] || process.env.DRLOVE_TEST_EXTENSIONS === '1';
     // The language pack lives in its own folder so that the other suites keep an English UI.
     const extensionsDirectory = path.join(profile, name === 'l10n' ? 'extensions-l10n' : 'extensions');

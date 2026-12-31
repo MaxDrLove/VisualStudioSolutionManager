@@ -118,14 +118,14 @@ test('solution and solution folder context menus', () => {
 // Project commands depend on the language (C#/VB vs C++ vs other), read-only, startup and unloaded states.
 test('project context menus by language and state', () => {
   expect('project cs editable',
-    ['build', 'buildProjectOnly', 'rebuildProjectOnly', 'cleanProjectOnly', 'restore', 'publish', 'test', 'setStartup', 'debugProject', 'runProject',
+    ['build', 'buildProjectOnly', 'rebuildProjectOnly', 'cleanProjectOnly', 'restore', 'pack', 'publish', 'test', 'setStartup', 'debugProject', 'runProject',
       'selectLaunchProfile', 'openLaunchSettings', 'manageNuGet', 'projectDependencies', 'mapProject', 'selectFramework', 'moveProject',
       'renameProject', 'removeProject', 'unloadProject', 'projectProperties', 'newItem', 'addFile', 'addLink', 'newFolder', 'addReference',
       'addAssemblyReference', 'addFrameworkReference', 'addComReference', 'cut', 'openDefinition', 'openInTerminal'],
     ['manageVcpkg', 'reloadProject', 'deleteItem', 'renameFile', 'newProject', 'migrateSolution']);
   expect('project cpp editable startup',
     ['build', 'manageVcpkg', 'setStartup', 'projectProperties', 'newItem', 'addReference', 'newFolder'],
-    ['restore', 'publish', 'test', 'manageNuGet', 'selectLaunchProfile', 'selectFramework', 'addAssemblyReference', 'addFrameworkReference', 'addComReference']);
+    ['restore', 'pack', 'publish', 'test', 'manageNuGet', 'selectLaunchProfile', 'selectFramework', 'addAssemblyReference', 'addFrameworkReference', 'addComReference']);
   expect('project vb editable', ['manageNuGet', 'addFrameworkReference'], ['manageVcpkg']);
   expect('project other readonly', ['build', 'removeProject', 'unloadProject'],
     ['renameProject', 'projectProperties', 'newItem', 'addFile', 'manageNuGet', 'cut']);
@@ -265,4 +265,42 @@ test('solution area context menus and views', () => {
   }
   const main = menus['view/title'].filter(e => evaluate(e.when, { view: 'drloveSolutionExplorer', 'drlove.solutionLoaded': true })).map(e => e.command);
   assert.ok(main.includes('drlove.search') && main.includes('drlove.hideUnloadedProjects') && !main.includes('drlove.closeView1'));
+});
+
+// IDE integration: Open in Visual Studio (Windows only), the Git submenu (while Git has an open repository), the Filter
+// button with its check marks and the Clear Filter button, and the Visual Studio shortcuts of the filters and Attach.
+test('integration area menus, filters and shortcuts', () => {
+  const ide = { isWindows: true, 'drlove.git': true };
+  const git = ['gitCommit', 'gitUndo', 'gitStage', 'gitUnstage', 'gitHistory'];
+  expect('solution sln', ['openInVisualStudio', ...git, 'gitCompare', 'gitBlame'], [], ide);
+  expect('project cs editable', ['openInVisualStudio', ...git, 'gitCompare', 'gitBlame'], [], ide);
+  expect('file cs Compile local present', ['openInVisualStudio', ...git, 'gitCompare', 'gitBlame'], [], ide);
+  expect('file cs None local missing', git, ['openInVisualStudio', 'gitCompare', 'gitBlame'], ide);
+  expect('folder physical cs', git, ['openInVisualStudio', 'gitCompare', 'gitBlame'], ide);
+  expect('dependencies cs', [], ['openInVisualStudio', 'gitCommit'], ide);
+  expect('project cs editable', [], ['openInVisualStudio', ...git]);
+  const title = context => menus['view/title'].filter(e => evaluate(e.when, { view: 'drloveSolutionExplorer', 'drlove.solutionLoaded': true, ...context }))
+    .map(e => e.command ?? e.submenu);
+  assert.ok(title({}).includes('drlove.filter') && !title({}).includes('drlove.clearFilter'));
+  assert.ok(title({ 'drlove.treeFilter': 'pending' }).includes('drlove.clearFilter'));
+  assert.ok(title({ isWindows: true }).includes('drlove.openSolutionInVisualStudio') && !title({}).includes('drlove.openSolutionInVisualStudio'));
+  const filters = context => menus['drlove.filter'].filter(e => !e.when || evaluate(e.when, context)).map(e => e.command);
+  assert.deepEqual(filters({}), ['drlove.filterOpenFiles']);
+  assert.deepEqual(filters({ 'drlove.git': true }), ['drlove.filterPendingChanges', 'drlove.filterOpenFiles']);
+  const command = id => pkg.contributes.commands.find(c => c.command === id);
+  assert.equal(command('drlove.filterPendingChanges').toggled, 'drlove.treeFilter == pending');
+  assert.equal(command('drlove.filterOpenFiles').toggled, 'drlove.treeFilter == open');
+  assert.equal(pkg.contributes.submenus.find(s => s.id === 'drlove.filter').icon, '$(filter)');
+  const palette = id => pkg.contributes.menus.commandPalette.find(e => e.command === id)?.when;
+  assert.equal(palette('drlove.attachToProcess'), undefined);
+  assert.equal(palette('drlove.openSolutionInVisualStudio'), 'isWindows && drlove.solutionLoaded');
+  assert.equal(palette('drlove.gitStage'), 'false');
+  const active = (key, context) => pkg.contributes.keybindings.filter(b => b.key === key && evaluate(b.when ?? 'true', context)).map(b => b.command);
+  const tree = { focusedView: 'drloveSolutionExplorer', 'config.drlove.visualStudioKeybindings': true };
+  assert.deepEqual(active('ctrl+[ p', { ...tree, 'drlove.git': true }), ['drlove.filterPendingChanges']);
+  assert.deepEqual(active('ctrl+[ p', tree), []);
+  assert.deepEqual(active('ctrl+[ o', tree), ['drlove.filterOpenFiles']);
+  assert.deepEqual(active('ctrl+[ o', { ...tree, inputFocus: true }), []);
+  assert.deepEqual(active('ctrl+alt+p', { 'config.drlove.visualStudioKeybindings': true }), ['drlove.attachToProcess']);
+  assert.deepEqual(active('shift+alt+p', { 'config.drlove.visualStudioKeybindings': true }), ['drlove.reattachToProcess']);
 });

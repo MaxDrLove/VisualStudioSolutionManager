@@ -1,4 +1,4 @@
-// Manifest contributions of C/C++ IntelliSense (src/intellisense.ts): the setting that registers Dr.Love as the custom
+// Manifest contributions of C/C++ IntelliSense (src/intellisense.ts): the setting that registers MS Solution Manager as the custom
 // configuration provider of the C/C++ extension. See the api object in scripts/generate-manifest.js.
 module.exports = api => {
   api.setting('cppIntelliSense', { type: 'boolean', default: true,

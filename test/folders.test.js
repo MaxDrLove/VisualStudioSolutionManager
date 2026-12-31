@@ -31,14 +31,14 @@ async function run(command, ...args) {
 }
 const succeeds = async (command, ...args) => assert.deepEqual(await run(command, ...args), [], `${command} failed`);
 
-// Resolves with the exit code of the next process task started by Dr.Love.
+// Resolves with the exit code of the next process task started by MS Solution Manager.
 const taskEnd = () => new Promise((resolve, reject) => {
   const timer = setTimeout(() => {
     subscription.dispose();
     reject(new Error('The program did not exit.'));
   }, 60000);
   const subscription = vscode.tasks.onDidEndTaskProcess(event => {
-    if (event.execution.task.source !== 'Dr.Love') return;
+    if (event.execution.task.source !== 'MS') return;
     clearTimeout(timer);
     subscription.dispose();
     resolve(event.exitCode);
@@ -55,7 +55,7 @@ exports.run = async () => {
     assert.ok(found, `${label} not found in: ${children.map(node => node.label).join(', ')}`);
     return found;
   };
-  const problems = source => vscode.languages.getDiagnostics(vscode.Uri.file(source)).filter(d => d.source === 'Dr.Love');
+  const problems = source => vscode.languages.getDiagnostics(vscode.Uri.file(source)).filter(d => d.source === 'MS');
 
   // ===== Detection =====
   const projects = await view.all();
@@ -70,7 +70,7 @@ exports.run = async () => {
   assert.equal(legacy.contextValue, 'folderProject make');
   assert.deepEqual((await view.getChildren(legacy)).map(node => node.label), process.platform === 'win32'
     ? ['all', 'tool.exe', 'slow', 'clean'] : ['all', 'tool', 'slow', 'clean']);
-  console.log('Dr.Love folders: CMake and make projects found next to the solution, makefile targets listed.');
+  console.log('MS folders: CMake and make projects found next to the solution, makefile targets listed.');
 
   const tools = await discoverTools();
   // The tools report lists the native build tools: version, path and origin, or how to install them.
@@ -82,11 +82,11 @@ exports.run = async () => {
     assert.ok(report.includes(info ? `**${name}**: ${info.version} — \`${info.path}\`` : `**${name}**: _not detected_ — ${name} was not found`), `${name} in:\n${report}`);
   }
   await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
-  console.log('Dr.Love folders: native build tools in the tools report verified.');
+  console.log('MS folders: native build tools in the tools report verified.');
 
   const msvc = process.platform === 'win32' && (await visualStudioInstallations()).some(vs => vs.vcvars);
   if (!tools.cmake || (process.platform === 'win32' && !msvc)) {
-    console.log('Dr.Love folders: CMake or the MSVC build tools are not installed, builds skipped.');
+    console.log('MS folders: CMake or the MSVC build tools are not installed, builds skipped.');
     return;
   }
 
@@ -126,7 +126,7 @@ exports.run = async () => {
   await succeeds('drlove.folderTest', native);
   await succeeds('drlove.folderClean', native);
   assert.ok(!fs.existsSync(program), `${program} not deleted by Clean`);
-  console.log('Dr.Love folders: CMake configure, File API targets, compile error in Problems, Release build, run, CTest and clean verified.');
+  console.log('MS folders: CMake configure, File API targets, compile error in Problems, Release build, run, CTest and clean verified.');
 
   // ===== NMake (Windows): build in the MSVC environment, compile error, Cancel Build, clean =====
   if (process.platform === 'win32') {
@@ -148,7 +148,7 @@ exports.run = async () => {
     assert.ok(Date.now() - started < 60000, 'Cancel Build did not stop nmake');
     await succeeds('drlove.folderClean', legacy);
     assert.ok(!fs.existsSync(tool));
-    console.log('Dr.Love folders: NMake build with MSVC, compile error in Problems, Cancel Build and clean verified.');
+    console.log('MS folders: NMake build with MSVC, compile error in Problems, Cancel Build and clean verified.');
   }
 
   // ===== New build file and missing tool =====
@@ -169,5 +169,5 @@ exports.run = async () => {
     assert.equal(missing.length, 1);
     assert.match(missing[0], /Meson was not found.*drlove\.mesonPath/);
   }
-  console.log('Dr.Love folders: build file created without reloading and missing tool message verified.');
+  console.log('MS folders: build file created without reloading and missing tool message verified.');
 };

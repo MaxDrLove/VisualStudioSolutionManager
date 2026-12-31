@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { detectProjectFile, detectFolder, scanFolderProjects, projectSdk, isMsBuildProject, propertyValues, projectTypeGuids } = require('../../out/core/ProjectTypes');
+const { detectProjectFile, detectFolder, scanFolderProjects, projectSdk, isMsBuildProject, propertyValues, projectTypeGuids, includesCppTestFramework } = require('../../out/core/ProjectTypes');
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'drlove-types-'));
 const detect = (name, content, options = {}) => detectProjectFile(path.join(os.tmpdir(), 'none', name), { content, ...options });
@@ -110,6 +110,60 @@ test('Visual C++ projects: configuration types, MFC, ATL, C++/CLI, NMake and Lin
   const linux = detect('Linux.vcxproj', vcxproj({ globals: '<ApplicationType>Linux</ApplicationType><Keyword>Linux</Keyword>', configurations: configuration('Debug|x64', '<ConfigurationType>Application</ConfigurationType>') }));
   assert.equal(linux.support, 'partial');
   assert.match(linux.reason, /Linux/);
+});
+
+test('C++ test projects: Native Unit Test, Google Test and Boost.Test from the project, its vcpkg manifest or its sources', async t => {
+  const dll = configuration('Debug|x64', '<ConfigurationType>DynamicLibrary</ConfigurationType>');
+  const exe = configuration('Debug|x64', '<ConfigurationType>Application</ConfigurationType>');
+  assert.deepEqual(detect('NativeTests.vcxproj', vcxproj({ globals: '<ProjectSubType>NativeUnitTestProject</ProjectSubType>', configurations: dll })).traits, ['dll', 'test']);
+  // Older Native Unit Test projects only have the include and library folders of the framework.
+  assert.ok(detect('Old.vcxproj', vcxproj({ configurations: dll + '<ItemDefinitionGroup><ClCompile><AdditionalIncludeDirectories>' +
+    '$(VCInstallDir)UnitTest\\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile></ItemDefinitionGroup>' })).traits.includes('test'));
+  // Google Test template of Visual Studio: its NuGet package.
+  assert.deepEqual(detect('GTests.vcxproj', vcxproj({ configurations: exe + '<ImportGroup Label="ExtensionTargets"><Import Project="..\\packages\\' +
+    'Microsoft.googletest.v140.windesktop.msvcstl.static.rt-dyn.1.8.1.7\\build\\native\\Microsoft.googletest.v140.windesktop.msvcstl.static.rt-dyn.targets" /></ImportGroup>' })).traits,
+  ['application', 'test']);
+  assert.ok(detect('Gtest.vcxproj', vcxproj({ configurations: exe + '<ItemDefinitionGroup><Link><AdditionalDependencies>gtest_maind.lib;gtestd.lib</AdditionalDependencies></Link></ItemDefinitionGroup>' })).traits.includes('test'));
+  assert.ok(detect('BTests.vcxproj', vcxproj({ configurations: exe + '<ItemDefinitionGroup><Link><AdditionalDependencies>boost_unit_test_framework-vc143-mt-gd-x64-1_87.lib' +
+    '</AdditionalDependencies></Link></ItemDefinitionGroup>' })).traits.includes('test'));
+  assert.ok(detect('Marked.vcxproj', vcxproj({ globals: '<IsTestProject>true</IsTestProject>', configurations: exe })).traits.includes('test'));
+  assert.ok(!detect('App.vcxproj', vcxproj({ configurations: exe })).traits.includes('test'));
+
+  const root = temp();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (name, text) => {
+    const file = path.join(root, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    return file;
+  };
+  // gtest or boost-test in the vcpkg manifest next to the project.
+  const manifest = write('Manifest/Manifest.vcxproj', vcxproj({ configurations: exe }));
+  write('Manifest/vcpkg.json', JSON.stringify({ name: 'math-tests', dependencies: ['fmt', { name: 'boost-test', features: [] }] }));
+  assert.ok(detectProjectFile(manifest).traits.includes('test'));
+  write('Manifest/vcpkg.json', JSON.stringify({ name: 'math', dependencies: ['fmt'] }));
+  assert.ok(!detectProjectFile(manifest).traits.includes('test'));
+
+  // Test framework headers included by the sources (classic vcpkg integration, include folders), pch.h included.
+  const sources = write('Sources/Sources.vcxproj', vcxproj({ configurations: exe +
+    '<ItemGroup><ClCompile Include="main.cpp" /><ClCompile Include="suite\\math.cpp" /><ClCompile Include="$(Generated)\\gen.cpp" /><ClInclude Include="pch.h" /></ItemGroup>' }));
+  write('Sources/main.cpp', '#include "pch.h"\nint helper() { return 0; }\n');
+  write('Sources/suite/math.cpp', '#include "pch.h"\n');
+  write('Sources/pch.h', '#pragma once\n#define BOOST_TEST_MODULE Math\n#include <boost/test/included/unit_test.hpp>\n');
+  assert.ok(!detectProjectFile(sources).traits.includes('test'));
+  assert.equal(await includesCppTestFramework(sources), true);
+  write('Sources/pch.h', '#pragma once\n#include <vector>\n');
+  assert.equal(await includesCppTestFramework(sources), false);
+  write('Sources/suite/math.cpp', '#include <gtest/gtest.h>\nTEST(Math, Adds) {}\n');
+  assert.equal(await includesCppTestFramework(sources), true);
+  write('Sources/suite/math.cpp', '#include "CppUnitTest.h"\n');
+  assert.equal(await includesCppTestFramework(sources), true);
+  // Static libraries cannot be test containers; missing projects are not test projects.
+  const library = write('Library/Library.vcxproj', vcxproj({ configurations: configuration('Debug|x64', '<ConfigurationType>StaticLibrary</ConfigurationType>') +
+    '<ItemGroup><ClCompile Include="lib.cpp" /></ItemGroup>' }));
+  write('Library/lib.cpp', '#include <gtest/gtest.h>\n');
+  assert.equal(await includesCppTestFramework(library), false);
+  assert.equal(await includesCppTestFramework(path.join(root, 'Missing', 'Missing.vcxproj')), false);
 });
 
 test('Shared projects, web sites and other MSBuild project systems', () => {

@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { BuildMessage, parseBuildLine } from './core/BuildOutput';
+import { BuildMessage, createdPackage, parseBuildLine } from './core/BuildOutput';
 import { debugConfiguration, debuggerExtension, defaultLaunchSettings, launchPlan, launchSettingsPath, LaunchProfile, readProfiles, supportedProfile } from './core/Launch';
 import { build, Configuration, evaluateProject, Settings, StartupEntry, Target } from './core/SolutionParser';
 import { configurationLabel, isUnloaded, same, SolutionExplorer, SolutionNode } from './views/SolutionExplorer';
@@ -12,7 +12,8 @@ import { l10n } from './core/l10n';
 
 // Display names of the MSBuild targets (the Target values themselves are passed to MSBuild untranslated).
 const targetLabels: Record<Target, string> = {
-  Build: l10n.t('Build'), Rebuild: l10n.t('Rebuild'), Clean: l10n.t('Clean'), Restore: l10n.t('Restore'), Publish: l10n.t('Publish'), Test: l10n.t('Test')
+  Build: l10n.t('Build'), Rebuild: l10n.t('Rebuild'), Clean: l10n.t('Clean'), Restore: l10n.t('Restore'), Publish: l10n.t('Publish'), Test: l10n.t('Test'),
+  Pack: l10n.t('Pack')
 };
 
 function profileFor(project: string, settings: Settings): LaunchProfile | undefined {
@@ -38,14 +39,18 @@ export interface BuildServices {
   onDidBuild: vscode.Event<{ solution: string; project?: string }>;
 }
 
-export type BuildOptions = { projectOnly?: boolean; settings?: Settings; clear?: boolean; binaryLog?: string };
+export type BuildOptions = {
+  projectOnly?: boolean; settings?: Settings; clear?: boolean; binaryLog?: string;
+  /** Receives every output line (e.g. to find the packages created by Pack). */
+  onOutput?: (line: string) => void;
+};
 
 // Build entry point for the feature areas (e.g. diagnostics: Build with Binary Log), set by registerBuilds.
 export let buildRunner: ((solution: string, project: string | undefined, target: Target, options?: BuildOptions) => Promise<boolean>) | undefined;
 
 export function registerBuilds(context: vscode.ExtensionContext, explorer: SolutionExplorer): BuildServices {
   const r = (name: string, handler: Parameters<typeof register>[3], exclusive = true) => register(context, explorer, name, handler, exclusive);
-  const output = vscode.window.createOutputChannel('Dr.Love — Build');
+  const output = vscode.window.createOutputChannel('MS — Build');
   const diagnostics = vscode.languages.createDiagnosticCollection('drlove');
   let running: AbortController | undefined;
   const cancellers = new Set<() => void>();
@@ -58,7 +63,7 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
     const entry = new vscode.Diagnostic(new vscode.Range(position, position.translate(0, 1)), message.message,
       message.severity === 'warning' ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error);
     if (message.code) entry.code = message.code;
-    entry.source = 'Dr.Love';
+    entry.source = 'MS';
     const existing = diagnostics.get(uri) ?? [];
     if (!existing.some(d => d.message === entry.message && d.range.isEqual(entry.range) && d.code === entry.code))
       diagnostics.set(uri, [...existing, entry]);
@@ -105,6 +110,7 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
           return await build(solution, project, target, settings, line => {
             output.appendLine(line);
             report(line, scope);
+            options.onOutput?.(line);
           }, controller.signal, options.projectOnly, options.binaryLog ? { binaryLog: options.binaryLog } : undefined);
         } finally { subscription.dispose(); }
       });
@@ -146,6 +152,35 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
       await runBuild(project.solution, project.project!.path, target, { projectOnly: true });
     });
   }
+  // Pack (dotnet pack, or Visual Studio MSBuild -t:Pack): SDK-style .NET projects, in the configuration the project builds
+  // in for the active solution configuration. Projects with IsPackable=false build without creating a package.
+  r('pack', async node => {
+    const target = need(node, 'project');
+    const project = target.project!.path;
+    if (!['cs', 'vb', 'fs'].includes(target.language)) throw new Error(l10n.t('Pack applies to .NET projects.'));
+    if (!await explorer.approve(project)) return;
+    const evaluation = await explorer.evaluation(target.solution, project);
+    if (!evaluation.sdkStyle) throw new Error(l10n.t('Pack requires an SDK-style project; use nuget pack with a .nuspec file for this project.'));
+    const packages: string[] = [];
+    const done = await runBuild(target.solution, project, 'Pack', {
+      onOutput: line => {
+        const file = createdPackage(line);
+        if (file) packages.push(file);
+      }
+    });
+    if (!done) return;
+    const nupkg = packages.find(file => /\.nupkg$/i.test(file));
+    if (!nupkg) {
+      void vscode.window.showInformationMessage(l10n.t('{0} is not packable (IsPackable is false): no NuGet package was created.', target.name));
+      return;
+    }
+    output.appendLine(l10n.t('Package created: {0}', nupkg));
+    const reveal = l10n.t('Open Containing Folder');
+    // Not awaited: the notification must not keep the explorer busy.
+    void vscode.window.showInformationMessage(l10n.t('Package created: {0}', path.basename(nupkg)), reveal).then(choice => {
+      if (choice === reveal) void vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(nupkg));
+    });
+  });
   r('buildSolution', async () => {
     await runBuild(await currentSolution(explorer), undefined, 'Build');
   });
@@ -242,7 +277,7 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
         continue;
       }
       const plan = launchPlan(project, evaluation, profile);
-      const task = new vscode.Task({ type: 'drlove', project }, vscode.TaskScope.Workspace, name, 'Dr.Love',
+      const task = new vscode.Task({ type: 'drlove', project }, vscode.TaskScope.Workspace, name, 'MS',
         new vscode.ProcessExecution(plan.command, plan.args, { cwd: plan.cwd, env: plan.env }), []);
       task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true };
       await vscode.tasks.executeTask(task);
@@ -251,7 +286,7 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
   };
 
   const startup = async (node: SolutionNode | undefined, debug: boolean) => {
-    if (explorer.busy) throw new Error(l10n.t('A Dr.Love operation is already running.'));
+    if (explorer.busy) throw new Error(l10n.t('MS Solution Manager is already running an operation.'));
     const solution = await currentSolution(explorer, node);
     const entries = explorer.settings(solution).startup ?? [];
     if (!entries.length) {
@@ -312,7 +347,7 @@ export function registerBuilds(context: vscode.ExtensionContext, explorer: Solut
     const current = profileFor(project, settings)?.name;
     const picked = await vscode.window.showQuickPick([
       ...profiles.map(p => ({ label: p.name, description: p.name === current ? l10n.t('{0} · current', p.commandName) : p.commandName,
-        detail: supportedProfile(p) ? p.applicationUrl ?? p.commandLineArgs ?? '' : l10n.t('Not supported by Dr.Love (IIS, Docker...)'), profile: p })),
+        detail: supportedProfile(p) ? p.applicationUrl ?? p.commandLineArgs ?? '' : l10n.t('Not supported by MS Solution Manager (IIS, Docker...)'), profile: p })),
       { label: `$(go-to-file) ${l10n.t('Open {0}', 'launchSettings.json')}`, profile: undefined }
     ], { title: l10n.t('Launch Profile — {0}', target.name) });
     if (!picked) return;

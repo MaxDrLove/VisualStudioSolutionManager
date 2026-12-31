@@ -9,7 +9,7 @@ import * as path from 'node:path';
 import { check } from './Cli';
 import { l10n } from './l10n';
 
-/** Protocol version requested by Dr.Love; vstest.console answers with the version it supports. */
+/** Protocol version requested by the extension; vstest.console answers with the version it supports. */
 export const protocolVersion = 7;
 
 /** Test case as vstest.console sends it, kept unchanged to run it again. */
@@ -28,6 +28,8 @@ export interface TestCase {
   /** TestCase.Hierarchy property: container, namespace, class and method, when the adapter reports it. */
   hierarchy?: (string | null)[];
   traits: { name: string; value: string }[];
+  /** Adapter that runs the test: executor://CppUnitTestExecutor/v1, executor://TestAdapterForGoogleTest/v1... */
+  executorUri?: string;
   raw: RawTestCase;
 }
 
@@ -50,6 +52,8 @@ export interface RunSummary {
   aborted: boolean;
   error?: string;
   executed: number;
+  /** Files of the data collectors (code coverage reports...), when there are some. */
+  attachments?: string[];
 }
 
 export interface DiscoverySummary {
@@ -134,6 +138,7 @@ export function testCaseOf(raw: RawTestCase): TestCase {
     lineNumber: line > 0 ? line : undefined,
     hierarchy: Array.isArray(hierarchy) ? hierarchy.map(part => typeof part === 'string' ? part : null) : undefined,
     traits: Array.isArray(traits) ? traits.map(t => ({ name: String(t?.Key ?? ''), value: String(t?.Value ?? '') })) : [],
+    executorUri: text(field('ExecutorUri')),
     raw
   };
 }
@@ -195,38 +200,64 @@ export interface TestNode {
   test?: TestCase;
 }
 
-// Splits a full name on the dots that are outside generic arguments and parameter lists.
-function nameParts(name: string): string[] {
+// Separator of the parts of a full test name, outside generic arguments and parameter lists: "::" for CppUnitTest
+// (Namespace::Class::Method), "." for .NET and Google Test (Suite.Test), "/" for Boost.Test (Suite/Case).
+function separatorOf(name: string): string {
+  let depth = 0;
+  let slash = false;
+  for (let index = 0; index < name.length; index++) {
+    const char = name[index];
+    if ('<[('.includes(char)) depth++;
+    else if ('>])'.includes(char)) depth = Math.max(0, depth - 1);
+    else if (depth === 0 && char === ':' && name[index + 1] === ':') return '::';
+    else if (depth === 0 && char === '.') return '.';
+    else if (depth === 0 && char === '/') slash = true;
+  }
+  return slash ? '/' : '.';
+}
+
+// Splits a full name on the separators that are outside generic arguments and parameter lists.
+function nameParts(name: string, separator: string): string[] {
   const parts: string[] = [];
   let depth = 0;
   let current = '';
-  for (const char of name) {
+  for (let index = 0; index < name.length; index++) {
+    const char = name[index];
     if ('<[('.includes(char)) depth++;
     else if ('>])'.includes(char)) depth = Math.max(0, depth - 1);
-    if (char === '.' && depth === 0) {
+    if (depth === 0 && name.startsWith(separator, index)) {
       parts.push(current);
       current = '';
+      index += separator.length - 1;
     } else current += char;
   }
   parts.push(current);
   return parts;
 }
 
+// Fully qualified name without its parameter list (NUnit test cases), and its separator.
+function qualifiedName(test: TestCase): { name: string; separator: string } {
+  const name = test.fullyQualifiedName.replace(/\(.*\)$/s, '');
+  return { name, separator: separatorOf(name) };
+}
+
 /** Namespace, class and method of a test, from the TestCase.Hierarchy property or else its fully qualified name. */
 export function testLocation(test: TestCase): { namespace: string; className: string; method: string } {
   const [, namespace, className, method] = test.hierarchy ?? [];
   if (className && method) return { namespace: namespace ?? '', className, method: method.replace(/\(.*\)$/s, '') };
-  const parts = nameParts(test.fullyQualifiedName.replace(/\(.*\)$/s, ''));
-  const name = parts.pop() ?? test.fullyQualifiedName;
+  const { name, separator } = qualifiedName(test);
+  const parts = nameParts(name, separator);
+  const last = parts.pop() ?? test.fullyQualifiedName;
   const owner = parts.pop() ?? '';
-  return { namespace: parts.join('.'), className: owner, method: name };
+  return { namespace: parts.join(separator), className: owner, method: last };
 }
 
-/** Label of a test in the tree: its display name without the namespace and class prefix (xUnit display names). */
+/** Label of a test in the tree: its display name without the namespace and class prefix (xUnit, Google Test display names). */
 export function testLabel(test: TestCase): string {
   const { namespace, className } = testLocation(test);
-  const owner = [namespace, className].filter(Boolean).join('.');
-  return owner && test.displayName.startsWith(`${owner}.`) ? test.displayName.slice(owner.length + 1) : test.displayName;
+  const separator = test.hierarchy?.[2] && test.hierarchy[3] ? '.' : qualifiedName(test).separator;
+  const owner = [namespace, className].filter(Boolean).join(separator);
+  return owner && test.displayName.startsWith(`${owner}${separator}`) ? test.displayName.slice(owner.length + separator.length) : test.displayName;
 }
 
 /**
@@ -294,7 +325,125 @@ export async function sdkTestPlatform(cwd: string): Promise<string> {
   return file;
 }
 
+/** Adds folders to the TestAdaptersPaths of run settings (where the test platform looks for adapters and collectors). */
+export function withTestAdaptersPaths(settings: string, folders: string[]): string {
+  let text = settings.replace(/<RunSettings(\s[^>]*)?\/>/, '<RunSettings$1></RunSettings>');
+  const unescape = (value: string) => value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, '\'').replace(/&amp;/g, '&');
+  for (const folder of folders) {
+    const paths = /<TestAdaptersPaths>([^<]*)<\/TestAdaptersPaths>/.exec(text);
+    const entry = escapeXml(folder);
+    if (paths) {
+      const list = unescape(paths[1]).split(';').map(item => item.trim()).filter(Boolean);
+      if (!list.some(item => item.toLowerCase() === folder.toLowerCase()))
+        text = text.replace(paths[0], () => `<TestAdaptersPaths>${[...list, folder].map(escapeXml).join(';')}</TestAdaptersPaths>`);
+    } else if (/<RunConfiguration\s*\/>/.test(text)) text = text.replace(/<RunConfiguration\s*\/>/, () => `<RunConfiguration><TestAdaptersPaths>${entry}</TestAdaptersPaths></RunConfiguration>`);
+    else if (/<RunConfiguration\b[^>]*>/.test(text)) text = text.replace(/<RunConfiguration\b[^>]*>/, tag => `${tag}<TestAdaptersPaths>${entry}</TestAdaptersPaths>`);
+    else text = text.replace(/<RunSettings\b[^>]*>/, tag => `${tag}<RunConfiguration><TestAdaptersPaths>${entry}</TestAdaptersPaths></RunConfiguration>`);
+  }
+  return text;
+}
+
+// ---- Visual Studio's test platform: C++ tests -----------------------------------------------------------------------
+
+export interface VisualStudioTestPlatform {
+  /** vstest.console.exe of the installation. */
+  console: string;
+  /** Name of the Visual Studio or Build Tools installation. */
+  name: string;
+  /** Folders of the Google Test and Boost.Test adapters that the installation has (C++ workload components). */
+  adapters: string[];
+  /** Microsoft Code Coverage comes with the test platform (code coverage of native code). */
+  coverage: boolean;
+}
+
+const adapterFolders = new Map<string, string[]>();
+
+/**
+ * Test platform that runs the tests of Visual Studio C++ projects, like Visual Studio's Test Explorer: the
+ * vstest.console.exe of the newest installation (Visual Studio or Build Tools, newest first) that has the C++ unit test
+ * adapter (CppUnitTest), with the Test Adapter for Google Test and the Test Adapter for Boost.Test of its extensions.
+ */
+export function visualStudioTestPlatform(installations: { path: string; name: string }[]): VisualStudioTestPlatform | undefined {
+  for (const installation of installations) {
+    const extensions = path.join(installation.path, 'Common7', 'IDE', 'Extensions');
+    const platform = path.join(extensions, 'TestPlatform');
+    const console = path.join(platform, 'vstest.console.exe');
+    if (!fs.existsSync(console) || !fs.existsSync(path.join(platform, 'Extensions', 'Cpp'))) continue;
+    let adapters = adapterFolders.get(extensions);
+    if (!adapters) {
+      adapters = [];
+      let entries: fs.Dirent[] = [];
+      try { entries = fs.readdirSync(extensions, { withFileTypes: true }); } catch { /* no extensions */ }
+      for (const entry of entries) {
+        const folder = path.join(extensions, entry.name);
+        if (entry.isDirectory() && ['GoogleTestAdapter.TestAdapter.dll', 'BoostTestAdapter.dll'].some(name => fs.existsSync(path.join(folder, name))))
+          adapters.push(folder);
+      }
+      adapterFolders.set(extensions, adapters);
+    }
+    return {
+      console, name: installation.name, adapters,
+      coverage: fs.existsSync(path.join(platform, 'Extensions', 'Microsoft.VisualStudio.TraceDataCollector.dll'))
+    };
+  }
+  return undefined;
+}
+
+/** Test framework of a C++ test, from the adapter that discovered it. */
+export function nativeTestFramework(test: TestCase): 'cppunittest' | 'googletest' | 'boost' | undefined {
+  const executor = test.executorUri?.toLowerCase() ?? '';
+  if (executor.startsWith('executor://cppunittestexecutor/')) return 'cppunittest';
+  if (executor.startsWith('executor://testadapterforgoogletest/')) return 'googletest';
+  if (executor.startsWith('executor://boosttestexecutor/')) return 'boost';
+  return undefined;
+}
+
+/**
+ * Command-line arguments that run only `test` in its Google Test or Boost.Test program (--gtest_filter, --run_test), to
+ * debug it: their adapters only start the program under Visual Studio's debugger.
+ */
+export function nativeTestArguments(test: TestCase): string[] | undefined {
+  switch (nativeTestFramework(test)) {
+    case 'googletest': return [`--gtest_filter=${test.fullyQualifiedName}`];
+    case 'boost': return [`--run_test=${test.fullyQualifiedName}`];
+    default: return undefined;
+  }
+}
+
+/** Google Test tests that are disabled (DISABLED_ prefix of the suite or test name): the adapter does not run them. */
+export function isDisabledGoogleTest(test: TestCase): boolean {
+  return nativeTestFramework(test) === 'googletest' && /(^|[./])DISABLED_/.test(test.fullyQualifiedName);
+}
+
 // ---- Session --------------------------------------------------------------------------------------------------------
+
+/**
+ * Path of a data collector attachment. Its URI comes as the test platform wrote it: "file://C:/x y/r.xml" (Windows path,
+ * not escaped), "file:///home/r.xml", or escaped like a URL.
+ */
+export function attachmentPath(uri: string): string {
+  if (!/^file:/i.test(uri)) return uri;
+  let file = uri.replace(/^file:(\/\/)?/i, '');
+  if (/^\/[a-z]:[\\/]/i.test(file)) file = file.slice(1);
+  if (!fs.existsSync(file) && /%[0-9a-f]{2}/i.test(file)) try { file = decodeURIComponent(file); } catch { /* not escaped */ }
+  if (/^[a-z]:[\\/]/i.test(file)) return path.win32.normalize(file);
+  // file://server/share/r.xml: a UNC path.
+  return file.startsWith('/') || !/^file:\/\//i.test(uri) ? file : path.win32.normalize(`\\\\${file}`);
+}
+
+// Attachment files of TestExecution.Completed (RunAttachments, and the AttachmentSets of TestRunCompleteArgs that repeat
+// them), once each.
+function attachmentFiles(...sets: unknown[]): string[] {
+  const files = new Map<string, string>();
+  for (const list of sets)
+    for (const set of Array.isArray(list) ? list as { Attachments?: { Uri?: unknown }[] }[] : [])
+      for (const attachment of Array.isArray(set?.Attachments) ? set.Attachments : [])
+        if (typeof attachment?.Uri === 'string') {
+          const file = attachmentPath(attachment.Uri);
+          files.set(process.platform === 'win32' ? file.toLowerCase() : file, file);
+        }
+  return [...files.values()];
+}
 
 export interface SessionOptions {
   /** vstest.console.dll (run by dotnet) or vstest.console.exe. */
@@ -538,9 +687,11 @@ export class VsTestSession {
           results((payload?.LastRunTests as Record<string, unknown> | undefined)?.NewTestResults);
           const error = complete.Error;
           const statistics = complete.TestRunStatistics as { ExecutedTests?: number } | undefined;
+          const attachments = attachmentFiles(payload?.RunAttachments, complete.AttachmentSets);
           done({
             canceled: !!complete.IsCanceled, aborted: !!complete.IsAborted, executed: Number(statistics?.ExecutedTests ?? 0),
-            error: attachError ?? (typeof error === 'string' ? error || undefined : text((error as { Message?: unknown } | null)?.Message))
+            error: attachError ?? (typeof error === 'string' ? error || undefined : text((error as { Message?: unknown } | null)?.Message)),
+            ...attachments.length ? { attachments } : {}
           });
           break;
         }

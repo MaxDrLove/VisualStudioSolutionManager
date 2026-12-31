@@ -1,4 +1,4 @@
-/* Dr.Love windows: Visual Studio dialog layouts drawn with the VS Code theme colors (light, dark and high contrast). */
+/* MS Solution Manager windows: Visual Studio dialog layouts drawn with the VS Code theme colors (light, dark and high contrast). */
 :root {
   --border: var(--vscode-panel-border, var(--vscode-editorGroup-border, #8884));
   --row-height: 24px;

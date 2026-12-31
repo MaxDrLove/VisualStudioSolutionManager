@@ -147,5 +147,5 @@ exports.run = async () => {
     return undefined;
   } });
   await run('manageNuGet', node);
-  console.log(`Dr.Love legacy: migration verified (${infos.length} notifications).`);
+  console.log(`MS legacy: migration verified (${infos.length} notifications).`);
 };

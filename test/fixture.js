@@ -8,8 +8,9 @@ const path = require('node:path');
 // endings, an XML comment to preserve, a removed Compile item, an unrestorable package, and a linked file
 // imported from a .targets file. The root folder name contains spaces and '&' on purpose.
 function fixture(format) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'Dr.Love & tests-'));
-  const cleanup = () => fs.rmSync(root, { recursive: true });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'MS.Solution & tests-'));
+  // Retries: after the debug suite, the debuggee and its PDB can stay locked for a moment while Windows releases them.
+  const cleanup = () => fs.rmSync(root, { recursive: true, maxRetries: 20, retryDelay: 500 });
   const dotnet = (...args) => execFileSync('dotnet', args, { cwd: root, encoding: 'utf8', windowsHide: true });
   const file = (...parts) => path.join(root, ...parts);
   const write = (name, content) => {
@@ -241,7 +242,7 @@ function nupkg({ id, version, development, files, dependencies = {} }) {
   <metadata>
     <id>${id}</id>
     <version>${version}</version>
-    <authors>Dr.Love tests</authors>
+    <authors>MS Solution Manager tests</authors>
     <description>${id} test package</description>${development ? '\n    <developmentDependency>true</developmentDependency>' : ''}
     <dependencies>
 ${groups}    </dependencies>
@@ -259,7 +260,7 @@ ${groups}    </dependencies>
 // - feed: a local package source with the packages and a NuGet.config that uses only it;
 // - native: the solution also has a C++ project with a packages.config;
 // - root: folder to write to (a VS Code test workspace) instead of a new temporary folder.
-function legacyFixture({ restored = true, missing = false, feed = false, native = false, root = fs.mkdtempSync(path.join(os.tmpdir(), 'Dr.Love legacy-')) } = {}) {
+function legacyFixture({ restored = true, missing = false, feed = false, native = false, root = fs.mkdtempSync(path.join(os.tmpdir(), 'MS.Solution legacy-')) } = {}) {
   const cleanup = () => fs.rmSync(root, { recursive: true, force: true });
   const file = (...parts) => path.join(root, ...parts);
   const write = (name, content) => {

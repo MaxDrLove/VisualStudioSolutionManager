@@ -41,7 +41,7 @@ export function registerFeature(context: vscode.ExtensionContext, explorer: Solu
     const node = arg instanceof SolutionNode ? arg : arg === undefined ? selected[0] : undefined;
     const nodes = Array.isArray(all) && all.length && all.every(n => n instanceof SolutionNode) ? all as SolutionNode[]
       : node ? (arg === undefined ? [...selected] : [node]) : [];
-    if (exclusive && explorer.busy) return vscode.window.showWarningMessage(l10n.t('A Dr.Love operation is already running.'));
+    if (exclusive && explorer.busy) return vscode.window.showWarningMessage(l10n.t('MS Solution Manager is already running an operation.'));
     if (exclusive) explorer.busy = true;
     try {
       let target = isTarget(arg) ? arg : node ? targetOf(node) : undefined;
@@ -49,7 +49,7 @@ export function registerFeature(context: vscode.ExtensionContext, explorer: Solu
       if (target?.solution) explorer.current = target.solution;
       return await handler(target, nodes);
     } catch (error) {
-      void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+      void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
     } finally {
       if (exclusive) explorer.busy = false;
     }

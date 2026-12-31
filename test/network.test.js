@@ -15,7 +15,7 @@ let directory;
 test.before(async () => {
   online = await dns.lookup('api.nuget.org').then(() => true, () => false);
   // ASCII root: Node 25's fs.rmSync silently keeps non-ASCII directories on Windows (the projects inside keep accented names).
-  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'Dr.Love & network-'));
+  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'MS.Solution & network-'));
 });
 test.after(() => fs.rmSync(directory, { recursive: true, force: true }));
 

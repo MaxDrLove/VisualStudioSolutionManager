@@ -80,6 +80,36 @@ test('MSBuild: imports, globs, links, references and lossless edits', async t =>
   assert.equal((await evaluate()).references.filter(r => r.path === lib).length, 1);
 });
 
+// A project written by another tool while it is being evaluated is read again by the next evaluation: the
+// in-process MSBuild cache must not keep the XML read before the write. Many files make each evaluation of Lib
+// last long enough for the write to land during it.
+test('MSBuild: a project written during its evaluation is evaluated again', async t => {
+  const { solution, lib, file, write, cleanup } = fixture('slnx');
+  t.after(cleanup);
+  write('Tool/Tool.csproj', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>');
+  for (let i = 0; i < 2000; i++) write(`Lib/many/f${i}.txt`, '');
+  const original = fs.readFileSync(lib, 'utf8');
+  const changed = original.replace(/<\/Project>\s*$/, '  <ItemGroup><ProjectReference Include="../Tool/Tool.csproj" /></ItemGroup>\n</Project>\n');
+  const referencesTool = async () => (await evaluateProject(solution, lib)).references.some(r => r.path === file('Tool', 'Tool.csproj'));
+  // A write that meets a read of the helper is refused for a moment on Windows (sharing violation): it is retried.
+  const rewrite = async content => {
+    for (let attempt = 0; ; attempt++) {
+      try { return fs.writeFileSync(lib, content); } catch (error) { if (attempt === 20 || !['EBUSY', 'EPERM'].includes(error.code)) throw error; }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+  };
+  for (const delay of [0, 20, 50, 100, 150]) {
+    await rewrite(original);
+    assert.equal(await referencesTool(), false);
+    const running = evaluateProject(solution, lib);
+    await new Promise(resolve => setTimeout(resolve, delay));
+    await rewrite(changed);
+    // The running evaluation fails if it opened the file during the write; only the next one is checked.
+    await running.catch(() => undefined);
+    assert.equal(await referencesTool(), true, `written ${delay} ms after the evaluation was requested`);
+  }
+});
+
 // A rename onto an existing file ("Occupé" is deliberately non-ASCII) or outside the project folder is rejected
 // without changing anything; an exclusion that MSBuild re-evaluation does not confirm (the file is re-added by
 // Directory.Build.targets) is rolled back.
@@ -171,6 +201,14 @@ test('Visual C++: native evaluation, filters and rename', { skip: process.platfo
   await editSolution(solution, { action: 'renameFile', project, file: file('Native', 'main.cpp'), name: 'entry.cpp' });
   const after = await evaluateProject(solution, project);
   assert.ok(after.files.some(f => f.logicalPath === 'Sources/Entrée/entry.cpp'));
+  // The helper replaces project files while it may evaluate them (edits and reads run concurrently): an evaluation that
+  // finds the filters file locked waits for it instead of failing. Here it is locked exclusively for 2 seconds
+  // (UV_FS_O_EXLOCK of libuv, sharing mode 0 on Windows, is not exported by fs.constants).
+  const exclusive = 0x10000000;
+  const lock = fs.openSync(file('Native', 'Native.vcxproj.filters'), fs.constants.O_RDONLY | exclusive);
+  const released = new Promise(resolve => setTimeout(() => resolve(fs.closeSync(lock)), 2000));
+  const waited = await evaluateProject(solution, project).finally(() => released);
+  assert.ok(waited.files.some(f => f.logicalPath === 'Sources/Entrée/entry.cpp'));
   const lines = [];
   const code = await build(solution, project, 'Build', {}, line => lines.push(line), new AbortController().signal);
   assert.equal(code, 0, lines.join('\n'));

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/banner.png" alt="Dr.Love Solution Manager — Visual Studio Solution Explorer for VS Code" width="100%">
+  <img src="media/banner.png" alt="MS Solution Manager — Visual Studio Solution Explorer for VS Code" width="100%">
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
 <h3 align="center">Open a Visual Studio solution in VS Code, browse every project, change its structure, build and debug it —<br>without damaging a single file.</h3>
 
 <p align="center">
-  <b>Dr.Love Solution Manager</b> brings the Solution Explorer of <b>Microsoft Visual Studio 2026</b> (and 2022 / 2019) to VS Code:<br>
+  <b>MS Solution Manager</b> brings the Solution Explorer of <b>Microsoft Visual Studio 2026</b> (and 2022 / 2019) to VS Code:<br>
   <code>.sln</code> · <code>.slnx</code> · <code>.slnf</code> · <code>.csproj</code> · <code>.vbproj</code> · <code>.fsproj</code> · <code>.vcxproj</code> · <code>.shproj</code>, evaluated by the real MSBuild.
 </p>
 
@@ -48,15 +48,15 @@
 
 | | |
 | --- | --- |
-| 🗂️ **Real Solution Explorer** | Solution folders, Solution Items, projects with language icons, physical folders, C++ filters, linked and missing files, unloaded and unavailable projects, web sites, file nesting, Show All Files, Scope to This, extra Solution Explorer views, solution filters, search. |
+| 🗂️ **Real Solution Explorer** | Solution folders, Solution Items, projects with language icons, physical folders, C++ filters, linked and missing files, unloaded and unavailable projects, web sites, file nesting, Show All Files, Scope to This, extra Solution Explorer views, solution filters, search in names and file contents, Pending Changes and Open Files filters, Git submenu. |
 | 🧠 **MSBuild, not regex** | Projects are evaluated by MSBuild: imports, conditions, globs, `Remove`, `.props`/`.targets`, shared projects — the tree shows exactly what Visual Studio shows. |
 | 🛠️ **Edit the structure safely** | Add, remove, rename and move projects, folders and files; references; drag and drop; cut/copy/paste. Every change is transactional and verified, then rolled back if anything looks wrong. |
 | ⚙️ **Configuration Manager** | Debug / Release / custom configurations × x86 / x64 / ARM64 / Any CPU, per-project mappings, Build / Deploy flags, conditional properties. |
 | 🪟 **Visual Studio windows** | Project **Property Pages**, a **Properties** window docked under Solution Explorer (F4), **Configuration Manager**, **Solution Property Pages** (startup projects, dependencies, build order), **NuGet Package Manager**, **vcpkg** and **Batch Build** open as real windows — plus a Visual Studio toolbar in the status bar. |
-| 🔨 **Build, run, debug** | Build / Rebuild / Clean / Restore / Publish / Test with the .NET CLI or Visual Studio MSBuild (picked with `vswhere`), errors in **Problems**, F5 / Ctrl+F5 on startup projects. |
+| 🔨 **Build, run, debug** | Build / Rebuild / Clean / Restore / Publish / Pack / Test with the .NET CLI or Visual Studio MSBuild (picked with `vswhere`), errors in **Problems**, F5 / Ctrl+F5 on startup projects, Attach to Process, and **Open in Visual Studio** for its designers. |
 | 📦 **Packages** | NuGet manager (project and solution: browse, update, consolidate, audit), `packages.config` migration to `PackageReference`, and vcpkg manifests for C++. |
 | 📁 **Open Folder projects** | CMake (with presets), Meson, Ninja and Make projects in **Folder Projects**: configure, build targets, run and debug with the installed tools; MSVC, GCC and Clang errors in **Problems**. |
-| 🧪 **Test Explorer** | .NET tests (MSTest, xUnit, NUnit…) and CTest tests in the Testing view: run, debug, outcomes, failure locations and output. |
+| 🧪 **Test Explorer** | .NET tests (MSTest, xUnit, NUnit…), C++ tests (Microsoft Native Unit Test, Google Test, Boost.Test) and CTest tests in the Testing view: run, debug, code coverage, outcomes, failure locations and output. |
 | 💡 **C/C++ IntelliSense** | Include paths, defines, language standard and compiler of `.vcxproj` and CMake projects, provided to the C/C++ extension. |
 | 🎨 **Designers and tools** | ResX, Settings, resource script (`.rc`), manifest, EditorConfig, rule set and `.binlog` designers; Target Frameworks, Property Manager, C++ Modules, Connected Services, Analyzers, Project Load Diagnostics and 27 other tool windows. |
 | 🌍 **Your language** | Follows the VS Code display language: English, Français, Deutsch, Italiano, 日本語 — with the terminology of the localized Visual Studio. |
@@ -86,7 +86,7 @@ The **Properties** window (bottom left in the first screenshot) follows the sele
 
 ## Visual Studio parity
 
-| Area | Visual Studio Solution Explorer | Dr.Love |
+| Area | Visual Studio Solution Explorer | MS Solution Manager |
 | --- | --- | :---: |
 | **Solutions** | `.sln` and `.slnx` detection and full reading (solution folders, items, nested projects, configurations) | ✅ |
 | | Solution filters (`.slnf`), multiple solutions in one workspace | ✅ |
@@ -99,7 +99,8 @@ The **Properties** window (bottom left in the first screenshot) follows the sele
 | | Target frameworks (multi-targeting), project SDKs and `global.json`, capabilities, item types and custom build actions, build events, item metadata | ✅ |
 | **Tree** | Folders and sub-folders, C++ filters, links, missing files, file nesting, Show All Files | ✅ |
 | | Dependencies / References: projects, packages (with transitive), frameworks, assemblies, COM, analyzers, shared projects, vcpkg, build dependencies | ✅ |
-| | Context menus (116 entries), drag and drop, cut / copy / paste, search, Scope to This, sync with active document, auto-refresh | ✅ |
+| | Context menus (119 entries), drag and drop, cut / copy / paste, search, Scope to This, sync with active document, auto-refresh | ✅ |
+| | Search Within File Contents, Pending Changes Filter and Open Files Filter, Git submenu (Commit or Stash, Undo Changes, Stage, Unstage, Compare with Unmodified, View History, Annotate) | ✅ |
 | **Windows** | Property Pages, Properties window (F4) following the selection, Configuration Manager, Solution Property Pages, NuGet Package Manager, Batch Build as graphical windows; standard toolbar (configurations, Start, Build / Cancel) | ✅ |
 | **Files** | New Item (built-in and `dotnet new` item templates), Existing Item, Add As Link, rename, exclude, delete, Include In Project | ✅ |
 | | File properties: Build Action, Copy to Output Directory, Custom Tool, `DependentUpon`, Excluded From Build (C++) | ✅ |
@@ -110,26 +111,27 @@ The **Properties** window (bottom left in the first screenshot) follows the sele
 | **C++** | Property Manager (property sheets), filters editor, precompiled headers and PCH diagnostics, C++20 modules, Build Customizations and Custom Build Tool, Retarget Projects (Windows SDK, toolset) | ✅ |
 | | IntelliSense from the project configuration (C/C++ extension configuration provider) | ✅ |
 | **Open Folder** | CMake (presets, targets from the File API), Meson, Ninja and Make projects: configure, build, rebuild, clean, run and debug targets | ✅ |
-| **Build** | Build / Rebuild / Clean / Restore / Publish / Run Tests, Project Only, Batch Build, Build with Binary Log, cancel | ✅ |
+| **Build** | Build / Rebuild / Clean / Restore / Publish / Pack / Run Tests, Project Only, Batch Build, Build with Binary Log, cancel | ✅ |
 | | .NET CLI and Visual Studio MSBuild, SDK / toolset / compiler detection, errors with navigation to the line | ✅ |
-| **Run & debug** | F5 / Ctrl+F5 on startup projects, `launchSettings.json` profiles, C++ `LocalDebugger*` properties | ✅ |
-| **Testing** | Test Explorer: .NET tests (any VSTest adapter) and CTest tests, run and debug, outcomes and output | ✅ |
+| **Run & debug** | F5 / Ctrl+F5 on startup projects, `launchSettings.json` profiles, C++ `LocalDebugger*` properties, Attach to Process / Reattach to Process | ✅ |
+| **Testing** | Test Explorer: .NET tests (any VSTest adapter), C++ tests (Microsoft Native Unit Test, Google Test, Boost.Test) and CTest tests, run and debug, code coverage, outcomes and output | ✅ |
 | **Packages** | NuGet (project and solution, consolidate, audit), `packages.config` migration, vcpkg manifests, `dotnet new` template packages | ✅ |
 | **Resources** | Resource View and resource script editor (`.rc`), manifest, Settings and ResX designers, Localization Manager, Assembly Information, Signing | ✅ |
 | **Services** | Connected Services, WCF service references, OpenAPI clients, environments, user secrets, development certificates, Docker support and container images | ✅ |
 | **Code analysis** | Analyzers and rule severities, source generators, EditorConfig designer, rule sets (migration to `.globalconfig`) | ✅ |
 | **Diagnostics** | Project load diagnostics, MSBuild structured log viewer, design-time build inspector, project compatibility checker | ✅ |
-| **Designers** | Windows Forms / WPF / XAML designers, Edit and Continue, Live Unit Testing | ❌ (see [limitations](#known-limitations)) |
+| **Designers** | Windows Forms / WPF / XAML designers, Edit and Continue, Live Unit Testing | ❌ **Open in Visual Studio** (see [limitations](#known-limitations)) |
 
 ## Requirements
 
 | Component | Needed for | Version |
 | --- | --- | --- |
-| [VS Code](https://code.visualstudio.com/) | Everything (trusted, local workspace) | 1.85 or later |
+| [VS Code](https://code.visualstudio.com/) | Everything (trusted workspace, local or remote) | 1.85 or later |
 | [.NET SDK](https://dotnet.microsoft.com/download) (`dotnet` in `PATH`) | Reading solutions, MSBuild evaluation, .NET builds | 8 or later (+ the SDKs and workloads your projects need) |
-| Visual Studio 2026 / 2022 / 2019 or Build Tools with C++ tools | C++ projects, COM references, mixed C++/.NET solutions (Windows) | MSBuild 17.8+, toolset v143+ |
-| [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) extension | Debugging .NET projects and tests (offered when missing) | — |
-| [C/C++](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools) extension | Debugging C++ projects and CTest tests (offered when missing), IntelliSense from the project configuration | — |
+| Visual Studio 2026 / 2022 / 2019 or Build Tools with C++ tools | C++ projects and their tests, COM references, mixed C++/.NET solutions (Windows); **Open in Visual Studio** needs the IDE | MSBuild 17.8+, toolset v143+ |
+| [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) extension | Debugging .NET projects and tests, attaching to .NET processes (offered when missing) | — |
+| [C/C++](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools) extension | Debugging C++ projects, C++ and CTest tests, attaching to native processes (offered when missing), IntelliSense from the project configuration | — |
+| Git (VS Code's built-in Git extension) | Git submenu and Pending Changes Filter | — |
 | vcpkg (optional) | vcpkg port search: `VCPKG_ROOT`, `vcpkg` in `PATH` or the instance bundled with Visual Studio | — |
 | [CMake](https://cmake.org/) (optional) | CMake folder projects and their CTest tests: `drlove.cmakePath`, `PATH` or the CMake bundled with Visual Studio | 3.14 or later (3.21+ to show the output of passing and skipped CTest tests) |
 | Ninja, GNU Make, Meson (optional) | Folder projects that use them (Ninja is also found in Visual Studio) | — |
@@ -137,16 +139,19 @@ The **Properties** window (bottom left in the first screenshot) follows the sele
 | `dotnet-svcutil` (optional) | WCF service references (installed as a local tool of the solution from the window) | — |
 
 > [!NOTE]
-> In a mixed C++/.NET solution, the Visual Studio MSBuild must also support the .NET SDK selected by `global.json` (for example, .NET SDK 11 requires MSBuild 18.11). Dr.Love picks the best installed instance and explains what is missing otherwise.
+> In a mixed C++/.NET solution, the Visual Studio MSBuild must also support the .NET SDK selected by `global.json` (for example, .NET SDK 11 requires MSBuild 18.11). MS Solution Manager picks the best installed instance and explains what is missing otherwise.
+
+> [!TIP]
+> In a remote window (WSL, SSH, Dev Containers, Codespaces), VS Code installs MS Solution Manager on the remote machine: the .NET SDK and the build tools must be installed there.
 
 ## Installation
 
 **From GitHub Releases (recommended)**
 
-1. Download `drlove-solution-manager-<version>.vsix` from the [latest release](https://github.com/MaxDrLove/VisualStudioSolutionManager/releases/latest).
+1. Download `drlove-solution-manager-<version>.vsix` from the [latest release](https://github.com/MaxDrLove/VisualStudioSolutionManager/releases/latest) (the file keeps the extension identifier `drlove.drlove-solution-manager`, so it installs over earlier versions).
 2. Install it:
    ```powershell
-   code --install-extension drlove-solution-manager-0.8.0.vsix
+   code --install-extension drlove-solution-manager-0.10.0.vsix
    ```
    or use **Extensions › … › Install from VSIX…** in VS Code.
 
@@ -157,7 +162,7 @@ git clone https://github.com/MaxDrLove/VisualStudioSolutionManager.git
 cd VisualStudioSolutionManager
 npm ci
 npm run package        # compiles the TypeScript and the .NET core, then creates the .vsix
-code --install-extension drlove-solution-manager-0.8.0.vsix
+code --install-extension drlove-solution-manager-0.10.0.vsix
 ```
 
 ## Quick start
@@ -167,7 +172,7 @@ code --install-extension drlove-solution-manager-0.8.0.vsix
 3. Right-click anything: solutions, folders, projects, dependencies and files all have Visual Studio-like context menus.
 4. Pick the configuration with **Select Solution Configuration…** (view title menu or solution context menu), press **Ctrl+Shift+B** to build and **F5** to debug the startup project.
 
-New here? Run **Dr.Love: Get Started** from the Command Palette for a guided walkthrough.
+New here? Run **MS: Get Started** from the Command Palette for a guided walkthrough.
 
 ## Features in detail
 
@@ -181,6 +186,9 @@ New here? Run **Dr.Love: Get Started** from the Command Palette for a guided wal
 - File nesting like Visual Studio: `DependentUpon`, `.Designer.cs`, `.xaml.cs`, `.razor.cs`, `.min.js`, `appsettings.*.json`…
 - **Show All Files** also shows files of the folder that are not part of the project; **Include In Project** adds them.
 - **Scope to This**, **Search Solution Explorer** (**Ctrl+;**), **Sync with Active Document** and automatic tracking (`drlove.trackActiveItem`).
+- **Search Within File Contents** (button of the search box, remembered per workspace) lists the lines of the solution files containing the text (case-insensitive, UTF-8 and UTF-16); choosing a line opens the file there.
+- **Pending Changes Filter** (**Ctrl+[, P**) and **Open Files Filter** (**Ctrl+[, O**), from the filter button of the view: the tree keeps the files with Git changes, or open in editors, with the solutions, projects and folders containing them, and follows the changes until **Clear Filter**.
+- **Git** submenu of files, folders, projects and solutions, through VS Code's Git extension: **Commit or Stash…**, **Undo Changes…**, **Stage**, **Unstage**, **Compare with Unmodified…**, **View History…** and **Annotate (Blame)**.
 - Multi-selection, drag and drop (projects to solution folders, files to folders or filters, external files from the VS Code Explorer), **Cut / Copy / Paste** (Ctrl+X/C/V), **F2** to rename, **Delete** to remove or delete.
 - **Unload Project** / **Reload Project** are local choices. With a `.slnf` filter, projects outside the filter appear unloaded and can be reloaded.
 - Automatic refresh when solutions, projects, `.props`, `.targets`, `.filters`, `vcpkg.json` or `launchSettings.json` change, and when files are created or deleted (except in `bin`, `obj`, `.git`, `.vs`).
@@ -236,7 +244,7 @@ Prefer the keyboard? Set `drlove.dialogStyle` to `quickPick` to use the Command 
 <summary><b>Packages</b></summary>
 
 - **Manage NuGet Packages…** (project): search (append ` -pre` for prerelease versions), version choice, install, change version, uninstall, updates and vulnerability audit, through the `dotnet` CLI.
-- **Manage NuGet Packages for Solution…**: install into several projects, bulk updates, consolidation of diverging versions, vulnerabilities and package sources (output **Dr.Love — Packages**).
+- **Manage NuGet Packages for Solution…**: install into several projects, bulk updates, consolidation of diverging versions, vulnerabilities and package sources (output **MS — Packages**).
 - **Manage vcpkg Packages…** (C++): `vcpkg.json` manifest of the project or solution, port search with the vcpkg bundled with Visual Studio (2022, 2026, Insiders) or the one in `VCPKG_ROOT`, add with features (`fmt`, `boost-asio[ssl]`), remove, enable manifest mode (`VcpkgEnableManifest`). A missing manifest is created with `vcpkg new --application` (the baseline required by Visual Studio's vcpkg).
 - **Migrate packages.config to PackageReference…** (References node, `packages.config` file, or **Manage NuGet Packages** of such a project): the top-level and transitive packages and NuGet compatibility issues are listed first; after confirmation the project file is migrated in one transaction, with a backup and a report in the solution's `MigrationBackup` folder, and everything is undone when MSBuild rejects the result.
 - **Manage Project Templates…** installs or uninstalls `dotnet new` template packages.
@@ -256,10 +264,13 @@ Prefer the keyboard? Set `drlove.dialogStyle` to `quickPick` to use the Command 
 <summary><b>Build, run and debug</b></summary>
 
 - **Build**, **Rebuild**, **Clean**, **Restore NuGet Packages**, **Publish**, **Run Tests** on the solution or a project; **Build Only This Project** ignores references; **Batch Build…** chains several configurations. **Ctrl+Shift+B** builds the solution.
+- **Pack** creates the NuGet package of an SDK-style .NET project (`dotnet pack`, in the configuration of the project for the active solution configuration) and offers to open its folder.
 - .NET projects build with `dotnet`; C++ projects, non-SDK projects, projects with COM references and solutions containing them build with Visual Studio MSBuild. The instance is chosen among all installed ones (previews last) from the minimum MSBuild version required by the .NET SDK and the C++ toolsets (`PlatformToolset`) the projects need; when none fits, an explicit `DRLOVE1` error appears in **Problems**. Unloaded and filtered-out projects are excluded from solution builds.
-- Log in **Output › Dr.Love — Build**; errors and warnings in **Problems** with navigation to the line. Cancel with **Cancel Build** (view title), the notification or **Ctrl+Pause/Break**.
+- Log in **Output › MS — Build**; errors and warnings in **Problems** with navigation to the line. Cancel with **Cancel Build** (view title), the notification or **Ctrl+Pause/Break**.
 - **Set as Startup Project**, **Configure Startup Projects…** (several projects, each with or without debugging), **Launch Profile…** and **Open launchSettings.json** (created on demand).
 - **F5** builds then debugs the startup projects (`coreclr` for .NET, `cppvsdbg` for C++); **Ctrl+F5** runs them without debugging in a task. `Project` and `Executable` profiles of `launchSettings.json` are supported (arguments, environment variables, working directory, URL and browser launch); for C++, the project `LocalDebugger*` properties.
+- **Attach to Process…** (**Ctrl+Alt+P**) lists the running processes; the code type (.NET, .NET Framework or native) is detected from the modules they loaded, like Visual Studio's *Automatic* code type, and the C# or C/C++ debugger attaches. **Reattach to Process** (**Shift+Alt+P**) attaches again to a process with the name and code type of the last one, such as the new instance of a restarted program.
+- **Open in Visual Studio** (Windows) opens the solution, or the selected files with `devenv /Edit`, in an installed Visual Studio 2026, 2022 or 2019 — for the Windows Forms, WPF and XAML designers and the other tools that VS Code does not have. **Open Solution in Visual Studio** is in the **…** menu of the view.
 </details>
 
 <details>
@@ -268,23 +279,25 @@ Prefer the keyboard? Set `drlove.dialogStyle` to `quickPick` to use the Command 
 - The **Folder Projects** view lists the CMake, Meson, Ninja and Make projects of the workspace folders, like Visual Studio's Open Folder mode and CMake Targets View. Each project shows its build system and configuration (or CMake preset); targets come from the build system itself (CMake File API, `meson introspect`, `ninja -t targets`, makefile rules) and CMake targets list their source files.
 - **Configure**, **Build**, **Rebuild**, **Clean**, **Run Tests**, **Build Target**, **Start Debugging** / **Start Without Debugging** of executable targets, **Select Folder Project Configuration…** (or CMake preset), **Delete Cache and Reconfigure** and **Open Build File**.
 - The tools are found through the `drlove.cmakePath`, `drlove.ninjaPath`, `drlove.makePath` and `drlove.mesonPath` settings, `PATH`, the CMake and Ninja bundled with Visual Studio and the standard install folders. MSVC builds outside MSBuild get the Visual Studio developer environment. A missing tool comes with instructions to install it.
-- Builds share **Output › Dr.Love — Build**, **Problems** (MSBuild, MSVC, GCC and Clang formats) and **Cancel Build** with solution builds.
+- Builds share **Output › MS — Build**, **Problems** (MSBuild, MSVC, GCC and Clang formats) and **Cancel Build** with solution builds.
 </details>
 
 <details>
 <summary><b>Test Explorer</b></summary>
 
-- The **Testing** view lists the .NET test projects of the solutions (MSTest, xUnit, NUnit… any VSTest adapter), grouped like Visual Studio's Test Explorer (project, namespace, class, test, data rows), and the CTest tests of the CMake folder projects at their `add_test` line.
+- The **Testing** view lists the .NET test projects of the solutions (MSTest, xUnit, NUnit… any VSTest adapter), grouped like Visual Studio's Test Explorer (project, namespace, class, test, data rows), their C++ test projects (Microsoft Native Unit Test Framework, Google Test, Boost.Test) and the CTest tests of the CMake folder projects at their `add_test` line.
 - **Run** and **Debug** build first, like Visual Studio, then report outcomes, durations, failure messages at their location (with the stack for .NET) and the test output. Debugging attaches the C# debugger to the .NET test host, or starts the CTest program under the C/C++ debugger with the test's environment.
 - .NET tests are discovered with the test platform of the .NET SDK, again after each build; CTest tests are listed by `ctest` once the project is configured.
-- `drlove.testExplorer`: `auto` leaves the .NET tests to the C# Dev Kit and the CTest tests to CMake Tools when they are installed (each has its own Test Explorer); `on` and `off` force it.
+- C++ tests (Windows) are discovered and run with the test platform of Visual Studio and its C++, Google Test and Boost.Test adapters, after the project is built. Debugging attaches `cppvsdbg` to the test host for Native Unit Tests, and starts the test program under it with `--gtest_filter` or `--run_test` for Google Test and Boost.Test. **Add › New Project…** offers a C++ Native Unit Test Project.
+- **Run with Coverage** collects the code coverage of .NET tests (Microsoft Code Coverage, brought by `Microsoft.NET.Test.Sdk`, or `coverlet.collector`) and of C++ tests (Microsoft Code Coverage of Visual Studio, native instrumentation): covered lines, branches and methods in the editor and the Test Coverage view.
+- `drlove.testExplorer`: `auto` leaves the .NET tests to the C# Dev Kit and the CTest tests to CMake Tools when they are installed (each has its own Test Explorer) and shows the C++ tests; `on` and `off` force it.
 </details>
 
 <details>
 <summary><b>C/C++ IntelliSense</b></summary>
 
-- Dr.Love registers as a configuration provider of the C/C++ extension (its documented API): the include paths, defines, language standard, compiler and Windows SDK of `.vcxproj` projects (MSBuild evaluation for the active solution configuration) and of CMake folder projects (File API compile groups) drive IntelliSense.
-- The C/C++ extension asks once per folder whether to use Dr.Love. Configurations follow changes of the project files, of the active configuration and CMake configures. `drlove.cppIntelliSense` turns the provider off.
+- MS Solution Manager registers as a configuration provider of the C/C++ extension (its documented API): the include paths, defines, language standard, compiler and Windows SDK of `.vcxproj` projects (MSBuild evaluation for the active solution configuration) and of CMake folder projects (File API compile groups) drive IntelliSense.
+- The C/C++ extension asks once per folder whether to use MS Solution Manager. Configurations follow changes of the project files, of the active configuration and CMake configures. `drlove.cppIntelliSense` turns the provider off.
 </details>
 
 <details>
@@ -364,11 +377,15 @@ From **Project Tools** in the project context menu and the **Tools** group of th
 | **Ctrl+Pause/Break** | Cancel Build |
 | **Ctrl+Alt+L** | Show Solution Explorer |
 | **Ctrl+;** | Search Solution Explorer |
+| **Ctrl+[, P** / **Ctrl+[, O** | Pending Changes Filter / Open Files Filter (in the view) |
+| **Ctrl+Alt+P** / **Shift+Alt+P** | Attach to Process / Reattach to Process |
 | **Alt+Enter** | Property Pages (project, solution) or Properties window (other items) |
 | **F4** | Properties window for the selected item (in the view) |
 | **F2**, **Delete**, **Ctrl+X/C/V** | Rename, delete, cut / copy / paste (in the view) |
 
 ## Settings
+
+Settings, command identifiers, context keys and the `drlove` task type keep the `drlove` prefix of earlier versions, so existing settings, keybindings and `tasks.json` files keep working after the rename to MS Solution Manager.
 
 | Setting | Default | Description |
 | --- | --- | --- |
@@ -379,7 +396,7 @@ From **Project Tools** in the project context menu and the **Tools** group of th
 | `drlove.saveBeforeBuild` | `true` | Save modified files before building. |
 | `drlove.dialogStyle` | `window` | `window`: Property Pages, Configuration Manager, NuGet, Startup Projects, Batch Build… open as graphical windows. `quickPick`: keyboard-only Command Palette versions. |
 | `drlove.statusBar` | `true` | Show the solution configuration, startup project, Start and Build buttons in the status bar. |
-| `drlove.testExplorer` | `auto` | Show the .NET and CTest tests in the Testing view. `auto`: .NET tests unless the C# Dev Kit is installed, CTest tests unless CMake Tools is installed; `on`: always; `off`: never. |
+| `drlove.testExplorer` | `auto` | Show the .NET, C++ and CTest tests in the Testing view. `auto`: .NET tests unless the C# Dev Kit is installed, C++ tests (Windows), CTest tests unless CMake Tools is installed; `on`: always; `off`: never. |
 | `drlove.cppIntelliSense` | `true` | Provide the IntelliSense configuration of `.vcxproj` and CMake projects to the C/C++ extension. |
 | `drlove.cmakeGenerator` | *(empty)* | CMake generator of new build folders (empty: the CMake default). Existing build folders keep theirs. |
 | `drlove.cmakePath`, `drlove.ninjaPath`, `drlove.makePath`, `drlove.mesonPath` | *(empty)* | Paths of the build tools of folder projects (empty: `PATH`, then the CMake and Ninja bundled with Visual Studio and the usual install folders, such as MSYS2 for make). |
@@ -388,7 +405,7 @@ The active configuration, target frameworks, startup projects, launch profiles a
 
 ## Languages
 
-Dr.Love follows the **VS Code display language** automatically — no setting to change. It ships in the languages of the G7 countries, using the official terminology of the localized Visual Studio (*Explorateur de solutions*, *Projektmappen-Explorer*, *Esplora soluzioni*, *ソリューション エクスプローラー*…):
+MS Solution Manager follows the **VS Code display language** automatically — no setting to change. It ships in the languages of the G7 countries, using the official terminology of the localized Visual Studio (*Explorateur de solutions*, *Projektmappen-Explorer*, *Esplora soluzioni*, *ソリューション エクスプローラー*…):
 
 | Language | Locale | Solution Explorer | Build Solution |
 | --- | --- | --- | --- |
@@ -441,7 +458,7 @@ flowchart LR
 - Projects are evaluated in-process with the MSBuild of the .NET SDK selected for the solution (`global.json` aware). When that is not possible, evaluation falls back to the MSBuild command line.
 - The windows are plain HTML/CSS/JavaScript webviews (no framework, strict Content Security Policy) styled with the VS Code theme variables. The page only renders the state sent by the extension and requests named actions; the extension performs every change with the same verified edits as the commands, then sends the new state.
 - Each feature area (`src/features/<area>.ts` and `core/Features/<Area>Features.cs`) registers its commands, windows, designers and helper actions through shared extension points (see [CONTRIBUTING.md](CONTRIBUTING.md)).
-- Folder projects, CTest and IntelliSense use the installed tools and their documented interfaces (CMake File API, `ctest --show-only=json-v1`, `ninja -t targets`, `meson introspect`, the C/C++ extension's configuration provider API); .NET tests use the design-mode protocol of the .NET SDK's test platform.
+- Folder projects, CTest and IntelliSense use the installed tools and their documented interfaces (CMake File API, `ctest --show-only=json-v1`, `ninja -t targets`, `meson introspect`, the C/C++ extension's configuration provider API); .NET tests use the design-mode protocol of the .NET SDK's test platform, and C++ tests the same protocol with the test platform of Visual Studio.
 
 ## Safety of edits
 
@@ -454,17 +471,19 @@ flowchart LR
 
 ## Known limitations
 
-- No Windows Forms, WPF or XAML visual designers, Edit and Continue, Live Unit Testing, or IIS Express / Docker launch profiles (F5 starts `Project` and `Executable` profiles; containers run with Docker).
+- No Windows Forms, WPF or XAML visual designers, Edit and Continue, Live Unit Testing, or IIS Express / Docker launch profiles (F5 starts `Project` and `Executable` profiles; containers run with Docker). **Open in Visual Studio** hands the files over to Visual Studio for these.
+- C++ tests need Windows and the test platform of Visual Studio (Visual Studio or Build Tools with the C++ workload). Google Test and Boost.Test tests are debugged by starting the test program once per test, because the Google Test adapter only debugs inside Visual Studio. CTest tests run without code coverage.
 - NuGet uses `PackageReference` and the `dotnet` CLI: `packages.config` projects are offered the migration to `PackageReference` instead of being managed in place. C++ projects use vcpkg.
 - Publishing profiles (`.pubxml`) and ClickOnce manifest signing are edited in the project file (**Edit Project File**).
 - COM references are Windows only; `.vcxproj` builds and `cppvsdbg` debugging are Windows only (folder projects build anywhere their tools run).
 - COM references and mixed C++/.NET solutions need a Visual Studio (or Build Tools) instance whose MSBuild accepts the .NET SDK selected by `global.json` and that provides the C++ toolset of the projects (for example, .NET SDK 11 needs MSBuild 18.11; a `v143` project in the same solution then needs an instance that has both).
-- **F5** needs the C# extension (`ms-dotnettools.csharp`) for .NET and C/C++ (`ms-vscode.cpptools`) for C++; without them, Dr.Love offers to install them or to start without debugging.
+- **F5** needs the C# extension (`ms-dotnettools.csharp`) for .NET and C/C++ (`ms-vscode.cpptools`) for C++; without them, MS Solution Manager offers to install them or to start without debugging.
+- Linux, macOS and remote workspaces are less tested than Windows: the unit tests run on the three systems for every change and the integration tests nightly, but the VS Code host suites run on Windows only.
 - Settings saved by versions before 0.8.0 used another prefix and are not migrated: set the `drlove.*` settings again.
 
 ## Development
 
-Requirements: Node.js 20+, .NET SDK 8+ (10+ to run the tests), Windows with Visual Studio C++ tools for the C++ scenarios.
+Requirements: Node.js 22+, .NET SDK 8+ (10+ to run the tests), Windows with Visual Studio C++ tools for the C++ scenarios.
 
 ```powershell
 npm ci
@@ -477,7 +496,7 @@ Press **F5** in VS Code to start an Extension Development Host.
 | --- | --- |
 | `npm run compile` | Build the .NET helper and the TypeScript extension |
 | `npm test` | Menu, localization, network, core, native build system, legacy, VSTest and unit test suites |
-| `npm run test:vscode` | Integration suites in an isolated VS Code (`main`, `ui`, `debug`, `l10n`, `windows`, `folders`, `intellisense`, `legacy`, `testing`) |
+| `npm run test:vscode` | Integration suites in an isolated VS Code (`main`, `ui`, `debug`, `l10n`, `windows`, `folders`, `intellisense`, `legacy`, `testing`, `git`) |
 | `npm run manifest` | Regenerate the `contributes` section of `package.json` (and `package.nls.json`) from `scripts/generate-manifest.js` |
 | `npm run l10n` | Extract the translatable messages into `l10n/bundle.l10n.json` and check the fr / de / it / ja translations |
 | `npm run media` | Render `media/icon.png` and `media/banner.png` from their SVG sources |
@@ -525,18 +544,19 @@ The tests create temporary solutions with the .NET CLI (SDK 10 or later for `dot
   - `test/network.test.js` (Internet required): NuGet search and versions, `dotnet new` lists and creation, template package install / uninstall, vcpkg detection, manifest creation and port search.
   - `test/native.test.js`: real builds of folder projects with the installed tools (each case is skipped when its tools are missing) — CMake with its default generator and its CTest tests, CMake + Ninja in the Visual Studio developer environment, a hand-written `build.ninja`, an NMake makefile, compiler errors in the Problems format, cancellation and tools that cannot be started.
   - `test/legacy.test.js`: `packages.config` analysis and migration to `PackageReference` (packages restored into a temporary folder, never the user's NuGet cache).
-  - `test/vstest.test.js`: .NET test discovery, runs, cancellation, the debugging handshake and missing SDK errors through the test platform of the .NET SDK.
+  - `test/vstest.test.js`: .NET test discovery, runs, code coverage, cancellation, the debugging handshake and missing SDK errors through the test platform of the .NET SDK.
   - `test/unit/*.test.js`: the pure modules — project type detection, build systems, IntelliSense configurations, CTest and VSTest parsing, and the logic of each feature area.
 - **`npm run test:vscode`** (or `npm run test:vscode -- ui debug`) — isolated VS Code host (profile `.vscode-test/user-<suite>`, AI features off). Set `VSCODE_EXECUTABLE_PATH` to avoid downloading VS Code.
   - `main`: activation, tree, nesting, Show All Files, locate, unload, copy/paste, analysis, tools report, auto-refresh, per-solution settings, C# diagnostics and startup.
-  - `ui`: every dialog-driven command with scripted answers (with `drlove.dialogStyle` = `quickPick`) — solution structure, Configuration Manager, project and file properties, New Item, drag and drop, New Project, references (project, framework, assembly, COM), NuGet (project and solution), templates, C++ and vcpkg, shortcuts, search, launch profiles, batch build, publish, tests, migration and new solution.
+  - `ui`: every dialog-driven command with scripted answers (with `drlove.dialogStyle` = `quickPick`) — solution structure, Configuration Manager, project and file properties, New Item, drag and drop, New Project, references (project, framework, assembly, COM), NuGet (project and solution), templates, C++ and vcpkg, shortcuts, search (names and file contents), launch profiles, batch build, publish, pack, tests, Open in Visual Studio, migration and new solution.
   - `windows`: the graphical windows and designers driven like a user (clicks and edits in the page) — Property Pages, the Properties window, Configuration Manager, Solution Property Pages, NuGet, vcpkg, Batch Build and every window of the feature areas (`test/windows/<area>-<feature>.js`) — checking the files written and, where it matters, building the result. `DRLOVE_WINDOWS=properties,nuget` runs a subset.
-  - `debug`: F5 with the real `coreclr` and `cppvsdbg` debuggers (breakpoint hit, call stack, continue, end of session). The C# and C/C++ extensions are installed in `.vscode-test/extensions` when needed.
+  - `debug`: F5 with the real `coreclr` and `cppvsdbg` debuggers (breakpoint hit, call stack, continue, end of session), then Attach to Process and Reattach to Process on running .NET and native programs. The C# and C/C++ extensions are installed in `.vscode-test/extensions` when needed.
   - `l10n`: VS Code in French (language pack installed in `.vscode-test/extensions-l10n`, `--locale=fr`): translated manifest, tree and .NET helper messages.
   - `folders`: Folder Projects next to a solution — CMake configure, targets, a compile error in Problems, Release build and start, CTest, Clean, an NMake makefile and Cancel Build, missing tool guidance, new build files.
-  - `intellisense`: the C/C++ extension using Dr.Love's configurations for a `.vcxproj` and a CMake project, proven by static assertions on the provided defines and include folders.
+  - `intellisense`: the C/C++ extension using the configurations of MS Solution Manager for a `.vcxproj` and a CMake project, proven by static assertions on the provided defines and include folders.
   - `legacy`: a .NET Framework project with `packages.config` — migration menus, Manage NuGet Packages proposing the migration, the migration itself and restore.
-  - `testing`: Test Explorer on an MSTest project and a CMake project with CTest tests — build on Run, discovery, outcomes, failure locations, output, Run / Debug Test at Cursor with breakpoints, exit codes and `drlove.testExplorer` = `off`.
+  - `testing`: Test Explorer on an MSTest project, a C++ Native Unit Test project (Windows) and a CMake project with CTest tests — build on Run, discovery, outcomes, failure locations, output, Run / Debug Test at Cursor with breakpoints, exit codes, Run with Coverage (covered lines and methods of the .NET and C++ code) and `drlove.testExplorer` = `off`.
+  - `git`: a committed solution with changes — Pending Changes and Open Files filters, and the Git submenu (Stage, Unstage, Compare with Unmodified, View History, Annotate, Undo Changes).
 
 ## Contributing
 
@@ -544,6 +564,6 @@ Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) 
 
 ## License
 
-[MIT](LICENSE) © 2026 Dr.Love (MaxDrLove)
+[MIT](LICENSE) © 2026 MaxDrLove
 
-<sub>Dr.Love Solution Manager is an independent project. It is not affiliated with, sponsored or endorsed by Microsoft. Microsoft, Visual Studio, Visual Studio Code, .NET, MSBuild and NuGet are trademarks of the Microsoft group of companies.</sub>
+<sub>MS Solution Manager is an independent community project, not a Microsoft product. It is not affiliated with, sponsored or endorsed by Microsoft. Microsoft, Visual Studio, Visual Studio Code, .NET, MSBuild and NuGet are trademarks of the Microsoft group of companies.</sub>

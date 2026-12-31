@@ -181,6 +181,8 @@ export interface VisualStudio {
   version: string;
   /** vcvarsall.bat, when the MSVC compiler is installed. */
   vcvars?: string;
+  /** devenv.exe of the IDE; undefined for the Build Tools, which have no IDE. */
+  devenv?: string;
 }
 
 const compareVersions = (a: string, b: string) => {
@@ -211,15 +213,35 @@ export function visualStudioInstallations(): Promise<VisualStudio[]> {
     const vswhere = path.join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
     if (!isFile(vswhere)) return [];
     const result = await run(vswhere, ['-all', '-prerelease', '-products', '*', '-format', 'json', '-utf8'], path.dirname(vswhere), 60000);
-    let list: { installationPath?: string; displayName?: string; installationVersion?: string }[];
+    let list: { installationPath?: string; displayName?: string; installationVersion?: string; productPath?: string }[];
     try { list = JSON.parse(result.stdout); } catch { return []; }
     return list.filter(entry => entry.installationPath).map(entry => {
       const root = entry.installationPath!;
       const vcvars = path.join(root, 'VC', 'Auxiliary', 'Build', 'vcvarsall.bat');
-      return { path: root, name: entry.displayName ?? root, version: entry.installationVersion ?? '0', vcvars: isFile(vcvars) && hasMsvc(root) ? vcvars : undefined };
+      // productPath is devenv.exe for the IDE editions and LaunchDevCmd.bat for the Build Tools.
+      const devenv = entry.productPath && /[\\/]devenv\.exe$/i.test(entry.productPath) && isFile(entry.productPath) ? entry.productPath : undefined;
+      return {
+        path: root, name: entry.displayName ?? root, version: entry.installationVersion ?? '0',
+        vcvars: isFile(vcvars) && hasMsvc(root) ? vcvars : undefined, devenv
+      };
     }).sort((a, b) => compareVersions(b.version, a.version));
   })();
   return installations;
+}
+
+/**
+ * devenv.exe arguments opening `target` in Visual Studio: a solution, solution filter or project file is opened as
+ * such; other files with /Edit, which opens them in the running instance (or a new one).
+ */
+export function devenvArguments(target: string | string[]): string[] {
+  const files = Array.isArray(target) ? target : [target];
+  return files.length === 1 && /\.(sln|slnx|slnf|\w+proj)$/i.test(files[0]) ? files : ['/Edit', ...files];
+}
+
+/** Whether a Visual Studio version (installationVersion) opens .slnx solutions: Visual Studio 2022 17.13 or later. */
+export function opensSlnx(version: string): boolean {
+  const [major, minor] = version.split('.').map(Number);
+  return major > 17 || major === 17 && minor >= 13;
 }
 
 const architectures: Record<string, string> = {
@@ -279,7 +301,7 @@ export function developerEnvironment(vcvars: string, architecture: string): Prom
 
 // ---- CMake ------------------------------------------------------------------------------------------------------
 
-/** Client name of the CMake File API queries written by Dr.Love (<build>/.cmake/api/v1/query/client-drlove). */
+/** Client name of the CMake File API queries written by the extension (<build>/.cmake/api/v1/query/client-drlove). */
 export const fileApiClient = 'client-drlove';
 
 /** Query file that makes CMake describe the project (targets, sources, compile settings, compilers) when configuring. */
@@ -944,7 +966,7 @@ export function targetProgram(target: FolderTarget, platform: NodeJS.Platform = 
 export function nativeDebugConfiguration(program: string, options: { name: string; cwd?: string; args?: string[]; compiler?: string; compilerPath?: string },
   platform: NodeJS.Platform = process.platform): DebugConfiguration {
   const cwd = options.cwd ?? path.dirname(program);
-  const name = `Dr.Love: ${options.name}`;
+  const name = `MS: ${options.name}`;
   if (platform === 'win32' && options.compiler !== 'GNU')
     return { type: 'cppvsdbg', request: 'launch', name, program, args: options.args ?? [], cwd, environment: [], console: 'integratedTerminal' };
   const configuration: DebugConfiguration = { type: 'cppdbg', request: 'launch', name, program, args: options.args ?? [], cwd, environment: [],

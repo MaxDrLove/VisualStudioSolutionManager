@@ -1,7 +1,50 @@
 # Changelog
 
-All notable changes to Dr.Love Solution Manager are documented here.
+All notable changes to MS Solution Manager (named Dr.Love Solution Manager up to 0.10.0) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- **Pack** (.NET project context menu): `dotnet pack` of SDK-style projects in the configuration of the active solution
+  configuration; the created package is announced with **Open Containing Folder**.
+- **Open in Visual Studio** (Windows): the solution, or the selected files with `devenv /Edit`, in an installed Visual
+  Studio 2026, 2022 or 2019, for its designers; **Open Solution in Visual Studio** in the menu of the view.
+- **Git** submenu of Solution Explorer items through VS Code's Git extension: Commit or Stash..., Undo Changes...,
+  Stage, Unstage, Compare with Unmodified..., View History... and Annotate (Blame).
+- **Pending Changes Filter** (Ctrl+[, P), **Open Files Filter** (Ctrl+[, O) and **Clear Filter** in Solution Explorer.
+- **Search Within File Contents** in Search Solution Explorer: the lines of the solution files containing the text.
+- **Attach to Process...** (Ctrl+Alt+P) and **Reattach to Process** (Shift+Alt+P): the .NET, .NET Framework or native
+  code type is detected from the loaded modules, then the C# or C/C++ debugger attaches.
+- **Code coverage** in the Test Explorer (**Run with Coverage**): .NET tests with Microsoft Code Coverage or coverlet,
+  C++ tests with the Microsoft Code Coverage of Visual Studio; covered lines, branches and methods.
+- **C++ tests** in the Test Explorer (Windows): Microsoft Native Unit Test Framework (CppUnitTest), Google Test and
+  Boost.Test projects, discovered and run with the test platform of Visual Studio and its adapters, debugged with
+  `cppvsdbg`; new **C++ Native Unit Test Project** in New Project.
+- Remote development: the extension declares `extensionKind: workspace`, so in WSL, SSH, Dev Containers and Codespaces
+  windows it runs on the remote machine, next to the SDKs and build tools.
+- GitHub Actions: CI on Windows, Linux and macOS (compile, generated manifest, unit, menu and translation tests),
+  nightly integration tests with each VS Code host suite, and publication of releases to the Visual Studio Marketplace
+  and Open VSX.
+
+### Changed
+- **New name: MS Solution Manager** (formerly Dr.Love Solution Manager): extension name, Command Palette category
+  (`MS: Build Solution`...), output channels (`MS — Build`, `MS — Packages`, `MS — Tests`, `MS — Services`), Problems
+  and task source (`MS`), status bar items, Test Explorer, C/C++ configuration provider, walkthrough, messages in the five
+  languages, README banner and screenshots.
+- Identifiers are unchanged so that updates install over 0.10.0 and nothing has to be reconfigured: extension
+  `drlove.drlove-solution-manager`, `drlove.*` settings, commands and context keys, the `drlove` task type, the
+  `DRLOVE_*` environment variables and the `DRLOVE1` / `DLC*` diagnostic codes.
+- Development needs Node.js 22 or later: `npm test` passes glob patterns to `node --test`.
+
+### Fixed
+- A project file changed outside the extension (Git, another editor, a script) while the .NET helper was evaluating it
+  could keep its previous content in Solution Explorer and the feature windows (for example, Add Dependencies missed a
+  project reference just added): the file was stamped after the evaluation had read it. Files written during an
+  evaluation are now read again by the next one.
+- After an edit of a C++ project (New Filter, Add New Item…), Solution Explorer could show "The process cannot access
+  the file '….vcxproj.filters' because it is being used by another process." instead of the project contents: the
+  evaluation read the file while the edit was replacing it. Such reads now wait for the file, like edits already did.
 
 ## [0.10.0] — 2026-12-31
 

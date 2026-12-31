@@ -1,29 +1,35 @@
-// Test Explorer: the .NET test projects of the open solutions (MSTest, xUnit, NUnit... any VSTest adapter) and the
-// CTest tests of the CMake folder projects in the Testing view. .NET tests are grouped like Visual Studio's Test
+// Test Explorer: the .NET test projects of the open solutions (MSTest, xUnit, NUnit... any VSTest adapter), the C++ test
+// projects of the solutions (CppUnitTest, Google Test and Boost.Test, with Visual Studio's test platform, on Windows) and
+// the CTest tests of the CMake folder projects in the Testing view. VSTest tests are grouped like Visual Studio's Test
 // Explorer (project, namespace, class, test; data rows under their method) and discovered in the build output with the
-// .NET SDK's test platform (src/core/VsTest.ts), again after each build; CTest tests are listed by ctest once the
-// project is configured (src/core/CTest.ts), at their add_test line. Run and Debug build first, like Visual Studio,
-// then report outcomes, durations, failure messages with their location (and stack for .NET) and the test output.
-// Debug attaches the C# extension's debugger to the .NET test host, or starts the CTest program under the C/C++
-// debugger. drlove.testExplorer "auto" leaves the .NET tests to the C# Dev Kit and the CTest tests to CMake Tools when
-// they are installed (each has its own Test Explorer).
+// .NET SDK's test platform, or Visual Studio's for C++ (src/core/VsTest.ts), again after each build; CTest tests are
+// listed by ctest once the project is configured (src/core/CTest.ts), at their add_test line. Run and Debug build first,
+// like Visual Studio, then report outcomes, durations, failure messages with their location (and stack) and the test
+// output. Debug attaches the C# extension's debugger to the .NET test host or the C/C++ debugger to the CppUnitTest
+// host, or starts the Google Test, Boost.Test or CTest program under the C/C++ debugger. drlove.testExplorer "auto"
+// leaves the .NET tests to the C# Dev Kit and the CTest tests to CMake Tools when they are installed (each has its own
+// Test Explorer); no other extension runs the tests of Visual Studio C++ projects.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { BuildServices } from './builds';
 import {
   cmakeBuildDirectory, cmakeConfiguration, commandLine, ctestStep, FolderProject, missingToolMessage, nativeDebugConfiguration, readCMakeCache, runSteps,
-  stepEnvironment
+  stepEnvironment, visualStudioInstallations
 } from './core/BuildSystems';
 import { check } from './core/Cli';
+import { CoverageFile, coverageRunSettings, mergeCoverage, parseCobertura } from './core/Coverage';
 import {
   cmakeEnablesTesting, CTestCase, CTestLines, ctestListArguments, CTestOutcome, CTestProgress, CTestReport, ctestRunArguments, exitOutcome, nameGroups,
   parseCTestJUnit, parseCTestLine, parseCTestList, supportsJUnit, testEnvironment
 } from './core/CTest';
 import { debuggerExtension } from './core/Launch';
-import { detectProjectFile } from './core/ProjectTypes';
+import { detectProjectFile, includesCppTestFramework } from './core/ProjectTypes';
 import { evaluateProperties } from './core/SolutionParser';
-import { runSettings, sdkTestPlatform, stackFrames, TestCase, testLabel, TestNode, TestResult, testTree, VsTestSession } from './core/VsTest';
+import {
+  isDisabledGoogleTest, nativeTestArguments, runSettings, sdkTestPlatform, stackFrames, TestCase, testLabel, TestNode, TestResult, testTree,
+  VisualStudioTestPlatform, visualStudioTestPlatform, VsTestSession, withTestAdaptersPaths
+} from './core/VsTest';
 import { l10n } from './core/l10n';
 import { FolderProjects } from './views/FolderProjects';
 import { isUnloaded, same, SolutionExplorer } from './views/SolutionExplorer';
@@ -33,6 +39,19 @@ const cmakeTools = 'ms-vscode.cmake-tools';
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const key = (file: string) => process.platform === 'win32' ? file.toLowerCase() : file;
 
+// Test coverage API of VS Code 1.88+ (the extension supports 1.85): the coverage profile exists when it is there.
+type CoverageLocation = vscode.Position | vscode.Range;
+interface CoverageApi {
+  FileCoverage: { fromDetails(uri: vscode.Uri, details: readonly object[]): object };
+  StatementCoverage: new (executed: number | boolean, location: CoverageLocation, branches?: object[]) => object;
+  BranchCoverage: new (executed: number | boolean, location?: CoverageLocation, label?: string) => object;
+  DeclarationCoverage: new (name: string, executed: number | boolean, location: CoverageLocation) => object;
+}
+function coverageApi(): CoverageApi | undefined {
+  const api = vscode as unknown as Partial<CoverageApi>;
+  return api.FileCoverage && api.StatementCoverage && api.BranchCoverage && api.DeclarationCoverage ? api as CoverageApi : undefined;
+}
+
 export interface TestExplorer {
   /** The test controller, while the Test Explorer is enabled (drlove.testExplorer). */
   readonly controller: vscode.TestController | undefined;
@@ -41,19 +60,21 @@ export interface TestExplorer {
 }
 
 /**
- * Tests that Dr.Love shows (drlove.testExplorer): all ("on"), none ("off"), or ("auto") the .NET tests unless the
- * C# Dev Kit is installed and the CTest tests unless CMake Tools is installed.
+ * Tests that the extension shows (drlove.testExplorer): all ("on"), none ("off"), or ("auto") the .NET tests unless the
+ * C# Dev Kit is installed and the CTest tests unless CMake Tools is installed. The tests of Visual Studio C++ projects,
+ * which no other extension runs, are shown unless "off", on Windows (Visual Studio's test platform runs them).
  */
-export function testKinds(): { dotnet: boolean; ctest: boolean } {
+export function testKinds(): { dotnet: boolean; ctest: boolean; native: boolean } {
   const mode = vscode.workspace.getConfiguration('drlove').get<string>('testExplorer', 'auto');
-  if (mode !== 'auto') return { dotnet: mode === 'on', ctest: mode === 'on' };
-  return { dotnet: !vscode.extensions.getExtension(devKit), ctest: !vscode.extensions.getExtension(cmakeTools) };
+  const native = process.platform === 'win32' && mode !== 'off';
+  if (mode !== 'auto') return { dotnet: mode === 'on', ctest: mode === 'on', native };
+  return { dotnet: !vscode.extensions.getExtension(devKit), ctest: !vscode.extensions.getExtension(cmakeTools), native };
 }
 
-/** Whether Dr.Love shows tests of any kind (testKinds). */
+/** Whether the extension shows tests of any kind (testKinds). */
 export function testExplorerEnabled(): boolean {
   const kinds = testKinds();
-  return kinds.dotnet || kinds.ctest;
+  return kinds.dotnet || kinds.ctest || kinds.native;
 }
 
 export function registerTesting(context: vscode.ExtensionContext, explorer: SolutionExplorer, builds: BuildServices, folders: FolderProjects): TestExplorer {
@@ -81,16 +102,18 @@ export function registerTesting(context: vscode.ExtensionContext, explorer: Solu
 
 interface TestProject {
   solution: string;
-  /** Project file (.NET) or top-level CMakeLists.txt (CMake). */
+  /** Project file (.NET, C++) or top-level CMakeLists.txt (CMake). */
   project: string;
   name: string;
   item: vscode.TestItem;
-  /** Test item of each .NET test case id. */
+  /** Test item of each VSTest test case id. */
   items: Map<string, vscode.TestItem>;
-  /** .NET test case and ancestor item ids (project, namespace, class, method) of each test item id. */
+  /** VSTest test case and ancestor item ids (project, namespace, class, method) of each test item id. */
   tests: Map<string, { test: TestCase; ancestors: string[] }>;
-  /** CMake project whose CTest tests are shown (a .NET test project otherwise). */
+  /** CMake project whose CTest tests are shown (a .NET or C++ test project otherwise). */
   folder?: FolderProject;
+  /** Visual Studio C++ test project (.vcxproj), run by Visual Studio's test platform. */
+  native?: boolean;
   /** CTest test of each test item id. */
   ctests: Map<string, { test: CTestCase; item: vscode.TestItem }>;
   /** Tests discovered at least once (expanded in the Testing view or run). */
@@ -104,8 +127,8 @@ interface TestProject {
 }
 
 class Tests {
-  readonly controller = vscode.tests.createTestController('drlove.tests', 'Dr.Love');
-  private readonly output = vscode.window.createOutputChannel('Dr.Love — Tests');
+  readonly controller = vscode.tests.createTestController('drlove.tests', 'MS Solution Manager');
+  private readonly output = vscode.window.createOutputChannel('MS — Tests');
   private readonly projects = new Map<string, TestProject>();
   private readonly disposables: vscode.Disposable[] = [];
   /** Debug sessions started for tests, by marker: debugger configured (breakpoints sent), program output and exit code. */
@@ -114,6 +137,10 @@ class Tests {
   private kinds = testKinds();
   private running = 0;
   private reload: NodeJS.Timeout | undefined;
+  /** Details of the file coverages that runs reported, for the editors (loadDetailedCoverage). */
+  private readonly coverage = new WeakMap<object, object[]>();
+  /** Whether each C++ project (by file and modification time) includes a test framework in its sources. */
+  private readonly cppTests = new Map<string, { modified: number; test: boolean }>();
 
   constructor(private readonly explorer: SolutionExplorer, private readonly builds: BuildServices, private readonly folders: FolderProjects) {
     this.controller.resolveHandler = async item => {
@@ -126,6 +153,14 @@ class Tests {
     this.controller.refreshHandler = () => this.refresh();
     this.controller.createRunProfile(l10n.t('Run'), vscode.TestRunProfileKind.Run, (request, token) => this.run(request, token, false), true);
     this.controller.createRunProfile(l10n.t('Debug'), vscode.TestRunProfileKind.Debug, (request, token) => this.run(request, token, true), true);
+    // Like Visual Studio's Analyze Code Coverage: the .NET tests run with Microsoft Code Coverage (or coverlet), and the
+    // covered lines, branches and methods show in the editors and the Test Coverage view.
+    if (coverageApi()) {
+      const profile = this.controller.createRunProfile(l10n.t('Run with Coverage'), vscode.TestRunProfileKind.Coverage,
+        (request, token) => this.run(request, token, false, true), true);
+      (profile as unknown as { loadDetailedCoverage?: (run: vscode.TestRun, coverage: object) => Promise<object[]> }).loadDetailedCoverage =
+        async (_run, coverage) => this.coverage.get(coverage) ?? [];
+    }
     // Solutions, projects or folder projects changed (refresh, configure, build): the test projects follow; after a
     // change of folder project, the CTest tests are listed again.
     let folderChanged = false;
@@ -172,6 +207,7 @@ class Tests {
   }
 
   async refresh(): Promise<void> {
+    this.cppTests.clear();
     await this.load();
     for (const entry of this.projects.values()) if (entry.resolved) await this.discover(entry);
   }
@@ -179,7 +215,7 @@ class Tests {
   /** drlove.testExplorer or the installed extensions changed: the test projects of the kinds now shown are listed. */
   kindsChanged(): void {
     const kinds = testKinds();
-    if (kinds.dotnet === this.kinds.dotnet && kinds.ctest === this.kinds.ctest) return;
+    if (kinds.dotnet === this.kinds.dotnet && kinds.ctest === this.kinds.ctest && kinds.native === this.kinds.native) return;
     this.kinds = kinds;
     if (this.loaded) void this.load().catch(() => undefined);
   }
@@ -194,15 +230,17 @@ class Tests {
   private async load(): Promise<void> {
     this.loaded = true;
     const kinds = this.kinds = testKinds();
-    const found = new Map<string, { solution: string; project: string; name: string; folder?: FolderProject }>();
-    for (const solution of kinds.dotnet ? await this.explorer.solutions() : []) {
+    const found = new Map<string, { solution: string; project: string; name: string; folder?: FolderProject; native?: boolean }>();
+    for (const solution of kinds.dotnet || kinds.native ? await this.explorer.solutions() : []) {
       let info;
       try { info = await this.explorer.info(solution); } catch { continue; }
       const settings = this.explorer.settings(solution);
       for (const project of info.projects) {
-        if (!project.exists || isUnloaded(settings, project) || !/\.(cs|vb|fs)proj$/i.test(project.path)) continue;
+        const native = /\.vcxproj$/i.test(project.path);
+        if (!project.exists || isUnloaded(settings, project) || !(native ? kinds.native : kinds.dotnet && /\.(cs|vb|fs)proj$/i.test(project.path))) continue;
         const id = `project:${key(project.path)}`;
-        if (!found.has(id) && await this.isTestProject(solution, project.path)) found.set(id, { solution, project: project.path, name: project.name });
+        if (!found.has(id) && await (native ? this.isCppTestProject(project.path) : this.isTestProject(solution, project.path)))
+          found.set(id, { solution, project: project.path, name: project.name, native });
       }
     }
     for (const folder of kinds.ctest ? await this.folders.all() : [])
@@ -211,7 +249,7 @@ class Tests {
     for (const id of [...this.projects.keys()]) if (!found.has(id)) this.projects.delete(id);
     const solutions = new Set([...found.values()].filter(entry => entry.solution).map(entry => key(entry.solution)));
     const items: vscode.TestItem[] = [];
-    for (const [id, { solution, project, name, folder }] of found) {
+    for (const [id, { solution, project, name, folder, native }] of found) {
       let entry = this.projects.get(id);
       if (!entry) {
         const item = this.controller.createTestItem(id, name, vscode.Uri.file(project));
@@ -221,6 +259,7 @@ class Tests {
       }
       entry.solution = solution;
       entry.folder = folder;
+      entry.native = native;
       entry.solutionLabel = solution && solutions.size > 1 ? path.basename(solution) : undefined;
       entry.configuration = folder && this.folders.configurationLabel(folder);
       describe(entry);
@@ -238,23 +277,62 @@ class Tests {
     catch { return false; }
   }
 
+  // C++ test projects: Native Unit Test projects, Google Test or Boost.Test from the project file (packages, libraries,
+  // vcpkg manifest), or test framework headers included by their sources (vcpkg integration, include folders).
+  private async isCppTestProject(project: string): Promise<boolean> {
+    if (detectProjectFile(project).traits.includes('test')) return true;
+    let modified: number;
+    try { modified = (await fs.promises.stat(project)).mtimeMs; } catch { return false; }
+    const known = this.cppTests.get(key(project));
+    if (known?.modified === modified) return known.test;
+    const test = await includesCppTestFramework(project);
+    this.cppTests.set(key(project), { modified, test });
+    return test;
+  }
+
   private async rediscover(event: { solution: string; project?: string }): Promise<void> {
     for (const entry of this.projects.values())
       if (entry.resolved && same(entry.solution, event.solution) && (!event.project || same(event.project, entry.project))) await this.discover(entry);
   }
 
   // ===== Discovery =====
+  // vstest.console of the .NET SDK, or of Visual Studio for C++ test projects.
   private async session(entry: TestProject, log: (message: string) => void): Promise<VsTestSession> {
     const cwd = path.dirname(entry.project);
-    return VsTestSession.start({ console: await sdkTestPlatform(cwd), cwd, log: (message, level) => log(`[${level}] ${message}`) });
+    const console = entry.native ? (await this.visualStudioTests()).console : await sdkTestPlatform(cwd);
+    return VsTestSession.start({ console, cwd, log: (message, level) => log(`[${level}] ${message}`) });
+  }
+
+  private async visualStudioTests(): Promise<VisualStudioTestPlatform> {
+    const platform = visualStudioTestPlatform(await visualStudioInstallations().catch(() => []));
+    if (!platform) throw new Error(l10n.t('The tests of C++ projects run with the test platform of Visual Studio: install Visual Studio or its Build Tools with the C++ desktop workload.'));
+    return platform;
   }
 
   // Run settings of the project (RunSettingsFilePath, like Visual Studio) or the default ones; results in the
-  // solution's TestResults folder, like Visual Studio.
-  private async settingsOf(entry: TestProject): Promise<string> {
-    const evaluation = await evaluateProperties(entry.solution, entry.project, this.explorer.settings(entry.solution), ['RunSettingsFilePath']);
+  // solution's TestResults folder, like Visual Studio; the Google Test and Boost.Test adapters of Visual Studio for C++
+  // projects. With `coverage` (the test assembly), a coverage collector too: Microsoft Code Coverage from the
+  // Microsoft.CodeCoverage package (TraceDataCollectorDirectoryPath) or Visual Studio's (C++), or coverlet.
+  private async settingsOf(entry: TestProject, coverage?: { target: string }): Promise<string> {
+    const evaluation = await evaluateProperties(entry.solution, entry.project, this.explorer.settings(entry.solution),
+      entry.native ? ['RunSettingsFilePath'] : ['RunSettingsFilePath', 'TraceDataCollectorDirectoryPath']);
     const file = evaluation.properties.RunSettingsFilePath;
-    return runSettings({ file: file ? path.resolve(path.dirname(entry.project), file) : undefined, resultsDirectory: path.join(path.dirname(entry.solution), 'TestResults') });
+    let settings = runSettings({ file: file ? path.resolve(path.dirname(entry.project), file) : undefined, resultsDirectory: path.join(path.dirname(entry.solution), 'TestResults') });
+    const platform = entry.native ? await this.visualStudioTests() : undefined;
+    if (platform?.adapters.length) settings = withTestAdaptersPaths(settings, platform.adapters);
+    if (!coverage) return settings;
+    if (platform) {
+      const withCoverage = platform.coverage ? coverageRunSettings(settings, { microsoft: true, native: true }) : undefined;
+      if (!withCoverage) throw new Error(l10n.t('The test platform of {0} has no code coverage (Microsoft Code Coverage).', platform.name));
+      return withCoverage;
+    }
+    const directory = evaluation.properties.TraceDataCollectorDirectoryPath;
+    const withCoverage = coverageRunSettings(settings, {
+      microsoft: directory && fs.existsSync(path.join(directory, 'Microsoft.VisualStudio.TraceDataCollector.dll')) ? directory : undefined,
+      coverlet: fs.existsSync(path.join(path.dirname(coverage.target), 'coverlet.collector.dll'))
+    });
+    if (!withCoverage) throw new Error(l10n.t('Code coverage needs Microsoft.CodeCoverage (brought by Microsoft.NET.Test.Sdk) or coverlet.collector: {0} references neither.', entry.name));
+    return withCoverage;
   }
 
   /** Lists the tests of the project's build output; false when there is nothing to discover (not built, error). */
@@ -362,7 +440,7 @@ class Tests {
   }
 
   // ===== Run and Debug =====
-  private async run(request: vscode.TestRunRequest, token: vscode.CancellationToken, debug: boolean): Promise<void> {
+  private async run(request: vscode.TestRunRequest, token: vscode.CancellationToken, debug: boolean, coverage = false): Promise<void> {
     if (!this.loaded) await this.load();
     const selected = new Map<TestProject, Set<string>>();
     for (const item of request.include ?? [...this.projects.values()].map(entry => entry.item)) {
@@ -371,14 +449,14 @@ class Tests {
     }
     const excluded = new Set((request.exclude ?? []).map(item => item.id));
     if (!selected.size) return;
-    // .NET test hosts are debugged with the C# extension, CTest programs with the C/C++ extension.
-    if (debug) for (const language of new Set([...selected.keys()].map(entry => entry.folder ? 'cpp' as const : 'cs' as const)))
+    // .NET test hosts are debugged with the C# extension, C++ tests and CTest programs with the C/C++ extension.
+    if (debug) for (const language of new Set([...selected.keys()].map(entry => entry.folder || entry.native ? 'cpp' as const : 'cs' as const)))
       if (!await this.debuggerReady(language)) return;
     const run = this.controller.createTestRun(request);
     const log = (message: string) => run.appendOutput(`${message.replace(/\r?\n/g, '\r\n')}\r\n`);
     this.running++;
     try {
-      if (this.explorer.busy || this.explorer.building) throw new Error(l10n.t('A Dr.Love operation is already running.'));
+      if (this.explorer.busy || this.explorer.building) throw new Error(l10n.t('MS Solution Manager is already running an operation.'));
       // Like Visual Studio, the tests run on a fresh build: the solution once, or only the project when it is the only
       // one; CMake projects with their Build command (configured first when needed).
       const bySolution = new Map<string, TestProject[]>();
@@ -398,6 +476,7 @@ class Tests {
           }
         }
       }
+      const reports: string[] = [];
       for (const [entry, ids] of selected) {
         if (token.isCancellationRequested) break;
         const abort = new AbortController();
@@ -413,6 +492,7 @@ class Tests {
             const chosen = [...entry.ctests].filter(([id]) => [id, entry.item.id].some(a => ids.has(a)) && ![id, entry.item.id].some(a => excluded.has(a)))
               .map(([, value]) => value);
             if (!chosen.length) continue;
+            if (coverage) log(l10n.t('Code coverage is not collected for CTest tests: the tests of {0} run without it.', entry.name));
             for (const { item } of chosen) run.enqueued(item);
             if (debug) await this.debugCTest(entry.folder, chosen, run, abort.signal);
             else await this.runCTest(entry.folder, chosen, whole, run, abort.signal, log);
@@ -421,13 +501,14 @@ class Tests {
           const chosen = [...entry.tests].filter(([id, { ancestors }]) => [id, ...ancestors].some(a => ids.has(a)) && ![id, ...ancestors].some(a => excluded.has(a)));
           if (!chosen.length) continue;
           for (const [id] of chosen) run.enqueued(entry.items.get(entry.tests.get(id)!.test.id)!);
-          await this.execute(entry, chosen.map(([, value]) => value.test), whole, run, debug, abort.signal, log);
+          await this.execute(entry, chosen.map(([, value]) => value.test), whole, run, debug, abort.signal, log, coverage ? reports : undefined);
         } catch (error) {
           run.errored(entry.item, new vscode.TestMessage(errorText(error)));
         } finally {
           subscription.dispose();
         }
       }
+      if (coverage) this.publishCoverage(run, reports, log);
     } catch (error) {
       log(errorText(error));
       void vscode.window.showErrorMessage(errorText(error));
@@ -437,14 +518,24 @@ class Tests {
     }
   }
 
+  // `reports` (a coverage run) collects the coverage reports of the run.
   private async execute(entry: TestProject, tests: TestCase[], whole: boolean, run: vscode.TestRun, debug: boolean, signal: AbortSignal,
-    log: (message: string) => void): Promise<void> {
+    log: (message: string) => void, reports?: string[]): Promise<void> {
     const evaluation = await this.explorer.evaluation(entry.solution, entry.project);
+    // Google Test and Boost.Test programs are debugged without their adapter, which needs Visual Studio's debugger.
+    if (debug && entry.native) {
+      const programs = tests.filter(test => nativeTestArguments(test));
+      if (programs.length) await this.debugTestPrograms(entry, programs, evaluation.targetPath, run, signal);
+      tests = tests.filter(test => !nativeTestArguments(test));
+      if (!tests.length || signal.aborted) return;
+      whole &&= !programs.length;
+    }
+    const runSettings = await this.settingsOf(entry, reports && { target: evaluation.targetPath });
     const reported = new Set<string>();
     const session = await this.session(entry, log);
     try {
       const summary = await session.run({
-        sources: whole ? [evaluation.targetPath] : undefined, tests: whole ? undefined : tests, runSettings: await this.settingsOf(entry), signal,
+        sources: whole ? [evaluation.targetPath] : undefined, tests: whole ? undefined : tests, runSettings, signal,
         attach: debug ? (processId, framework) => this.attach(entry, processId, framework, run) : undefined,
         onStarted: started => started.forEach(test => {
           const item = entry.items.get(test.id);
@@ -453,15 +544,52 @@ class Tests {
         onResults: results => results.forEach(result => this.report(entry, result, run, reported))
       });
       if (summary.error) log(summary.error);
+      reports?.push(...summary.attachments ?? []);
       if (summary.canceled) return;
-      // A crash or an abort leaves tests without result.
+      // A crash or an abort leaves tests without result; the Google Test adapter does not run disabled tests.
       const reason = summary.error ?? (summary.aborted ? l10n.t('The test run was aborted.') : l10n.t('The test did not run.'));
       for (const test of tests) {
         const item = entry.items.get(test.id);
-        if (item && !reported.has(test.id)) run.errored(item, new vscode.TestMessage(reason));
+        if (!item || reported.has(test.id)) continue;
+        if (!summary.error && !summary.aborted && isDisabledGoogleTest(test)) {
+          run.appendOutput(`${l10n.t('Skipped: {0}', l10n.t('Disabled'))}\r\n`, undefined, item);
+          run.skipped(item);
+        } else run.errored(item, new vscode.TestMessage(reason));
       }
     } finally {
       session.dispose();
+    }
+  }
+
+  // Each Google Test or Boost.Test test runs alone in its program (--gtest_filter, --run_test) under the C/C++ debugger,
+  // one after the other; the exit code gives the outcome, and the output goes to the Debug Console and the test's output.
+  private async debugTestPrograms(entry: TestProject, tests: TestCase[], program: string, run: vscode.TestRun, signal: AbortSignal): Promise<void> {
+    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(entry.project)) ?? vscode.workspace.workspaceFolders?.[0];
+    for (const test of tests) {
+      const item = entry.items.get(test.id);
+      if (signal.aborted) return;
+      if (!item) continue;
+      if (isDisabledGoogleTest(test)) {
+        run.appendOutput(`${l10n.t('Skipped: {0}', l10n.t('Disabled'))}\r\n`, undefined, item);
+        run.skipped(item);
+        continue;
+      }
+      const label = testLabel(test);
+      const configuration: vscode.DebugConfiguration = {
+        ...nativeDebugConfiguration(program, { name: label, args: nativeTestArguments(test) }), name: l10n.t('Debug Tests — {0}', label), console: 'internalConsole'
+      };
+      run.started(item);
+      const started = Date.now();
+      const exitCode = await this.debugProgram(folder, configuration, run, item, signal);
+      const duration = Date.now() - started;
+      if (exitCode === undefined) {
+        if (!signal.aborted) run.errored(item, new vscode.TestMessage(l10n.t('Debugging stopped before the test program exited.')), duration);
+      } else if (exitCode === 0) run.passed(item, duration);
+      else {
+        const message = new vscode.TestMessage(l10n.t('The test program exited with code {0}.', exitCode));
+        if (test.codeFilePath && test.lineNumber) message.location = new vscode.Location(vscode.Uri.file(test.codeFilePath), new vscode.Position(test.lineNumber - 1, 0));
+        run.failed(item, message, duration);
+      }
     }
   }
 
@@ -516,6 +644,32 @@ class Tests {
       (message as { stackTrace?: unknown[] }).stackTrace = frames.map(f => new stackFrame(f.label, f.file ? vscode.Uri.file(f.file) : undefined,
         f.line ? new vscode.Position(f.line - 1, 0) : undefined));
     return message;
+  }
+
+  // Coverage of the Cobertura reports of a run (together when several test projects ran), for the source files that exist.
+  private publishCoverage(run: vscode.TestRun, reports: string[], log: (message: string) => void): void {
+    const api = coverageApi();
+    const add = (run as unknown as { addCoverage?: (coverage: object) => void }).addCoverage?.bind(run);
+    if (!api || !add) return;
+    const parsed: CoverageFile[][] = [];
+    for (const report of reports.filter(file => /\.xml$/i.test(file)))
+      try {
+        parsed.push(parseCobertura(fs.readFileSync(report, 'utf8')));
+        log(l10n.t('Code coverage report: {0}', report));
+      } catch (error) {
+        log(l10n.t('The code coverage report {0} could not be read: {1}', report, errorText(error)));
+      }
+    const files = mergeCoverage(parsed).filter(file => fs.existsSync(file.file));
+    if (!files.length) {
+      log(l10n.t('No code coverage was collected.'));
+      return;
+    }
+    for (const file of files) {
+      const details = coverageDetails(api, file);
+      const coverage = api.FileCoverage.fromDetails(vscode.Uri.file(file.file), details);
+      this.coverage.set(coverage, details);
+      add(coverage);
+    }
   }
 
   // ctest runs the tests (-R with their names unless the whole project runs); they are reported as its progress lines
@@ -685,8 +839,9 @@ class Tests {
   }
 
   // The test host waits until the debugger is attached and has its breakpoints (configurationDone answered, at most
-  // 10 s): clr for .NET Framework hosts (".NET Framework 4.8.x", or ".NETFramework,Version=v4.x" from older hosts),
-  // coreclr otherwise. The session belongs to the test run (testRun, VS Code 1.88+): stopping one stops the other.
+  // 10 s): the C/C++ debugger for C++ tests (CppUnitTest runs them in the test host), clr for .NET Framework hosts
+  // (".NET Framework 4.8.x", or ".NETFramework,Version=v4.x" from older hosts), coreclr otherwise. The session belongs to
+  // the test run (testRun, VS Code 1.88+): stopping one stops the other.
   private async attach(entry: TestProject, processId: number, framework: string, run: vscode.TestRun): Promise<boolean> {
     const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(entry.project)) ?? vscode.workspace.workspaceFolders?.[0];
     const marker = `${processId}:${Date.now()}`;
@@ -694,7 +849,7 @@ class Tests {
     let timer: NodeJS.Timeout | undefined;
     try {
       const started = await vscode.debug.startDebugging(folder, {
-        type: /^\.NET ?Framework/i.test(framework) ? 'clr' : 'coreclr', request: 'attach', name: l10n.t('Debug Tests — {0}', entry.name),
+        type: entry.native ? 'cppvsdbg' : /^\.NET ?Framework/i.test(framework) ? 'clr' : 'coreclr', request: 'attach', name: l10n.t('Debug Tests — {0}', entry.name),
         processId, drloveTestHost: marker
       }, { testRun: run } as vscode.DebugSessionOptions);
       if (started) await Promise.race([configured, new Promise(resolve => timer = setTimeout(resolve, 10000))]);
@@ -720,6 +875,17 @@ class Tests {
 
 function describe(entry: TestProject): void {
   entry.item.description = [entry.framework, entry.configuration, entry.solutionLabel].filter(Boolean).join(' · ') || undefined;
+}
+
+// Whole lines (Cobertura has no columns): a statement per line, with the conditions of a branching line (which ones were
+// taken is not in the report), and a declaration per method.
+function coverageDetails(api: CoverageApi, file: CoverageFile): object[] {
+  const lines = (start: number, end = start) => new vscode.Range(start - 1, 0, end - 1, Number.MAX_SAFE_INTEGER);
+  return [
+    ...file.lines.map(line => new api.StatementCoverage(line.hits, lines(line.line),
+      Array.from({ length: line.branches?.total ?? 0 }, (_, index) => new api.BranchCoverage(index < line.branches!.covered)))),
+    ...file.methods.map(method => new api.DeclarationCoverage(method.name, method.hits, lines(method.start, method.end)))
+  ];
 }
 
 // Failures of CTest tests point at their add_test call.

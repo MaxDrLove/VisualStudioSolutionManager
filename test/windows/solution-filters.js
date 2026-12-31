@@ -6,7 +6,7 @@ const path = require('node:path');
 const { dialogs, snapshot } = require('./solution-dialogs.cjs');
 
 module.exports = async helpers => {
-  const { assert, vscode, explorer, file, read, solution, solutionNode, project, children, labelText, infos, open, click, change, until } = helpers;
+  const { assert, vscode, explorer, file, read, solution, solutionNode, project, children, labelText, infos, errors, open, click, change, until } = helpers;
   const filter = file('Demo.slnf');
   const restore = snapshot([solution, file('Lib', 'Lib.csproj'), filter], [file('Tool')]);
   const d = dialogs(helpers);
@@ -40,7 +40,8 @@ module.exports = async helpers => {
     await change(edit, id(edit, 'App'), true);
     await click(edit, 'dependencies');
     // The page checks the dependencies when the action result arrives: an empty request returns the page text after it.
-    await until(async () => (await edit.send({}), edit.text.includes('2 dependencies added.')), 'dependencies reported');
+    await until(async () => (await edit.send({}), edit.text.includes('2 dependencies added.')), 'dependencies reported')
+      .catch(error => { throw new Error(`${error.message}; page: ${edit.text}; errors: ${errors.join(' | ')}`); });
     selected(edit, 3);
     // Save As... writes a new .slnf with the checked projects and opens it.
     await click(edit, 'select-none');

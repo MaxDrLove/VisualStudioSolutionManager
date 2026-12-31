@@ -135,7 +135,7 @@ export type Severity = 'error' | 'warning' | 'info';
 
 export interface CppDiagnostic {
   severity: Severity;
-  /** MSVC diagnostic the problem leads to (C1010...), or a Dr.Love code (PCH001...). */
+  /** MSVC diagnostic the problem leads to (C1010...), or a code of the extension (PCH001...). */
   code: string;
   message: string;
   /** File and 1-based line (0: whole file). */

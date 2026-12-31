@@ -90,7 +90,7 @@ async function nativeToolReport(): Promise<Record<string, string>> {
 
 export function registerManagers(context: vscode.ExtensionContext, explorer: SolutionExplorer): void {
   const r = (name: string, handler: Parameters<typeof register>[3], exclusive = true) => register(context, explorer, name, handler, exclusive);
-  const channel = 'Dr.Love — Packages';
+  const channel = 'MS — Packages';
   const output = vscode.window.createOutputChannel(channel);
   const analysis = vscode.languages.createDiagnosticCollection('drlove-analysis');
   context.subscriptions.push(output, analysis);
@@ -215,7 +215,7 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
           }
         }
       } catch (error) {
-        void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+        void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
       }
     }
   });
@@ -331,7 +331,7 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
           action: 'setProperty', project, property: definition.name, value: picked.value, scope: effectiveScope, kind: definition.kind
         });
       } catch (error) {
-        void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+        void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
       }
     }
   });
@@ -408,7 +408,7 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
           }
         }
       } catch (error) {
-        void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+        void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
       }
     }
   });
@@ -551,7 +551,7 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
             await cli(project, l10n.t('Uninstalling {0}...', id), () => removePackage(project, id));
         }
       } catch (error) {
-        void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+        void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
       }
     }
   });
@@ -637,7 +637,7 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
           output.show(true);
         }
       } catch (error) {
-        void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+        void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
       }
     }
   });
@@ -702,7 +702,7 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
           explorer.refresh();
         }
       } catch (error) {
-        void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+        void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
       }
     }
   });
@@ -730,7 +730,7 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
           output.appendLine(await uninstallTemplatePackage(choice.id, cwd));
         }
       } catch (error) {
-        void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+        void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
       }
     }
   });
@@ -759,7 +759,7 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
     const add = (file: string, message: string, severity: vscode.DiagnosticSeverity) => {
       const uri = vscode.Uri.file(file);
       const entry = new vscode.Diagnostic(new vscode.Range(0, 0, 0, 1), message, severity);
-      entry.source = 'Dr.Love';
+      entry.source = 'MS';
       analysis.set(uri, [...analysis.get(uri) ?? [], entry]);
       count++;
     };

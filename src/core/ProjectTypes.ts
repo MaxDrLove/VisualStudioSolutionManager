@@ -144,7 +144,7 @@ export function detectProjectFile(file: string, options: { content?: string; typ
   const sdk = projectSdk(text);
   if (languages[extension]) return dotnet(file, text, languages[extension], sdk);
   switch (extension) {
-    case '.vcxproj': return cpp(text);
+    case '.vcxproj': return cpp(text, file);
     case '.vcxitems':
       return { id: 'shared', name: l10n.t('Shared Items (C++)'), language: 'cpp', buildSystem: 'none', support: 'full', traits: ['shared'] };
     case '.shproj': {
@@ -230,7 +230,44 @@ function dotnet(file: string, text: string, language: string, sdk: string | unde
     support: reason ? 'partial' : 'full', reason };
 }
 
-function cpp(text: string): ProjectType {
+// C++ test projects, as Visual Studio's test adapters run them: Native Unit Test projects (CppUnitTest, from the VS
+// template or its UnitTest include and library folders), Google Test (the NuGet package of the VS template, gtest
+// libraries, or gtest in the vcpkg manifest) and Boost.Test; IsTestProject=true marks any other one.
+function isCppTestProject(text: string, file: string): boolean {
+  if (/<ProjectSubType>\s*NativeUnitTestProject\s*<\/ProjectSubType>/i.test(text) || propertyValues(text, 'IsTestProject').some(v => /^true$/i.test(v))) return true;
+  if (/UnitTest[\\/](include|lib)\b|\bMicrosoft\.googletest\.|\bgtest(_main)?d?\.lib\b|\bboost_unit_test_framework|boost[\\/]test[\\/]/i.test(text)) return true;
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(path.dirname(file), 'vcpkg.json'), 'utf8')) as { dependencies?: (string | { name?: string })[] };
+    return (manifest.dependencies ?? []).some(dependency => /^(gtest|boost-test)$/i.test(typeof dependency === 'string' ? dependency : dependency?.name ?? ''));
+  } catch { return false; }
+}
+
+/**
+ * Whether the sources of a C++ project (its first 20 ClCompile and ClInclude files, pch.h included) include a test
+ * framework: CppUnitTest.h, Google Test or Boost.Test (header-only Boost.Test, gtest from a classic vcpkg or a folder).
+ * Static libraries cannot be test containers.
+ */
+export async function includesCppTestFramework(file: string): Promise<boolean> {
+  let text: string;
+  try { text = await fs.promises.readFile(file, 'utf8'); } catch { return false; }
+  if (propertyValues(text, 'ConfigurationType').length && propertyValues(text, 'ConfigurationType').every(v => /^(StaticLibrary|Utility|Makefile)$/i.test(v))) return false;
+  const sources = [...text.matchAll(/<Cl(?:Compile|Include)\s+Include="([^"]+)"/gi)].map(match => match[1].replace(/&amp;/g, '&'))
+    .filter(name => !/[$%*?;]/.test(name)).slice(0, 20);
+  for (const source of sources) {
+    let start = '';
+    try {
+      const handle = await fs.promises.open(path.resolve(path.dirname(file), source.replace(/[\\/]/g, path.sep)), 'r');
+      try {
+        const { buffer, bytesRead } = await handle.read(Buffer.alloc(16384), 0, 16384, 0);
+        start = buffer.toString('utf8', 0, bytesRead);
+      } finally { await handle.close(); }
+    } catch { continue; }
+    if (/#\s*include\s*[<"](?:CppUnitTest\.h|gtest\/gtest\.h|boost\/test\/)/.test(start)) return true;
+  }
+  return false;
+}
+
+function cpp(text: string, file: string): ProjectType {
   const traits: string[] = [];
   const types: Record<string, string> = { application: 'application', dynamiclibrary: 'dll', staticlibrary: 'static-library', makefile: 'makefile', utility: 'utility' };
   for (const value of propertyValues(text, 'ConfigurationType')) if (types[value.toLowerCase()]) traits.push(types[value.toLowerCase()]);
@@ -245,10 +282,11 @@ function cpp(text: string): ProjectType {
   if (application === 'linux' || keyword === 'linux') traits.push('linux');
   if (application === 'android') traits.push('android');
   if (application === 'windows store') traits.push('uwp');
+  if (isCppTestProject(text, file)) traits.push('test');
   const all = unique(traits);
   const name = all.includes('clr') ? l10n.t('C++/CLI') : all.includes('mfc') ? l10n.t('C++ (MFC)') : all.includes('atl') ? l10n.t('C++ (ATL)')
     : all.includes('linux') ? l10n.t('C++ (Linux)') : all.includes('android') ? l10n.t('C++ (Android)') : all.includes('makefile') ? l10n.t('C++ (Makefile)') : 'C++';
-  const reason = all.includes('linux') ? l10n.t('Linux C++ projects are built by Visual Studio on a remote Linux machine or WSL; Dr.Love can browse and edit them.')
+  const reason = all.includes('linux') ? l10n.t('Linux C++ projects are built by Visual Studio on a remote Linux machine or WSL; MS Solution Manager can browse and edit them.')
     : all.includes('android') ? l10n.t('Android C++ projects need Visual Studio with the Mobile development with C++ workload.') : undefined;
   return { id: 'cpp', name, language: 'cpp', buildSystem: 'msbuild', support: reason ? 'partial' : 'full', reason, traits: all };
 }

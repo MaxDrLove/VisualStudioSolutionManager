@@ -159,7 +159,7 @@ export async function openPackageManager(explorer: SolutionExplorer, options: Pa
       noVulnerabilities: l10n.t('No known vulnerabilities.'), transitive: l10n.t('(transitive)'),
       confirmUninstall: l10n.t('Uninstall {0}?', '{0}'), selectPackage: l10n.t('Select a package to see its details.'),
       noProjectSelected: l10n.t('Select at least one project.'), multipleVersions: l10n.t('Versions: {0}', '{0}'),
-      seeOutput: l10n.t('See the {0} output for details.', 'Dr.Love — Packages'), versionsError: l10n.t('Versions could not be loaded: {0}', '{0}')
+      seeOutput: l10n.t('See the {0} output for details.', 'MS — Packages'), versionsError: l10n.t('Versions could not be loaded: {0}', '{0}')
     },
     load,
     actions: {

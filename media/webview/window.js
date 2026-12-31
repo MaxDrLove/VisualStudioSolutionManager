@@ -1,4 +1,4 @@
-// Shared runtime of the Dr.Love windows, loaded before each page script (media/webview/<page>.js).
+// Shared runtime of the MS Solution Manager windows, loaded before each page script (media/webview/<page>.js).
 // Messages from the extension: 'state' (render), 'failure' (load error), 'result' (reply to an action), 'busy' and
 // 'command' (extension-side requests; `click` and `change` simulate user input for the integration tests).
 // Messages to the extension: 'ready', 'rendered' (with the rendered text), 'action', 'handled' and 'error'.

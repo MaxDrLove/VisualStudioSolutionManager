@@ -226,6 +226,7 @@ test('MFC and ATL libraries missing from the C++ toolset', () => {
 
 test('binary logs of Build with Binary Log', () => {
   const date = new Date(2025, 0, 2, 3, 4, 5);
-  assert.equal(binaryLogPath('C:\\src\\Lib\\Lib.csproj', 'project', date), path.join('C:\\src\\Lib', 'obj', 'Lib-20250102-030405.binlog'));
-  assert.equal(binaryLogPath('C:\\src\\Demo.slnx', 'solution', date), path.join('C:\\src', '.vs', 'Demo', 'BinLogs', 'Demo-20250102-030405.binlog'));
+  const src = path.resolve('/src');
+  assert.equal(binaryLogPath(path.join(src, 'Lib', 'Lib.csproj'), 'project', date), path.join(src, 'Lib', 'obj', 'Lib-20250102-030405.binlog'));
+  assert.equal(binaryLogPath(path.join(src, 'Demo.slnx'), 'solution', date), path.join(src, '.vs', 'Demo', 'BinLogs', 'Demo-20250102-030405.binlog'));
 });

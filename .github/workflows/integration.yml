@@ -1,0 +1,88 @@
+# End-to-end tests on GitHub-hosted runners, nightly and on demand:
+# - the Node.js integration suites on Windows, Linux and macOS: MSBuild evaluation and builds through the .NET helper,
+#   VSTest, legacy projects, CMake/Ninja/NMake builds, NuGet and dotnet new. Their Windows-only tests (Visual C++,
+#   COM, Visual Studio) are skipped on Linux and macOS;
+# - each VS Code host suite in a downloaded VS Code on Windows, whose runner has Visual Studio with the C++ workload.
+name: Integration
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node-suites:
+    name: Integration tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # The test projects target net8.0 (net9.0 and net10.0 for multi-targeting); dotnet new sln --format needs a recent SDK.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile (.NET helper + TypeScript)
+        run: npm run compile
+
+      - name: MSBuild, VSTest, legacy, native and network tests
+        run: node --test test/core.test.js test/vstest.test.js test/legacy.test.js test/native.test.js test/network.test.js
+
+  host-suites:
+    name: VS Code suite ${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [main, ui, debug, l10n, windows, folders, intellisense, legacy, testing, git]
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile (.NET helper + TypeScript)
+        run: npm run compile
+
+      # test/run.js downloads VS Code and the extensions the suite needs (C#, C/C++, French language pack).
+      - name: Run the suite
+        run: node test/run.js ${{ matrix.suite }}
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: vscode-logs-${{ matrix.suite }}
+          path: .vscode-test/user-${{ matrix.suite }}/logs
+          if-no-files-found: ignore

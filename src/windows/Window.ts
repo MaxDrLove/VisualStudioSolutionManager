@@ -22,7 +22,7 @@ export interface WindowSpec<State> {
   load: () => Promise<State>;
   /** Actions the page can request by name. */
   actions: Record<string, (args: any) => unknown>;
-  /** Actions that may run while another Dr.Love operation is running (they do not take the explorer lock). */
+  /** Actions that may run while another operation of the extension is running (they do not take the explorer lock). */
   free?: string[];
 }
 
@@ -104,7 +104,7 @@ export class Window<State = unknown> {
     const action = this.spec.actions[name];
     if (!action) throw new Error(`Unknown action: ${name}`);
     const exclusive = !this.spec.free?.includes(name);
-    if (exclusive && this.explorer.busy) throw new Error(l10n.t('A Dr.Love operation is already running.'));
+    if (exclusive && this.explorer.busy) throw new Error(l10n.t('MS Solution Manager is already running an operation.'));
     this.pending++;
     if (exclusive) this.explorer.busy = true;
     void this.post({ type: 'busy', value: true });

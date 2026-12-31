@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 static class Build
 {
-    static readonly string[] Targets = ["Build", "Rebuild", "Clean", "Restore", "Publish", "Test"];
+    static readonly string[] Targets = ["Build", "Rebuild", "Clean", "Restore", "Publish", "Test", "Pack"];
 
     // Escapes MSBuild separators so the whole value reaches MSBuild as a single property.
     public static void Property(this ProcessStartInfo start, string name, string value)
@@ -13,7 +13,7 @@ static class Build
 
     static string Command(string target) => target switch
     {
-        "Clean" => "clean", "Restore" => "restore", "Publish" => "publish", "Test" => "test", _ => "build"
+        "Clean" => "clean", "Restore" => "restore", "Publish" => "publish", "Test" => "test", "Pack" => "pack", _ => "build"
     };
 
     // Unloaded projects are excluded with a temporary solution filter, like Visual Studio.
@@ -79,7 +79,8 @@ static class Build
             var evaluation = await Evaluation.Read(solution, project);
             start = await Evaluation.ProjectCommand(solution, project, Command(target));
             if (msbuild != null) start.FileName = msbuild;
-            if (evaluation.TargetFrameworks.Length > 1 && target is not ("Restore" or "Clean"))
+            // A package contains every target framework of a multi-targeted project.
+            if (evaluation.TargetFrameworks.Length > 1 && target is not ("Restore" or "Clean" or "Pack"))
                 start.Property("TargetFramework", evaluation.TargetFramework);
             if (request.Flag == true) start.Property("BuildProjectReferences", "false");
         }
@@ -120,7 +121,7 @@ static class Build
         }
         try
         {
-            if (native && target is "Build" or "Rebuild" or "Publish") start.ArgumentList.Add("-restore");
+            if (native && target is "Build" or "Rebuild" or "Publish" or "Pack") start.ArgumentList.Add("-restore");
             if (packagesConfig && target is "Restore" or "Build" or "Rebuild" or "Publish") start.Property("RestorePackagesConfig", "true");
             if (native || target == "Rebuild") start.ArgumentList.Add("-target:" + target);
             start.ArgumentList.Add("-verbosity:minimal");

@@ -425,12 +425,22 @@ class Evaluation
     public static string EditTarget(string project) =>
         LanguageOf(project) == "shared" ? Shared(project) : project;
 
+    // Project XML read while the helper replaces the file (Changes.Write) can be locked for a moment: retried like writes.
+    static XDocument LoadXml(string file)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return XDocument.Load(file); }
+            catch (IOException error) when (attempt < 30 && (error.HResult & 0xFFFF) is 32 or 33) { Thread.Sleep(100); }
+        }
+    }
+
     // Custom item types declared literally in a project file (<AvailableItemName Include="X" />), the known ones excepted.
     public static string[] DeclaredItemTypes(string file)
     {
         try
         {
-            return XDocument.Load(file).Root!.Elements().Where(e => e.Name.LocalName == "ItemGroup").Elements()
+            return LoadXml(file).Root!.Elements().Where(e => e.Name.LocalName == "ItemGroup").Elements()
                 .Where(e => e.Name.LocalName == "AvailableItemName")
                 .SelectMany(e => Values(e.Attribute("Include")?.Value))
                 .Where(name => IsItemTypeName(name) && !FileTypes.Contains(name, StringComparer.OrdinalIgnoreCase) &&
@@ -498,7 +508,7 @@ class Evaluation
         // MSBuild 17.x tries to read FullPath for ProjectConfiguration items like Debug|x64.
         if (language == "cpp")
         {
-            foreach (var item in XDocument.Load(file).Descendants().Where(e => e.Name.LocalName == "ProjectConfiguration"))
+            foreach (var item in LoadXml(file).Descendants().Where(e => e.Name.LocalName == "ProjectConfiguration"))
                 if (item.Attribute("Include")?.Value.Split('|') is [var type, var platform])
                     choices.Add(new(type, platform));
         }
@@ -512,7 +522,7 @@ class Evaluation
         var filters = new Dictionary<string, string>(Solution.Paths);
         if (language == "cpp" && File.Exists(file + ".filters"))
         {
-            foreach (var element in XDocument.Load(file + ".filters").Descendants())
+            foreach (var element in LoadXml(file + ".filters").Descendants())
             {
                 if (element.Name.LocalName == "Filter" && element.Parent?.Attribute("Include") is { } include)
                     filters[Solution.Resolve(directory, include.Value)] = element.Value;

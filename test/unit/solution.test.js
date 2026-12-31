@@ -1,7 +1,34 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { planMove, moveDestination, isLoaded, withLoaded, filterTree, projectsUnder, freeSlot, websiteItemTemplates, defaultFileName } =
   require('../../out/core/SolutionTools');
+const { findInFiles, decodeText } = require('../../out/core/ContentSearch');
+
+// Search Within File Contents: UTF-8 (with BOM) and UTF-16 files are searched; binary, oversized and missing files are skipped.
+test('findInFiles: case-insensitive line matches, encodings, limits and cancellation', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-search-'));
+  try {
+    const write = (name, data) => {
+      fs.writeFileSync(path.join(root, name), data);
+      return path.join(root, name);
+    };
+    const cs = write('Program.cs', '\uFEFFclass Program\r\n{\r\n  // TODO: Connect\r\n  void connect() {}\r\n}\r\n');
+    const rc = write('App.rc', Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('STRINGTABLE\r\nIDS_CONNECT "Connect"\r\n', 'utf16le')]));
+    const dll = write('App.dll', Buffer.concat([Buffer.from([0x4d, 0x5a, 0, 0]), Buffer.from('connect')]));
+    const big = write('big.txt', `connect\n${'x'.repeat(2048)}`);
+    const results = await findInFiles([cs, rc, dll, big, path.join(root, 'missing.cs')], 'CONNECT', { maxSize: 1024 });
+    assert.deepEqual(results.map(r => [path.basename(r.file), r.line, r.column, r.text]), [
+      ['Program.cs', 3, 11, '  // TODO: Connect'], ['Program.cs', 4, 7, '  void connect() {}'], ['App.rc', 2, 4, 'IDS_CONNECT "Connect"']]);
+    assert.equal((await findInFiles([cs, rc], 'connect', { maxResults: 2 })).length, 2);
+    assert.deepEqual(await findInFiles([cs], 'connect', { cancelled: () => true }), []);
+    assert.equal(decodeText(Buffer.from([0xfe, 0xff, 0x00, 0x41, 0x00, 0x42])), 'AB');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 // Moves between solution folders: nodes inside a moved folder follow it, cycles are refused.
 test('planMove keeps the topmost folders and refuses cycles', () => {
@@ -48,14 +75,14 @@ test('filterTree groups projects by solution folder and prunes empty folders', (
     { name: 'Apps', path: '/Src/Apps/', parent: '/Src/' },
     { name: 'Empty', path: '/Empty/', parent: null }
   ], [
-    { name: 'Lib', path: 'C:\\s\\Lib\\Lib.csproj', folder: null },
-    { name: 'App10', path: 'C:\\s\\App10\\App10.csproj', folder: '/Src/Apps/' },
-    { name: 'App9', path: 'C:\\s\\App9\\App9.csproj', folder: '/Src/Apps/' }
-  ], 'C:\\s');
+    { name: 'Lib', path: path.join(path.resolve('/s'), 'Lib', 'Lib.csproj'), folder: null },
+    { name: 'App10', path: path.join(path.resolve('/s'), 'App10', 'App10.csproj'), folder: '/Src/Apps/' },
+    { name: 'App9', path: path.join(path.resolve('/s'), 'App9', 'App9.csproj'), folder: '/Src/Apps/' }
+  ], path.resolve('/s'));
   assert.deepEqual(tree.map(n => n.name), ['Src', 'Lib']);
   assert.deepEqual(tree[0].children[0].children.map(n => n.name), ['App9', 'App10']);
-  assert.equal(tree[1].description, 'Lib\\Lib.csproj'.replace(/\\/g, require('node:path').sep));
-  assert.deepEqual(projectsUnder(tree[0]), ['C:\\s\\App9\\App9.csproj', 'C:\\s\\App10\\App10.csproj']);
+  assert.equal(tree[1].description, path.join('Lib', 'Lib.csproj'));
+  assert.deepEqual(projectsUnder(tree[0]), [path.join(path.resolve('/s'), 'App9', 'App9.csproj'), path.join(path.resolve('/s'), 'App10', 'App10.csproj')]);
 });
 
 test('web site templates and view slots', () => {

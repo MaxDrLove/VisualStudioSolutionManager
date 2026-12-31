@@ -55,6 +55,9 @@
   ],
   "main": "./out/extension.js",
   "l10n": "./l10n",
+  "extensionKind": [
+    "workspace"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
@@ -78,42 +81,42 @@
           "id": "drloveSolutionExplorer",
           "name": "%view.name%",
           "icon": "media/activitybar.svg",
-          "contextualTitle": "Dr.Love"
+          "contextualTitle": "MS"
         },
         {
           "id": "drloveProperties",
           "type": "webview",
           "name": "%view.properties%",
           "icon": "media/activitybar.svg",
-          "contextualTitle": "Dr.Love",
+          "contextualTitle": "MS",
           "when": "drlove.solutionLoaded"
         },
         {
           "id": "drloveFolderProjects",
           "name": "%view.drloveFolderProjects%",
           "icon": "media/activitybar.svg",
-          "contextualTitle": "Dr.Love",
+          "contextualTitle": "MS",
           "when": "drlove.folderProjects"
         },
         {
           "id": "drloveSolutionExplorer1",
           "name": "%view.drloveSolutionExplorer1%",
           "icon": "media/activitybar.svg",
-          "contextualTitle": "Dr.Love",
+          "contextualTitle": "MS",
           "when": "drlove.view1"
         },
         {
           "id": "drloveSolutionExplorer2",
           "name": "%view.drloveSolutionExplorer2%",
           "icon": "media/activitybar.svg",
-          "contextualTitle": "Dr.Love",
+          "contextualTitle": "MS",
           "when": "drlove.view2"
         },
         {
           "id": "drloveSolutionExplorer3",
           "name": "%view.drloveSolutionExplorer3%",
           "icon": "media/activitybar.svg",
-          "contextualTitle": "Dr.Love",
+          "contextualTitle": "MS",
           "when": "drlove.view3"
         }
       ]
@@ -217,996 +220,1080 @@
       {
         "command": "drlove.gettingStarted",
         "title": "%command.gettingStarted%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(book)"
       },
       {
         "command": "drlove.openSolution",
         "title": "%command.openSolution%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(folder-opened)"
       },
       {
         "command": "drlove.newSolution",
         "title": "%command.newSolution%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(new-file)"
       },
       {
         "command": "drlove.refresh",
         "title": "%command.refresh%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(refresh)"
       },
       {
         "command": "drlove.search",
         "title": "%command.search%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(search)"
       },
       {
         "command": "drlove.syncWithActiveDocument",
         "title": "%command.syncWithActiveDocument%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(target)"
       },
       {
         "command": "drlove.showAllFiles",
         "title": "%command.showAllFiles%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(eye)"
       },
       {
         "command": "drlove.hideAllFiles",
         "title": "%command.hideAllFiles%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(eye-closed)"
       },
       {
         "command": "drlove.scopeToThis",
         "title": "%command.scopeToThis%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.clearScope",
         "title": "%command.clearScope%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(home)"
       },
       {
         "command": "drlove.selectConfiguration",
         "title": "%command.selectConfiguration%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(gear)"
       },
       {
         "command": "drlove.configurationManager",
         "title": "%command.configurationManager%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(settings)"
       },
       {
         "command": "drlove.projectDependencies",
         "title": "%command.projectDependencies%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(references)"
       },
       {
         "command": "drlove.buildOrder",
         "title": "%command.buildOrder%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(list-ordered)"
       },
       {
         "command": "drlove.build",
         "title": "%command.build%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(tools)"
       },
       {
         "command": "drlove.rebuild",
         "title": "%command.rebuild%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.clean",
         "title": "%command.clean%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.restore",
         "title": "%command.restore%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.publish",
         "title": "%command.publish%",
-        "category": "Dr.Love"
+        "category": "MS"
+      },
+      {
+        "command": "drlove.pack",
+        "title": "%command.pack%",
+        "category": "MS"
       },
       {
         "command": "drlove.test",
         "title": "%command.test%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.buildProjectOnly",
         "title": "%command.buildProjectOnly%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.rebuildProjectOnly",
         "title": "%command.rebuildProjectOnly%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.cleanProjectOnly",
         "title": "%command.cleanProjectOnly%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.buildSolution",
         "title": "%command.buildSolution%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(tools)"
       },
       {
         "command": "drlove.rebuildSolution",
         "title": "%command.rebuildSolution%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.cleanSolution",
         "title": "%command.cleanSolution%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.batchBuild",
         "title": "%command.batchBuild%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.cancelBuild",
         "title": "%command.cancelBuild%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(debug-stop)",
         "enablement": "drlove.building"
       },
       {
         "command": "drlove.debugStartup",
         "title": "%command.debugStartup%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(debug-start)"
       },
       {
         "command": "drlove.runStartup",
         "title": "%command.runStartup%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(run)"
       },
       {
         "command": "drlove.debugProject",
         "title": "%command.debugProject%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.runProject",
         "title": "%command.runProject%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.setStartup",
         "title": "%command.setStartup%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.chooseStartup",
         "title": "%command.chooseStartup%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.setStartupProjects",
         "title": "%command.setStartupProjects%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.selectLaunchProfile",
         "title": "%command.selectLaunchProfile%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.openLaunchSettings",
         "title": "%command.openLaunchSettings%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.mapProject",
         "title": "%command.mapProject%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.selectFramework",
         "title": "%command.selectFramework%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.projectProperties",
         "title": "%command.projectProperties%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(settings-gear)"
       },
       {
         "command": "drlove.fileProperties",
         "title": "%command.fileProperties%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(settings-gear)"
       },
       {
         "command": "drlove.propertyPages",
         "title": "%command.propertyPages%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(settings-gear)"
       },
       {
         "command": "drlove.showProperties",
         "title": "%command.showProperties%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(wrench)"
       },
       {
         "command": "drlove.newProject",
         "title": "%command.newProject%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(new-folder)"
       },
       {
         "command": "drlove.addProject",
         "title": "%command.addProject%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.importProjects",
         "title": "%command.importProjects%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.newSolutionFolder",
         "title": "%command.newSolutionFolder%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.addSolutionItem",
         "title": "%command.addSolutionItem%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.renameSolutionFolder",
         "title": "%command.renameSolutionFolder%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.removeSolutionFolder",
         "title": "%command.removeSolutionFolder%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.removeSolutionItem",
         "title": "%command.removeSolutionItem%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.migrateSolution",
         "title": "%command.migrateSolution%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.saveSolutionFilter",
         "title": "%command.saveSolutionFilter%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.moveProject",
         "title": "%command.moveProject%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.removeProject",
         "title": "%command.removeProject%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.renameProject",
         "title": "%command.renameProject%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.unloadProject",
         "title": "%command.unloadProject%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.reloadProject",
         "title": "%command.reloadProject%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.newItem",
         "title": "%command.newItem%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.addFile",
         "title": "%command.addFile%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.addLink",
         "title": "%command.addLink%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.newFolder",
         "title": "%command.newFolder%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.includeInProject",
         "title": "%command.includeInProject%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.removeFile",
         "title": "%command.removeFile%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.deleteItem",
         "title": "%command.deleteItem%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.renameFile",
         "title": "%command.renameFile%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.renameFolder",
         "title": "%command.renameFolder%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.removeFilter",
         "title": "%command.removeFilter%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.addReference",
         "title": "%command.addReference%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.addAssemblyReference",
         "title": "%command.addAssemblyReference%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.addFrameworkReference",
         "title": "%command.addFrameworkReference%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.addComReference",
         "title": "%command.addComReference%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.removeReference",
         "title": "%command.removeReference%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.manageNuGet",
         "title": "%command.manageNuGet%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(package)"
       },
       {
         "command": "drlove.manageSolutionNuGet",
         "title": "%command.manageSolutionNuGet%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(package)"
       },
       {
         "command": "drlove.manageVcpkg",
         "title": "%command.manageVcpkg%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(package)"
       },
       {
         "command": "drlove.manageTemplates",
         "title": "%command.manageTemplates%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.showTools",
         "title": "%command.showTools%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.analyze",
         "title": "%command.analyze%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(warning)"
       },
       {
         "command": "drlove.openDefinition",
         "title": "%command.openDefinition%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.openToSide",
         "title": "%command.openToSide%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.openInTerminal",
         "title": "%command.openInTerminal%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.revealInOS",
         "title": "%command.revealInOS%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.copyPath",
         "title": "%command.copyPath%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.copyRelativePath",
         "title": "%command.copyRelativePath%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.copy",
         "title": "%command.copy%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.cut",
         "title": "%command.cut%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.paste",
         "title": "%command.paste%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.rename",
         "title": "%command.rename%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.properties",
         "title": "%command.properties%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.delete",
         "title": "%command.delete%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.manageAnalyzers",
         "title": "%command.manageAnalyzers%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(checklist)"
       },
       {
         "command": "drlove.sourceGenerators",
         "title": "%command.sourceGenerators%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(symbol-event)"
       },
       {
         "command": "drlove.addAnalyzer",
         "title": "%command.addAnalyzer%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.newEditorConfig",
         "title": "%command.newEditorConfig%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.newEmptyEditorConfig",
         "title": "%command.newEmptyEditorConfig%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.openEditorConfigDesigner",
         "title": "%command.openEditorConfigDesigner%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(settings-gear)"
       },
       {
         "command": "drlove.migrateRuleSet",
         "title": "%command.migrateRuleSet%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.cppPropertyManager",
         "title": "%command.cppPropertyManager%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(layers)"
       },
       {
         "command": "drlove.cppFilters",
         "title": "%command.cppFilters%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(filter)"
       },
       {
         "command": "drlove.cppPrecompiledHeaders",
         "title": "%command.cppPrecompiledHeaders%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(file-binary)"
       },
       {
         "command": "drlove.cppPchDiagnostics",
         "title": "%command.cppPchDiagnostics%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(warning)"
       },
       {
         "command": "drlove.cppModules",
         "title": "%command.cppModules%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(symbol-module)"
       },
       {
         "command": "drlove.cppNewModule",
         "title": "%command.cppNewModule%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(new-file)"
       },
       {
         "command": "drlove.cppBuildCustomizations",
         "title": "%command.cppBuildCustomizations%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(extensions)"
       },
       {
         "command": "drlove.cppCustomBuildTool",
         "title": "%command.cppCustomBuildTool%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(tools)"
       },
       {
         "command": "drlove.cppRetarget",
         "title": "%command.cppRetarget%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(arrow-up)"
       },
       {
         "command": "drlove.cppToolsets",
         "title": "%command.cppToolsets%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(server-environment)"
       },
       {
         "command": "drlove.projectLoadDiagnostics",
         "title": "%command.projectLoadDiagnostics%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.designTimeInspector",
         "title": "%command.designTimeInspector%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.compatibilityChecker",
         "title": "%command.compatibilityChecker%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.buildWithBinaryLog",
         "title": "%command.buildWithBinaryLog%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.openBinaryLog",
         "title": "%command.openBinaryLog%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.folderRefresh",
         "title": "%command.folderRefresh%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(refresh)"
       },
       {
         "command": "drlove.folderConfigure",
         "title": "%command.folderConfigure%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(gear)"
       },
       {
         "command": "drlove.folderBuild",
         "title": "%command.folderBuild%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(tools)"
       },
       {
         "command": "drlove.folderRebuild",
         "title": "%command.folderRebuild%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.folderClean",
         "title": "%command.folderClean%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.folderTest",
         "title": "%command.folderTest%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(beaker)"
       },
       {
         "command": "drlove.folderBuildTarget",
         "title": "%command.folderBuildTarget%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(tools)"
       },
       {
         "command": "drlove.folderDebug",
         "title": "%command.folderDebug%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(debug-start)"
       },
       {
         "command": "drlove.folderRun",
         "title": "%command.folderRun%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(run)"
       },
       {
         "command": "drlove.folderSelectConfiguration",
         "title": "%command.folderSelectConfiguration%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(settings)"
       },
       {
         "command": "drlove.folderDeleteCache",
         "title": "%command.folderDeleteCache%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.folderOpenBuildFile",
         "title": "%command.folderOpenBuildFile%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(go-to-file)"
+      },
+      {
+        "command": "drlove.openInVisualStudio",
+        "title": "%command.openInVisualStudio%",
+        "category": "MS",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "drlove.openSolutionInVisualStudio",
+        "title": "%command.openSolutionInVisualStudio%",
+        "category": "MS",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "drlove.gitCommit",
+        "title": "%command.gitCommit%",
+        "category": "MS"
+      },
+      {
+        "command": "drlove.gitUndo",
+        "title": "%command.gitUndo%",
+        "category": "MS"
+      },
+      {
+        "command": "drlove.gitStage",
+        "title": "%command.gitStage%",
+        "category": "MS"
+      },
+      {
+        "command": "drlove.gitUnstage",
+        "title": "%command.gitUnstage%",
+        "category": "MS"
+      },
+      {
+        "command": "drlove.gitHistory",
+        "title": "%command.gitHistory%",
+        "category": "MS"
+      },
+      {
+        "command": "drlove.gitCompare",
+        "title": "%command.gitCompare%",
+        "category": "MS"
+      },
+      {
+        "command": "drlove.gitBlame",
+        "title": "%command.gitBlame%",
+        "category": "MS"
+      },
+      {
+        "command": "drlove.filterPendingChanges",
+        "title": "%command.filterPendingChanges%",
+        "category": "MS",
+        "icon": "$(git-commit)",
+        "toggled": "drlove.treeFilter == pending"
+      },
+      {
+        "command": "drlove.filterOpenFiles",
+        "title": "%command.filterOpenFiles%",
+        "category": "MS",
+        "icon": "$(files)",
+        "toggled": "drlove.treeFilter == open"
+      },
+      {
+        "command": "drlove.clearFilter",
+        "title": "%command.clearFilter%",
+        "category": "MS",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "drlove.attachToProcess",
+        "title": "%command.attachToProcess%",
+        "category": "MS",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "drlove.reattachToProcess",
+        "title": "%command.reattachToProcess%",
+        "category": "MS",
+        "icon": "$(debug-restart)"
       },
       {
         "command": "drlove.migratePackagesConfig",
         "title": "%command.migratePackagesConfig%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(package)"
       },
       {
         "command": "drlove.targetFrameworks",
         "title": "%command.targetFrameworks%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(versions)"
       },
       {
         "command": "drlove.projectSdk",
         "title": "%command.projectSdk%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(tools)"
       },
       {
         "command": "drlove.buildEvents",
         "title": "%command.buildEvents%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(terminal)"
       },
       {
         "command": "drlove.itemTypes",
         "title": "%command.itemTypes%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(list-tree)"
       },
       {
         "command": "drlove.customBuildActions",
         "title": "%command.customBuildActions%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(symbol-enum)"
       },
       {
         "command": "drlove.projectCapabilities",
         "title": "%command.projectCapabilities%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(checklist)"
       },
       {
         "command": "drlove.projectOverview",
         "title": "%command.projectOverview%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(info)"
       },
       {
         "command": "drlove.itemMetadata",
         "title": "%command.itemMetadata%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(tag)"
       },
       {
         "command": "drlove.resourceView",
         "title": "%command.resourceView%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(file-media)"
       },
       {
         "command": "drlove.openResourceEditor",
         "title": "%command.openResourceEditor%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.openManifestEditor",
         "title": "%command.openManifestEditor%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.localizationManager",
         "title": "%command.localizationManager%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(globe)"
       },
       {
         "command": "drlove.addApplicationManifest",
         "title": "%command.addApplicationManifest%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.assemblyInformation",
         "title": "%command.assemblyInformation%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.signing",
         "title": "%command.signing%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(key)"
       },
       {
         "command": "drlove.connectedServices",
         "title": "%command.connectedServices%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(plug)"
       },
       {
         "command": "drlove.addConnectedService",
         "title": "%command.addConnectedService%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(plug)"
       },
       {
         "command": "drlove.addServiceReference",
         "title": "%command.addServiceReference%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(globe)"
       },
       {
         "command": "drlove.addRestApiClient",
         "title": "%command.addRestApiClient%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(cloud-download)"
       },
       {
         "command": "drlove.addDockerSupport",
         "title": "%command.addDockerSupport%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(package)"
       },
       {
         "command": "drlove.addOrchestratorSupport",
         "title": "%command.addOrchestratorSupport%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(layers)"
       },
       {
         "command": "drlove.manageUserSecrets",
         "title": "%command.manageUserSecrets%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(key)"
       },
       {
         "command": "drlove.environments",
         "title": "%command.environments%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(symbol-enum)"
       },
       {
         "command": "drlove.certificates",
         "title": "%command.certificates%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(workspace-trusted)"
       },
       {
         "command": "drlove.containerSettings",
         "title": "%command.containerSettings%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(package)"
       },
       {
         "command": "drlove.publishContainer",
         "title": "%command.publishContainer%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(cloud-upload)"
       },
       {
         "command": "drlove.loadDirectDependencies",
         "title": "%command.loadDirectDependencies%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.loadDependencyTree",
         "title": "%command.loadDependencyTree%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.hideUnloadedProjects",
         "title": "%command.hideUnloadedProjects%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(filter)"
       },
       {
         "command": "drlove.showUnloadedProjects",
         "title": "%command.showUnloadedProjects%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(filter-filled)"
       },
       {
         "command": "drlove.updateSolutionFilter",
         "title": "%command.updateSolutionFilter%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.editSolutionFilter",
         "title": "%command.editSolutionFilter%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.newSolutionItem",
         "title": "%command.newSolutionItem%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.renameSolutionItem",
         "title": "%command.renameSolutionItem%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.moveToSolutionFolder",
         "title": "%command.moveToSolutionFolder%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.addSharedReference",
         "title": "%command.addSharedReference%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.newWebSiteItem",
         "title": "%command.newWebSiteItem%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.addWebSiteFile",
         "title": "%command.addWebSiteFile%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.newWebSiteFolder",
         "title": "%command.newWebSiteFolder%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.renameWebSiteItem",
         "title": "%command.renameWebSiteItem%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.deleteWebSiteItem",
         "title": "%command.deleteWebSiteItem%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.addExistingWebSite",
         "title": "%command.addExistingWebSite%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.locateProject",
         "title": "%command.locateProject%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.retryProjectLoad",
         "title": "%command.retryProjectLoad%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.newSolutionExplorerView",
         "title": "%command.newSolutionExplorerView%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(split-horizontal)"
       },
       {
         "command": "drlove.scopeViewToThis",
         "title": "%command.scopeViewToThis%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.inView",
         "title": "%command.inView%",
-        "category": "Dr.Love"
+        "category": "MS"
       },
       {
         "command": "drlove.showAllFilesView1",
         "title": "%command.showAllFilesView1%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(eye)"
       },
       {
         "command": "drlove.hideAllFilesView1",
         "title": "%command.hideAllFilesView1%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(eye-closed)"
       },
       {
         "command": "drlove.closeView1",
         "title": "%command.closeView1%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(close)"
       },
       {
         "command": "drlove.showAllFilesView2",
         "title": "%command.showAllFilesView2%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(eye)"
       },
       {
         "command": "drlove.hideAllFilesView2",
         "title": "%command.hideAllFilesView2%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(eye-closed)"
       },
       {
         "command": "drlove.closeView2",
         "title": "%command.closeView2%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(close)"
       },
       {
         "command": "drlove.showAllFilesView3",
         "title": "%command.showAllFilesView3%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(eye)"
       },
       {
         "command": "drlove.hideAllFilesView3",
         "title": "%command.hideAllFilesView3%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(eye-closed)"
       },
       {
         "command": "drlove.closeView3",
         "title": "%command.closeView3%",
-        "category": "Dr.Love",
+        "category": "MS",
         "icon": "$(close)"
       }
     ],
@@ -1226,6 +1313,15 @@
       {
         "id": "drlove.analyzeMenu",
         "label": "%submenu.analyzeMenu%"
+      },
+      {
+        "id": "drlove.git",
+        "label": "%submenu.git%"
+      },
+      {
+        "id": "drlove.filter",
+        "label": "%submenu.filter%",
+        "icon": "$(filter)"
       }
     ],
     "menus": {
@@ -1252,6 +1348,10 @@
         },
         {
           "command": "drlove.publish",
+          "when": "false"
+        },
+        {
+          "command": "drlove.pack",
           "when": "false"
         },
         {
@@ -1577,6 +1677,54 @@
         {
           "command": "drlove.folderOpenBuildFile",
           "when": "false"
+        },
+        {
+          "command": "drlove.openInVisualStudio",
+          "when": "false"
+        },
+        {
+          "command": "drlove.openSolutionInVisualStudio",
+          "when": "isWindows && drlove.solutionLoaded"
+        },
+        {
+          "command": "drlove.gitCommit",
+          "when": "false"
+        },
+        {
+          "command": "drlove.gitUndo",
+          "when": "false"
+        },
+        {
+          "command": "drlove.gitStage",
+          "when": "false"
+        },
+        {
+          "command": "drlove.gitUnstage",
+          "when": "false"
+        },
+        {
+          "command": "drlove.gitHistory",
+          "when": "false"
+        },
+        {
+          "command": "drlove.gitCompare",
+          "when": "false"
+        },
+        {
+          "command": "drlove.gitBlame",
+          "when": "false"
+        },
+        {
+          "command": "drlove.filterPendingChanges",
+          "when": "drlove.solutionLoaded"
+        },
+        {
+          "command": "drlove.filterOpenFiles",
+          "when": "drlove.solutionLoaded"
+        },
+        {
+          "command": "drlove.clearFilter",
+          "when": "drlove.treeFilter"
         },
         {
           "command": "drlove.migratePackagesConfig",
@@ -1929,6 +2077,26 @@
           "group": "1_tools@1"
         },
         {
+          "command": "drlove.openSolutionInVisualStudio",
+          "when": "view == drloveSolutionExplorer && drlove.solutionLoaded && isWindows",
+          "group": "1_solution@4"
+        },
+        {
+          "submenu": "drlove.filter",
+          "when": "view == drloveSolutionExplorer && drlove.solutionLoaded",
+          "group": "navigation@3.5"
+        },
+        {
+          "command": "drlove.clearFilter",
+          "when": "view == drloveSolutionExplorer && drlove.treeFilter",
+          "group": "navigation@3.6"
+        },
+        {
+          "command": "drlove.attachToProcess",
+          "when": "view == drloveSolutionExplorer",
+          "group": "3_build@5"
+        },
+        {
           "command": "drlove.hideUnloadedProjects",
           "when": "view == drloveSolutionExplorer && drlove.solutionLoaded && !drlove.hideUnloaded",
           "group": "5_view@2"
@@ -2129,6 +2297,11 @@
           "command": "drlove.restore",
           "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /^(?!.*\\b(cpp)\\b)/",
           "group": "1_build@5"
+        },
+        {
+          "command": "drlove.pack",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(project)\\b/ && viewItem =~ /\\b(cs|vb|fs)\\b/",
+          "group": "1_build@5.5"
         },
         {
           "command": "drlove.publish",
@@ -2464,6 +2637,16 @@
           "command": "drlove.folderRun",
           "when": "view == drloveFolderProjects && viewItem =~ /^folderTarget\\b.*\\brunnable\\b/",
           "group": "2_debug@2"
+        },
+        {
+          "command": "drlove.openInVisualStudio",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && viewItem =~ /^(solution|project|unloaded|file|solutionFile|extraFile)\\b/ && viewItem =~ /^(?!.*\\b(missing)\\b)/ && isWindows",
+          "group": "7_nav@2.5"
+        },
+        {
+          "submenu": "drlove.git",
+          "when": "view =~ /^drloveSolutionExplorer[1-3]?$/ && drlove.git && viewItem =~ /^(solution|solutionFolder|project|unloaded|folder|file|solutionFile|extraFile)\\b/",
+          "group": "7_nav@5"
         },
         {
           "command": "drlove.migratePackagesConfig",
@@ -2908,6 +3091,49 @@
           "when": "viewItem =~ /^(solution|project)\\b/",
           "group": "3_binlog@2"
         }
+      ],
+      "drlove.git": [
+        {
+          "command": "drlove.gitCommit",
+          "group": "1@1"
+        },
+        {
+          "command": "drlove.gitUndo",
+          "group": "1@2"
+        },
+        {
+          "command": "drlove.gitStage",
+          "group": "2@1"
+        },
+        {
+          "command": "drlove.gitUnstage",
+          "group": "2@2"
+        },
+        {
+          "command": "drlove.gitHistory",
+          "group": "3@1"
+        },
+        {
+          "command": "drlove.gitCompare",
+          "when": "viewItem =~ /^(solution|project|unloaded|file|solutionFile|extraFile)\\b/ && viewItem =~ /^(?!.*\\b(missing)\\b)/",
+          "group": "3@2"
+        },
+        {
+          "command": "drlove.gitBlame",
+          "when": "viewItem =~ /^(solution|project|unloaded|file|solutionFile|extraFile)\\b/ && viewItem =~ /^(?!.*\\b(missing)\\b)/",
+          "group": "3@3"
+        }
+      ],
+      "drlove.filter": [
+        {
+          "command": "drlove.filterPendingChanges",
+          "when": "drlove.git",
+          "group": "1@1"
+        },
+        {
+          "command": "drlove.filterOpenFiles",
+          "group": "1@2"
+        }
       ]
     },
     "keybindings": [
@@ -2986,6 +3212,26 @@
         "key": "ctrl+shift+b",
         "mac": "cmd+shift+b",
         "when": "config.drlove.visualStudioKeybindings && drlove.folderProjects && !drlove.solutionLoaded && !drlove.building"
+      },
+      {
+        "command": "drlove.filterPendingChanges",
+        "key": "ctrl+[ p",
+        "when": "config.drlove.visualStudioKeybindings && focusedView == drloveSolutionExplorer && !inputFocus && drlove.git"
+      },
+      {
+        "command": "drlove.filterOpenFiles",
+        "key": "ctrl+[ o",
+        "when": "config.drlove.visualStudioKeybindings && focusedView == drloveSolutionExplorer && !inputFocus"
+      },
+      {
+        "command": "drlove.attachToProcess",
+        "key": "ctrl+alt+p",
+        "when": "config.drlove.visualStudioKeybindings"
+      },
+      {
+        "command": "drlove.reattachToProcess",
+        "key": "shift+alt+p",
+        "when": "config.drlove.visualStudioKeybindings"
       },
       {
         "command": "drlove.inView",

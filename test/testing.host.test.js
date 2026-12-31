@@ -1,11 +1,13 @@
-// Test Explorer in VS Code (src/testing.ts) on an MSTest project and a CMake project with CTest tests, neither built
-// nor configured (suite "testing" of run.js): the Testing view lists both projects and asks for a build or a configure;
-// Run All builds them, discovers the .NET tests grouped like Visual Studio and the CTest tests at their add_test line,
-// and reports the outcomes, the failure locations (and .NET stack), the test output and the skip reasons; Run Test at
-// Cursor runs one test; Debug Test at Cursor attaches the C# debugger to the test host, or starts a CTest program under
-// the C/C++ debugger, both stopping on a breakpoint; the exit code of CTest programs gives their outcome;
-// drlove.testExplorer "off" removes the controller.
+// Test Explorer in VS Code (src/testing.ts) on an MSTest project, a CMake project with CTest tests and, on Windows with
+// Visual Studio's C++ tools, a Native Unit Test project (CppUnitTest), none built nor configured (suite "testing" of
+// run.js): the Testing view lists the projects and asks for a build or a configure; Run All builds them, discovers the
+// .NET and C++ tests grouped like Visual Studio and the CTest tests at their add_test line, and reports the outcomes,
+// the failure locations (and .NET stack), the test output and the skip reasons; Run Test at Cursor runs one test; Debug
+// Test at Cursor attaches the C# debugger to the .NET test host or the C/C++ debugger to the C++ test host, or starts a
+// CTest program under the C/C++ debugger, all stopping on a breakpoint; the exit code of CTest programs gives their
+// outcome; Run All Tests with Coverage covers the .NET and C++ tests; drlove.testExplorer "off" removes the controller.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const vscode = require('vscode');
 
@@ -43,10 +45,10 @@ exports.run = async () => {
   try {
     await verify();
   } catch (error) {
-    console.error('Dr.Love tests: FAILED', error);
+    console.error('MS tests: FAILED', error);
     for (const [index, record] of runs.entries()) {
       const messages = Object.fromEntries(Object.entries(record.messages).map(([item, list]) => [item, list.map(m => typeof m.message === 'string' ? m.message : m.message?.value)]));
-      console.error(`Dr.Love tests: run ${index + 1}`, JSON.stringify({ ended: record.ended, states: record.states, messages, output: record.output.map(o => o.text).join('') }));
+      console.error(`MS tests: run ${index + 1}`, JSON.stringify({ ended: record.ended, states: record.states, messages, output: record.output.map(o => o.text).join('') }));
     }
     dump?.();
     throw error;
@@ -69,8 +71,15 @@ async function verify() {
   const createTestRun = controller.createTestRun.bind(controller);
   controller.createTestRun = (...args) => {
     const run = createTestRun(...args);
-    const record = { states: {}, messages: {}, output: [], ended: false };
+    const record = { states: {}, messages: {}, output: [], ended: false, request: args[0], run, coverage: [] };
     runs.push(record);
+    if (run.addCoverage) {
+      const addCoverage = run.addCoverage.bind(run);
+      run.addCoverage = coverage => {
+        record.coverage.push(coverage);
+        return addCoverage(coverage);
+      };
+    }
     for (const state of ['enqueued', 'started', 'passed', 'failed', 'skipped', 'errored']) {
       const original = run[state].bind(run);
       run[state] = (item, ...rest) => {
@@ -94,14 +103,25 @@ async function verify() {
   const ended = index => until(() => runs[index]?.ended && runs[index], `Test run ${index + 1} did not end.`);
 
   // ===== The test projects are listed; their tests need a build, or a configure =====
+  // The C++ test project exists when run.js could create it (Windows with Visual Studio's C++ tools).
+  const cppSource = path.join(root, 'CppTests', 'CppTests.cpp');
+  const withCpp = fs.existsSync(cppSource);
   await controller.resolveHandler(undefined);
   const projects = children({ children: controller.items });
-  assert.deepEqual(projects.map(item => item.label), ['Tests', 'Native']);
-  const [project, native] = projects;
+  assert.deepEqual(projects.map(item => item.label), withCpp ? ['Tests', 'CppTests', 'Native'] : ['Tests', 'Native']);
+  const [project, native] = [projects[0], projects[projects.length - 1]];
+  const cppTests = withCpp ? projects[1] : undefined;
   assert.ok(same(project.uri.fsPath, path.join(root, 'Tests', 'Tests.csproj')));
   await controller.resolveHandler(project);
   assert.equal(project.error, 'Build the project to discover its tests.');
   assert.deepEqual(children(project), []);
+  if (cppTests) {
+    // Two solutions have test projects: each shows its solution.
+    assert.deepEqual([project.description, cppTests.description], ['Testing.slnx', 'UnitTests.slnx']);
+    assert.ok(same(cppTests.uri.fsPath, path.join(root, 'CppTests', 'CppTests.vcxproj')));
+    await controller.resolveHandler(cppTests);
+    assert.equal(cppTests.error, 'Build the project to discover its tests.');
+  } else console.log('MS tests: no C++ test project (Windows with Visual Studio\'s C++ tools only).');
   const lists = path.join(root, 'Native', 'CMakeLists.txt');
   const main = path.join(root, 'Native', 'main.c');
   assert.ok(same(native.uri.fsPath, lists));
@@ -134,7 +154,7 @@ async function verify() {
       JSON.stringify(failure.stackTrace));
   assert.ok(all.output.some(entry => entry.item === `${prefix}/Fails` && /output line/.test(entry.text)), 'Test output missing.');
   assert.ok(all.output.some(entry => entry.item === `${prefix}/Skipped` && /^Skipped: not now/.test(entry.text)), 'Skip reason missing.');
-  console.log('Dr.Love tests: Run All built the project, discovered and ran its tests.');
+  console.log('MS tests: Run All built the project, discovered and ran its tests.');
 
   // CTest: configured and built by Run All, tests at their add_test line, outcomes from ctest, output from its report.
   assert.equal(native.error, undefined);
@@ -156,7 +176,27 @@ async function verify() {
   outputOf(all, 'Native/env', /env 42/);
   outputOf(all, 'Native/skipped', /^Skipped: SKIP_RETURN_CODE=77/);
   outputOf(all, 'Native/disabled', /^Skipped: Not Run \(Disabled\)/);
-  console.log('Dr.Love tests: Run All configured and built the CMake project, listed and ran its CTest tests.');
+  console.log('MS tests: Run All configured and built the CMake project, listed and ran its CTest tests.');
+
+  // C++: built by Run All with Visual Studio MSBuild, discovered and run by Visual Studio's test platform (CppUnitTest),
+  // grouped by namespace and class, at their TEST_METHOD line; the failure points at the failed assertion.
+  const cppPrefix = 'CppTests/Probe/MathTests';
+  if (cppTests) {
+    assert.equal(cppTests.error, undefined);
+    assert.deepEqual(shape(cppTests), { CppTests: [{ Probe: [{ MathTests: ['Adds', 'Fails', 'Ignored', 'Logs'] }] }] });
+    const cppItems = Object.fromEntries(children(children(children(cppTests)[0])[0]).map(item => [item.label, item]));
+    assert.ok(same(cppItems.Adds.uri.fsPath, cppSource));
+    assert.deepEqual(['Adds', 'Fails', 'Ignored', 'Logs'].map(label => cppItems[label].range.start.line), [9, 15, 24, 28]);
+    assert.deepEqual(states(all, 'CppTests'), {
+      [`${cppPrefix}/Adds`]: 'passed', [`${cppPrefix}/Fails`]: 'failed', [`${cppPrefix}/Ignored`]: 'skipped', [`${cppPrefix}/Logs`]: 'passed'
+    });
+    const [cppFailure] = all.messages[`${cppPrefix}/Fails`];
+    assert.equal(cppFailure.message, 'Assert failed. Expected:<5> Actual:<4> - two and two');
+    assert.ok(same(cppFailure.location.uri.fsPath, cppSource));
+    assert.equal(cppFailure.location.range.start.line, 17);
+    outputOf(all, `${cppPrefix}/Logs`, /log line/);
+    console.log('MS tests: Run All built the C++ test project and ran its CppUnitTest tests with Visual Studio\'s test platform.');
+  }
 
   // ===== Run Test at Cursor =====
   const editor = await vscode.window.showTextDocument(vscode.Uri.file(source));
@@ -180,7 +220,7 @@ async function verify() {
       onExit: code => traffic.push(`${Date.now() - start} adapter exit ${code}`)
     })
   });
-  dump = () => console.error(`Dr.Love tests: debug adapter traffic\n${traffic.join('\n')}`);
+  dump = () => console.error(`MS tests: debug adapter traffic\n${traffic.join('\n')}`);
   let session;
   let terminated = false;
   vscode.debug.onDidStartDebugSession(started => {
@@ -205,7 +245,7 @@ async function verify() {
   assert.deepEqual((await ended(2)).states, { [`${prefix}/Adds`]: 'passed' });
   await until(() => terminated, 'The debug session did not end.', 60000);
   vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
-  console.log('Dr.Love tests: Run and Debug Test at Cursor verified (coreclr attach, breakpoint, call stack).');
+  console.log('MS tests: Run and Debug Test at Cursor verified (coreclr attach, breakpoint, call stack).');
 
   // ===== Debug a CTest test: its program starts under the C/C++ debugger with the test's arguments and environment =====
   let program;
@@ -249,7 +289,77 @@ async function verify() {
   assert.equal(exitFailure.location.range.start.line, 5);
   outputOf(failed, 'Native/fails', /failure detail/);
   await until(() => programEnded, 'The C/C++ debug session did not end.', 60000);
-  console.log('Dr.Love tests: Debug Test at Cursor verified for CTest (C/C++ launch, environment, breakpoint, exit codes).');
+  console.log('MS tests: Debug Test at Cursor verified for CTest (C/C++ launch, environment, breakpoint, exit codes).');
+
+  // ===== Debug a C++ test: the C/C++ debugger attaches to the test host and stops in the test =====
+  if (cppTests) {
+    let cppSession;
+    let cppEnded = false;
+    vscode.debug.onDidStartDebugSession(started => {
+      if (started.name === 'Debug Tests — CppTests') cppSession = started;
+    });
+    vscode.debug.onDidTerminateDebugSession(stopped => {
+      if (stopped === cppSession) cppEnded = true;
+    });
+    vscode.debug.addBreakpoints([new vscode.SourceBreakpoint(new vscode.Location(vscode.Uri.file(cppSource), new vscode.Position(11, 0)))]);
+    (await vscode.window.showTextDocument(vscode.Uri.file(cppSource))).selection = new vscode.Selection(9, 0, 9, 0);
+    const index = runs.length;
+    const debuggingCpp = vscode.commands.executeCommand('testing.debugAtCursor');
+    await until(() => cppSession, 'The C++ debug session did not start.');
+    assert.deepEqual([cppSession.type, cppSession.configuration.request, typeof cppSession.configuration.processId], ['cppvsdbg', 'attach', 'number']);
+    const hit = await until(() => stops.find(entry => entry.session === cppSession && entry.reason === 'breakpoint'), 'The breakpoint in CppTests.cpp was not hit.');
+    const [top] = (await cppSession.customRequest('stackTrace', { threadId: hit.threadId, startFrame: 0, levels: 1 })).stackFrames;
+    assert.ok(same(top.source.path, cppSource));
+    assert.equal(top.line, 12);
+    await cppSession.customRequest('continue', { threadId: hit.threadId });
+    await debuggingCpp;
+    assert.deepEqual((await ended(index)).states, { [`${cppPrefix}/Adds`]: 'passed' });
+    await until(() => cppEnded, 'The C++ debug session did not end.', 60000);
+    vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
+    console.log('MS tests: Debug Test at Cursor verified for C++ (cppvsdbg attached to the test host, breakpoint, call stack).');
+  }
+
+  // ===== Run All Tests with Coverage (VS Code 1.88+): Microsoft Code Coverage for the .NET and C++ tests =====
+  if (vscode.FileCoverage) {
+    const index = runs.length;
+    await vscode.commands.executeCommand('testing.coverageAll');
+    const covered = await ended(index);
+    assert.deepEqual(states(covered, 'Tests'), states(all, 'Tests'));
+    assert.deepEqual(states(covered, 'Native'), states(all, 'Native'));
+    assert.deepEqual(states(covered, 'CppTests'), states(all, 'CppTests'));
+    assert.ok(covered.output.some(entry => /^Code coverage report: .*\.cobertura\.xml/.test(entry.text)), 'No coverage report.');
+    assert.ok(covered.output.some(entry => entry.text.startsWith('Code coverage is not collected for CTest tests: the tests of Native run without it.')));
+    // The test assemblies are covered too: the lines of MathTests.cs (and CppTests.cpp); Skipped never ran, the condition
+    // of Slow took one branch.
+    assert.deepEqual(covered.coverage.map(coverage => path.basename(coverage.uri.fsPath)).sort(), cppTests ? ['CppTests.cpp', 'MathTests.cs'] : ['MathTests.cs']);
+    const coverage = covered.coverage.find(entry => same(entry.uri.fsPath, source));
+    assert.ok(coverage.statementCoverage.covered > 0 && coverage.statementCoverage.covered < coverage.statementCoverage.total, JSON.stringify(coverage.statementCoverage));
+    assert.deepEqual([coverage.branchCoverage.covered, coverage.branchCoverage.total], [1, 2]);
+    assert.deepEqual([coverage.declarationCoverage.covered, coverage.declarationCoverage.total], [4, 5]);
+    // Details for the editor: whole-line statements with their branches, and the methods.
+    const token = new vscode.CancellationTokenSource().token;
+    const details = await covered.request.profile.loadDetailedCoverage(covered.run, coverage, token);
+    const statement = (list, line) => list.find(detail => detail instanceof vscode.StatementCoverage && detail.location.start.line === line);
+    assert.equal(statement(details, 20).executed, 0);
+    assert.ok(statement(details, 10).executed > 0);
+    assert.deepEqual(statement(details, 30).branches.map(branch => branch.executed), [true, false]);
+    assert.deepEqual(details.filter(detail => detail instanceof vscode.DeclarationCoverage).map(detail => [detail.name, detail.executed > 0]), [
+      ['MathTests.Adds()', true], ['MathTests.Fails()', true], ['MathTests.Skipped()', false], ['MathTests.Data(int)', true], ['MathTests.Slow()', true]
+    ]);
+    // C++: the native instrumentation of Visual Studio's collector; the failed assertion ended Fails, Ignored never ran.
+    if (cppTests) {
+      const cppCoverage = covered.coverage.find(entry => same(entry.uri.fsPath, cppSource));
+      assert.deepEqual([cppCoverage.statementCoverage.covered, cppCoverage.statementCoverage.total], [9, 12]);
+      assert.deepEqual([cppCoverage.declarationCoverage.covered, cppCoverage.declarationCoverage.total], [3, 4]);
+      const cppDetails = await covered.request.profile.loadDetailedCoverage(covered.run, cppCoverage, token);
+      assert.ok(statement(cppDetails, 11).executed > 0);
+      assert.equal(statement(cppDetails, 18).executed, 0);
+      assert.deepEqual(cppDetails.filter(detail => detail instanceof vscode.DeclarationCoverage).map(detail => [detail.name, detail.executed > 0]), [
+        ['MathTests.Adds', true], ['MathTests.Fails', true], ['MathTests.Ignored', false], ['MathTests.Logs', true]
+      ]);
+    }
+    console.log('MS tests: Run All Tests with Coverage verified (Microsoft Code Coverage for .NET and C++, file and detailed coverage, CTest without coverage).');
+  }
 
   // ===== drlove.testExplorer =====
   const configuration = vscode.workspace.getConfiguration('drlove');

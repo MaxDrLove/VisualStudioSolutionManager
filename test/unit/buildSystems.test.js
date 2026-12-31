@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const bs = require('../../out/core/BuildSystems');
-const { parseBuildLine, CMakeMessages, trackMakeDirectory } = require('../../out/core/BuildOutput');
+const { parseBuildLine, CMakeMessages, trackMakeDirectory, createdPackage } = require('../../out/core/BuildOutput');
 
 const temp = t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drlove-build-'));
@@ -230,7 +230,7 @@ test('Targets: ninja -t targets, executables and native debug configurations', (
   assert.equal(bs.targetProgram({ name: 'app', type: 'executable', artifacts: ['/b/app'] }, 'linux'), '/b/app');
   assert.equal(bs.targetProgram({ name: 'lib', type: 'static-library', artifacts: ['C:\\b\\lib.lib'] }, 'win32'), undefined);
   const msvc = bs.nativeDebugConfiguration('C:\\b\\app.exe', { name: 'app', compiler: 'MSVC' }, 'win32');
-  assert.deepEqual([msvc.type, msvc.request, msvc.program, msvc.cwd, msvc.name], ['cppvsdbg', 'launch', 'C:\\b\\app.exe', path.dirname('C:\\b\\app.exe'), 'Dr.Love: app']);
+  assert.deepEqual([msvc.type, msvc.request, msvc.program, msvc.cwd, msvc.name], ['cppvsdbg', 'launch', 'C:\\b\\app.exe', path.dirname('C:\\b\\app.exe'), 'MS: app']);
   assert.equal(bs.nativeDebugConfiguration('C:\\b\\app.exe', { name: 'app', compiler: 'GNU' }, 'win32').type, 'cppdbg', 'MinGW programs use gdb');
   assert.equal(bs.nativeDebugConfiguration('/b/app', { name: 'app', compiler: 'GNU' }, 'linux').MIMode, 'gdb');
   assert.equal(bs.nativeDebugConfiguration('/b/app', { name: 'app', compiler: 'Clang' }, 'darwin').MIMode, 'lldb');
@@ -289,9 +289,11 @@ test('Build output: GCC/Clang diagnostics, MSVC lines, CMake messages and make d
   const owner = path.join(path.resolve('/w'), 'Makefile');
   assert.deepEqual(parseBuildLine("src/main.c:12:5: error: 'x' undeclared (first use in this function)", owner),
     { file: path.resolve('/w', 'src/main.c'), line: 11, column: 4, severity: 'error', code: '', message: "'x' undeclared (first use in this function)" });
+  // Relative files resolve from the Makefile folder (GCC/Clang) or the folder of the project in brackets (MSVC);
+  // Windows paths (MinGW, MSVC) are absolute on Windows only.
   const clang = parseBuildLine("C:\\w\\a.cpp:3:10: warning: unused variable 'y' [-Wunused-variable]", owner);
   assert.deepEqual([clang.file, clang.line, clang.column, clang.severity, clang.code, clang.message],
-    [path.resolve('C:\\w\\a.cpp'), 2, 9, 'warning', '-Wunused-variable', "unused variable 'y'"]);
+    [path.resolve(path.dirname(owner), 'C:\\w\\a.cpp'), 2, 9, 'warning', '-Wunused-variable', "unused variable 'y'"]);
   const fatal = parseBuildLine('/abs/x.c:7: fatal error: missing.h: No such file or directory', owner);
   assert.deepEqual([fatal.line, fatal.column, fatal.severity, fatal.message], [6, 0, 'error', 'missing.h: No such file or directory']);
   for (const line of ['In file included from /abs/x.c:1:', "x.c: In function 'main':", '/abs/x.c:7:3: note: declared here', 'make: *** [Makefile:3: all] Error 1'])
@@ -320,4 +322,11 @@ test('Build output: GCC/Clang diagnostics, MSVC lines, CMake messages and make d
   assert.ok(trackMakeDirectory(stack, "mingw32-make.exe[2]: Leaving directory 'C:/w/sub'"));
   assert.deepEqual(stack, []);
   assert.ok(!trackMakeDirectory(stack, 'gcc -c main.c'));
+});
+
+test('Pack output: created packages and symbol packages are found, other lines are ignored', () => {
+  assert.equal(createdPackage("  Successfully created package 'C:\\w\\Lib\\bin\\Release\\Lib.1.2.0.nupkg'."), 'C:\\w\\Lib\\bin\\Release\\Lib.1.2.0.nupkg');
+  assert.equal(createdPackage("Successfully created package '/w/bin/Debug/My Lib.1.0.0-beta.snupkg'."), '/w/bin/Debug/My Lib.1.0.0-beta.snupkg');
+  for (const line of ['  Lib -> C:\\w\\Lib\\bin\\Debug\\net8.0\\Lib.dll', "Successfully created package 'C:\\w\\a.zip'.", ''])
+    assert.equal(createdPackage(line), undefined, line);
 });

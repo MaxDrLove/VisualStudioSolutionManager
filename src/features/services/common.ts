@@ -1,5 +1,5 @@
 // Shared plumbing of the services windows: project items and atomic edits through the helper (core/Features/ServiceFeatures.cs),
-// package operations, the "Dr.Love — Services" output channel and tool runs that never log secret values.
+// package operations, the "MS — Services" output channel and tool runs that never log secret values.
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -60,7 +60,7 @@ export function isWeb(sdk: string | null | undefined, evaluation?: Evaluation): 
 let channel: vscode.OutputChannel | undefined;
 
 export function output(): vscode.OutputChannel {
-  return channel ??= vscode.window.createOutputChannel('Dr.Love — Services');
+  return channel ??= vscode.window.createOutputChannel('MS — Services');
 }
 
 export function disposeOutput(): void {

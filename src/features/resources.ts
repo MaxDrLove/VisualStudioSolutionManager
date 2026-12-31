@@ -66,7 +66,7 @@ export function registerResourceFeatures(context: vscode.ExtensionContext, explo
         if (await regenerateSettings(explorer, file, document.getText())) explorer.refresh();
       } else if (extension === '.rc') await saveHeaderWith(document);
     } catch (error) {
-      void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+      void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
     }
   }));
 }

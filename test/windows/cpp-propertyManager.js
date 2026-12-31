@@ -47,7 +47,7 @@ module.exports = async helpers => {
 
     // Add Existing Property Sheet (the file dialog is bypassed with the action's file argument) to Debug only.
     const extra = path.join(directory, 'Extra.props');
-    fs.writeFileSync(extra, skeleton.replace('<PropertyGroup />', '<PropertyGroup>\r\n    <DrLoveSheet>extra</DrLoveSheet>\r\n  </PropertyGroup>'));
+    fs.writeFileSync(extra, skeleton.replace('<PropertyGroup />', '<PropertyGroup>\r\n    <ContosoSheet>extra</ContosoSheet>\r\n  </PropertyGroup>'));
     await manager.invoke('addExisting', { file: extra, configurations: ['Debug|x64'] });
     await manager.idle();
     text = projectText(project);

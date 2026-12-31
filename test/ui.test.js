@@ -5,6 +5,7 @@ const vscode = require('vscode');
 const { DragAndDrop } = require('../out/commands');
 const { configurationTable, evaluateProject, evaluateProperties } = require('../out/core/SolutionParser');
 const { installedTemplatePackages } = require('../out/core/Templates');
+const { visualStudioInstallations } = require('../out/core/BuildSystems');
 
 // ===== Scripted dialogs =====
 // Every quick pick, input box, file dialog and modal confirmation is replaced by a queue of expected steps:
@@ -164,7 +165,7 @@ exports.run = async () => {
   assert.match(read('App', 'App.csproj'), /Lib[\\/]CoreLib\.csproj/);
   await run('rename', await project('CoreLib'), input(/^Rename Project$/, 'Lib.csproj'));
   assert.match(read('App', 'App.csproj'), /Lib[\\/]Lib\.csproj/);
-  console.log('Dr.Love UI: solution folders and items, moving, removing, adding, importing and renaming projects verified.');
+  console.log('MS UI: solution folders and items, moving, removing, adding, importing and renaming projects verified.');
 
   // ===== Configuration manager, dependencies, mapping =====
   // Adds a solution platform (without project platforms) and a configuration (with project configurations),
@@ -209,19 +210,19 @@ exports.run = async () => {
   assert.equal((await info()).projects.find(p => p.name === 'Lib').mapping.configurationName, 'Release');
   await run('mapProject', await project('Lib'), pick(/^Lib — Project configuration to use for Debug \| Any CPU$/, /^Debug \| Any ?CPU$/),
     confirm(/^Map Debug \| Any CPU to Debug \| Any ?CPU for Lib\?$/, 'Save'));
-  console.log('Dr.Love UI: configuration manager, active configuration, dependencies, build order and mapping verified.');
+  console.log('MS UI: configuration manager, active configuration, dependencies, build order and mapping verified.');
 
   // ===== Project and file properties =====
   // Project property pages: a global property, a per-configuration property with suggested values and a
   // custom MSBuild property; then file properties (Copy to Output Directory, Build Action, Depends Upon).
   await run('projectProperties', await project('Lib'),
-    pick(/^Properties — Lib$/, /^Default namespace$/), input(/^Default namespace — All Configurations$/, 'DrLove.CoreLib'),
+    pick(/^Properties — Lib$/, /^Default namespace$/), input(/^Default namespace — All Configurations$/, 'Contoso.CoreLib'),
     pick(/^Properties — Lib$/, /^Optimize code$/), pick(/^Optimize code — All Configurations$/, /^true$/),
-    pick(/^Properties — Lib$/, /^\$\(add\) Other MSBuild property\.\.\.$/), input(/^MSBuild property name$/, 'DrLoveCustom'),
-    input(/^DrLoveCustom — All Configurations$/, 'value'),
+    pick(/^Properties — Lib$/, /^\$\(add\) Other MSBuild property\.\.\.$/), input(/^MSBuild property name$/, 'ContosoCustom'),
+    input(/^ContosoCustom — All Configurations$/, 'value'),
     cancel(/^Properties — Lib$/));
-  const libProperties = await evaluateProperties(solution, file('Lib', 'Lib.csproj'), explorer.settings(solution), ['DrLoveCustom']);
-  assert.deepEqual([libProperties.properties.RootNamespace, libProperties.properties.Optimize, libProperties.properties.DrLoveCustom], ['DrLove.CoreLib', 'true', 'value']);
+  const libProperties = await evaluateProperties(solution, file('Lib', 'Lib.csproj'), explorer.settings(solution), ['ContosoCustom']);
+  assert.deepEqual([libProperties.properties.RootNamespace, libProperties.properties.Optimize, libProperties.properties.ContosoCustom], ['Contoso.CoreLib', 'true', 'value']);
   await run('fileProperties', await at('Lib', 'data.json'),
     pick(/^Properties — data\.json$/, /^Copy to Output Directory: /), pick(/^Copy to Output Directory$/, /^Copy if newer$/),
     pick(/^Properties — data\.json$/, /^Build Action: /), pick(/^Build Action$/, /^Content$/),
@@ -231,14 +232,14 @@ exports.run = async () => {
   assert.deepEqual([data.kind, data.metadata.CopyToOutputDirectory, data.metadata.DependentUpon], ['Content', 'PreserveNewest', 'Class1.cs']);
   // DependentUpon nests the file under its parent in the tree.
   await child(await at('Lib', 'Class1.cs'), 'data.json');
-  console.log('Dr.Love UI: project properties (global and custom) and file properties verified.');
+  console.log('MS UI: project properties (global and custom) and file properties verified.');
 
   // ===== Files and folders =====
   // New items from a built-in template (the generated class uses the new root namespace) and from a dotnet new
   // item template, folders, adding an external file (copied) and a link, renaming, excluding, including a hidden
   // file, deleting, then drag and drop inside a project, between projects and from the OS file explorer.
   await run('newItem', await project('Lib'), pick(/^Add New Item$/, /^Class$/), input(/^Item Name$/, 'Engine'));
-  assert.equal(read('Lib', 'Engine.cs'), 'namespace DrLove.CoreLib;\n\npublic class Engine\n{\n}\n');
+  assert.equal(read('Lib', 'Engine.cs'), 'namespace Contoso.CoreLib;\n\npublic class Engine\n{\n}\n');
   await run('newItem', await project('Lib'), pick(/^Add New Item$/, /^\$\(list-unordered\) dotnet new Templates\.\.\.$/),
     pick(/^dotnet new Item Templates$/, item => item.description === 'interface'), input(/^Item Name$/, 'IService'));
   assert.match(read('Lib', 'IService.cs'), /interface IService/);
@@ -279,7 +280,7 @@ exports.run = async () => {
   await at('App', 'External2.cs');
   await drag([await project('App')], await child(await top('Demo.sln'), 'Sources'));
   await child(await child(await top('Demo.sln'), 'Sources'), 'App');
-  console.log('Dr.Love UI: new item (built-in and dotnet new), folders, add, link, rename, exclude, include, delete and drag and drop verified.');
+  console.log('MS UI: new item (built-in and dotnet new), folders, add, link, rename, exclude, include, delete and drag and drop verified.');
 
   // ===== New projects and references =====
   // A dotnet new class library, then project, shared framework, assembly and (on Windows) COM references:
@@ -304,7 +305,7 @@ exports.run = async () => {
     await run('removeReference', await at('Lib', 'Dependencies', 'COM', 'Microsoft_Scripting_Runtime'), confirm(/^Remove 1 reference\(s\)\?$/, 'Remove'));
   }
   assert.doesNotMatch(read('Lib', 'Lib.csproj'), /FrameworkReference|<Reference |COMReference/);
-  console.log('Dr.Love UI: new dotnet new project, project, framework, assembly and COM references verified.');
+  console.log('MS UI: new dotnet new project, project, framework, assembly and COM references verified.');
 
   // ===== NuGet =====
   // Project manager: browse and install, change version, list updates, audit vulnerabilities, uninstall.
@@ -327,13 +328,13 @@ exports.run = async () => {
     pick(/^Common version for Newtonsoft\.Json$/, /^13\.0\.1$/),
     cancel(/^NuGet for Solution — Demo\.sln$/));
   assert.match(read('Lib', 'Lib.csproj'), /Include="Newtonsoft.Json" Version="13.0.1"/);
-  assert.ok(infos.some(m => /^(\d+ vulnerable package\(s\)\. See the Dr\.Love — Packages output for details\.|No known vulnerabilities\.)$/.test(m)), infos.join(' | '));
+  assert.ok(infos.some(m => /^(\d+ vulnerable package\(s\)\. See the MS — Packages output for details\.|No known vulnerabilities\.)$/.test(m)), infos.join(' | '));
   await run('delete', await at('Lib', 'Dependencies', 'Packages', 'Newtonsoft.Json'), confirm(/^Remove 1 reference\(s\)\?$/, 'Remove'));
   assert.doesNotMatch(read('Lib', 'Lib.csproj'), /Newtonsoft/);
   await run('manageNuGet', await project('Utils'), pick(/^NuGet — Utils$/, /^\$\(package\) Newtonsoft\.Json$/), pick(/^Newtonsoft\.Json$/, /^\$\(trash\) Uninstall$/),
     confirm(/^Uninstall Newtonsoft\.Json\?$/, 'Uninstall'), cancel(/^NuGet — Utils$/));
   assert.doesNotMatch(read('Utils', 'Utils.csproj'), /Newtonsoft/);
-  console.log('Dr.Love UI: NuGet per project (install, version, updates, audit, uninstall) and for the solution (install, consolidation) verified.');
+  console.log('MS UI: NuGet per project (install, version, updates, audit, uninstall) and for the solution (install, consolidation) verified.');
 
   // ===== Templates =====
   // Installs then uninstalls a dotnet new template package (skipped when the machine already has it, so a
@@ -381,7 +382,7 @@ exports.run = async () => {
     await run('delete', await at('Native', 'Kernel'), confirm(/^Remove filter "Kernel"\?$/, 'Remove'));
     await at('Native', 'calc.cpp');
     await run('removeProject', await project('Native'), confirm(/^Remove "Native" from the solution\?$/, 'Remove'));
-    console.log('Dr.Love UI: C++ project, filters, new item, per-configuration C++ properties, exclusion and vcpkg verified.');
+    console.log('MS UI: C++ project, filters, new item, per-configuration C++ properties, exclusion and vcpkg verified.');
   }
 
   // ===== Keyboard dispatch through the tree selection =====
@@ -423,9 +424,11 @@ exports.run = async () => {
   let fake;
   const accept = new vscode.EventEmitter();
   const hide = new vscode.EventEmitter();
+  const changeValue = new vscode.EventEmitter();
+  const trigger = new vscode.EventEmitter();
   window.createQuickPick = () => (fake = {
-    items: [], selectedItems: [], busy: false, onDidAccept: accept.event, onDidHide: hide.event,
-    show() {}, hide() { hide.fire(); }, dispose() {}
+    items: [], selectedItems: [], buttons: [], value: '', busy: false, onDidAccept: accept.event, onDidHide: hide.event,
+    onDidChangeValue: changeValue.event, onDidTriggerButton: trigger.event, show() {}, hide() { hide.fire(); }, dispose() {}
   });
   const searching = vscode.commands.executeCommand('drlove.search');
   await until(() => fake && !fake.busy && fake.items.length, 'search did not finish', 60000);
@@ -437,7 +440,64 @@ exports.run = async () => {
   await searching;
   await until(() => vscode.window.activeTextEditor?.document.uri.fsPath === file('Lib', 'Svc', 'Engine2.cs'), 'result not opened');
   settle('search');
-  console.log('Dr.Love UI: Alt+Enter and F2 shortcuts on the selection and solution search verified.');
+  // Search Within File Contents (title button): lines of the solution files containing the text, case-insensitive;
+  // accepting a line opens the file with the match selected. The mode is remembered for the next search.
+  fake = undefined;
+  const contentSearch = vscode.commands.executeCommand('drlove.search');
+  await until(() => fake && !fake.busy && fake.items.length, 'search did not finish', 60000);
+  assert.equal(fake.title, 'Search Solution Explorer');
+  trigger.fire(fake.buttons[0]);
+  assert.equal(fake.title, 'Search Solution Explorer: File Contents');
+  fake.value = 'writeline("ok")';
+  changeValue.fire(fake.value);
+  await until(() => !fake.busy && fake.items.some(i => i.file === file('Lib', 'Class1.cs')), 'content search did not find Class1.cs', 60000);
+  const line = fake.items.find(i => i.file === file('Lib', 'Class1.cs'));
+  assert.deepEqual([line.label, line.description, line.line, line.column], ['System.Console.WriteLine("OK");', 'Class1.cs:1 · Lib', 1, 15]);
+  fake.selectedItems = [line];
+  accept.fire();
+  await contentSearch;
+  await until(() => vscode.window.activeTextEditor?.document.uri.fsPath === file('Lib', 'Class1.cs') &&
+    vscode.window.activeTextEditor.selection.start.character === 15 && vscode.window.activeTextEditor.selection.end.character === 30, 'line not opened');
+  fake = undefined;
+  const nextSearch = vscode.commands.executeCommand('drlove.search');
+  await until(() => fake, 'search not shown');
+  assert.equal(fake.title, 'Search Solution Explorer: File Contents');
+  trigger.fire(fake.buttons[0]);
+  assert.equal(fake.title, 'Search Solution Explorer');
+  fake.hide();
+  await nextSearch;
+  settle('search within file contents');
+  console.log('MS UI: Alt+Enter and F2 shortcuts on the selection, solution search and file contents search verified.');
+
+  // ===== Open in Visual Studio =====
+  // Windows with a Visual Studio IDE: devenv.exe is not started, child_process.spawn is intercepted for it only.
+  const ides = process.platform === 'win32' ? (await visualStudioInstallations()).filter(vs => vs.devenv) : [];
+  if (ides.length) {
+    const childProcess = require('node:child_process');
+    const spawn = childProcess.spawn;
+    const launched = [];
+    childProcess.spawn = (command, args, options) => {
+      if (!/[\\/]devenv\.exe$/i.test(command)) return spawn(command, args, options);
+      launched.push({ command, args, detached: options.detached });
+      return { once(event, listener) { if (event === 'spawn') setImmediate(listener); return this; }, unref() {} };
+    };
+    const choose = () => ides.length > 1 && pick(/^Open in Visual Studio$/, () => true);
+    try {
+      choose();
+      await run('openInVisualStudio', await top('Demo.sln'));
+      choose();
+      await run('openInVisualStudio', await at('Lib', 'Class1.cs'));
+      choose();
+      await run('openInVisualStudio', await project('Lib'));
+      choose();
+      await run('openSolutionInVisualStudio');
+    } finally {
+      childProcess.spawn = spawn;
+    }
+    assert.deepEqual(launched.map(l => l.args), [[solution], ['/Edit', file('Lib', 'Class1.cs')], [solution], [solution]]);
+    assert.ok(launched.every(l => l.detached && ides.some(vs => vs.devenv === l.command)), JSON.stringify(launched));
+    console.log(`MS UI: Open in Visual Studio verified (${ides.map(vs => vs.name).join(', ')}).`);
+  }
 
   // ===== Startup, launch profiles, builds =====
   // launchSettings.json creation and profile selection, startup projects, batch build, build project only,
@@ -456,13 +516,17 @@ exports.run = async () => {
   await run('restore', await top('Demo.sln'));
   await run('publish', await project('Lib'));
   assert.ok(fs.readdirSync(file('Lib', 'bin'), { recursive: true }).some(p => /publish[\\/]Lib\.dll$/i.test(p)), 'publish output not found');
+  // Pack: dotnet pack on the project; the package path comes from the pack output.
+  await run('pack', await project('Lib'));
+  assert.ok(fs.readdirSync(file('Lib', 'bin'), { recursive: true }).some(p => /(^|[\\/])Lib\.1\.0\.0\.nupkg$/i.test(p)), 'package not created');
+  assert.ok(infos.some(m => m === 'Package created: Lib.1.0.0.nupkg'), infos.join(' | '));
   await run('newProject', await top('Demo.sln'), pick(/^New Project$/, item => /^nunit · /.test(item.description ?? '')),
     pick(/^Language$/, /^C#$/), input(/^Project Name$/, 'Tests'), input(/^Project Location$/));
   await run('test', await project('Tests'));
   const ended = () => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('The program did not exit.')), 60000);
     const subscription = vscode.tasks.onDidEndTaskProcess(event => {
-      if (event.execution.task.source !== 'Dr.Love') return;
+      if (event.execution.task.source !== 'MS') return;
       clearTimeout(timer);
       subscription.dispose();
       resolve(event.exitCode);
@@ -477,7 +541,7 @@ exports.run = async () => {
       confirm(/^Debugging Lib requires the C# \(ms-dotnettools\.csharp\) extension\.$/, 'Start Without Debugging'));
     assert.equal(await exit, 0);
   }
-  console.log('Dr.Love UI: launchSettings, profile, multiple startup, batch build, project only, restore, publish, tests, run and F5 without debugger verified.');
+  console.log('MS UI: launchSettings, profile, multiple startup, batch build, project only, restore, publish, pack, tests, run and F5 without debugger verified.');
 
   // ===== New solutions, migration, filters =====
   // Saves a .slnf filter (projects outside the filter are flagged), migrates the .sln to .slnx, creates a new
@@ -491,7 +555,7 @@ exports.run = async () => {
   await run('newSolution', save(/^Create Solution$/, file('New.slnx')));
   await top('New.slnx');
   await run('openSolution', open(/^Open Solution$/, [file('Demo.sln')]));
-  console.log('Dr.Love UI: .slnf filter, .slnx migration, new solution and open verified.');
+  console.log('MS UI: .slnf filter, .slnx migration, new solution and open verified.');
 };
 
 function findTool() {

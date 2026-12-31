@@ -18,20 +18,28 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Dr.Love version, VS Code version, `dotnet --version`, Visual Studio / Build Tools version (C++ only).
-      placeholder: Dr.Love 0.8.0, VS Code 1.10x, .NET SDK 10.0.100, Visual Studio 2026 18.0
+      description: MS Solution Manager version, VS Code version, `dotnet --version`, Visual Studio / Build Tools version (C++ only).
+      placeholder: MS Solution Manager 0.11.0, VS Code 1.10x, .NET SDK 10.0.100, Visual Studio 2026 18.0
     validations:
       required: true
   - type: dropdown
     id: os
     attributes:
       label: Operating system
+      description: The system where the solution is (the remote machine in a WSL, SSH or Dev Containers window).
       options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: dropdown
+    id: remote
+    attributes:
+      label: VS Code window
+      options: [Local, WSL, SSH, Dev Containers or Codespaces]
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
       label: Output
-      description: Relevant lines from Output › Dr.Love — Build / Dr.Love — Packages, or the error notification text.
+      description: Relevant lines from Output › MS — Build / MS — Packages, or the error notification text.
       render: text

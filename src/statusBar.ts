@@ -12,10 +12,10 @@ export function registerStatusBar(context: vscode.ExtensionContext, explorer: So
     context.subscriptions.push(entry);
     return entry;
   };
-  const configuration = item('configuration', l10n.t('Dr.Love: Solution Configurations'), 60);
-  const start = item('start', l10n.t('Dr.Love: Start Debugging'), 59);
-  const run = item('run', l10n.t('Dr.Love: Start Without Debugging'), 58);
-  const build = item('buildSolution', l10n.t('Dr.Love: Build Solution'), 57);
+  const configuration = item('configuration', l10n.t('MS: Solution Configurations'), 60);
+  const start = item('start', l10n.t('MS: Start Debugging'), 59);
+  const run = item('run', l10n.t('MS: Start Without Debugging'), 58);
+  const build = item('buildSolution', l10n.t('MS: Build Solution'), 57);
   const all = [configuration, start, run, build];
   configuration.command = 'drlove.selectConfiguration';
   run.command = 'drlove.runStartup';

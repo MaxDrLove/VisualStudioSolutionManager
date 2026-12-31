@@ -21,7 +21,7 @@ async function createDemo(root) {
     fs.writeFileSync(file, content.replace(/^\n/, ''));
     return file;
   };
-  write('README.md', '# Aurora\n\nDemo solution for Dr.Love Solution Manager.\n');
+  write('README.md', '# Aurora\n\nDemo solution for MS Solution Manager.\n');
   write('Directory.Build.props', `
 <Project>
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
@@ -200,16 +200,16 @@ public class OrderServiceTests
   return solution;
 }
 
-// A short neutral root (C:\DrLoveDemo) keeps the user profile path out of the captured build output.
+// A short neutral root (C:\SolutionManagerDemo) keeps the user profile path out of the captured build output.
 // An existing non-empty folder is never reused: fall back to a unique temp folder instead.
 function demoWorkspace() {
-  const neutral = path.join(path.parse(os.tmpdir()).root, 'DrLoveDemo');
+  const neutral = path.join(path.parse(os.tmpdir()).root, 'SolutionManagerDemo');
   try {
     if (fs.existsSync(neutral) && fs.readdirSync(neutral).length) throw new Error('in use');
     fs.mkdirSync(neutral, { recursive: true });
     return neutral;
   } catch {
-    return fs.mkdtempSync(path.join(os.tmpdir(), 'DrLove-Demo-'));
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'SolutionManager-Demo-'));
   }
 }
 

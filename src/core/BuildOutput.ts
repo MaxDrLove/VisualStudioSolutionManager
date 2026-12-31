@@ -98,3 +98,9 @@ export function trackMakeDirectory(stack: string[], line: string): boolean {
   else stack.pop();
   return true;
 }
+
+// Package written by NuGet's pack task ("Successfully created package '<path>'."), symbol packages (.snupkg) included.
+// The helper runs dotnet and Visual Studio MSBuild in English (DOTNET_CLI_UI_LANGUAGE, VSLANG), so the text is stable.
+export function createdPackage(line: string): string | undefined {
+  return /Successfully created package '(.+?\.s?nupkg)'/i.exec(line)?.[1];
+}

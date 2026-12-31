@@ -8,7 +8,7 @@ const vscode = require('vscode');
 const { withCppProject, buildProject, projectText } = require('./cpp/fixture');
 
 const read = file => fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
-const problems = file => vscode.languages.getDiagnostics(vscode.Uri.file(file)).filter(d => d.source === 'Dr.Love C++ modules');
+const problems = file => vscode.languages.getDiagnostics(vscode.Uri.file(file)).filter(d => d.source === 'MS C++ modules');
 // <ItemDefinitionGroup> of a configuration.
 const definitions = (xml, configuration) => new RegExp(`<ItemDefinitionGroup Condition="'\\$\\(Configuration\\)\\|\\$\\(Platform\\)'=='${configuration.replace('|', '\\|')}'">([\\s\\S]*?)</ItemDefinitionGroup>`).exec(xml)?.[1] ?? '';
 const itemBody = (xml, include) => new RegExp(`<ClCompile Include="${include.replace(/\./g, '\\.')}"\\s*(?:/>|>([\\s\\S]*?)</ClCompile>)`).exec(xml)?.[1] ?? '';

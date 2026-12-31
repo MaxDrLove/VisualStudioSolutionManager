@@ -51,7 +51,7 @@ const hello = {
   'CMakeLists.txt': 'cmake_minimum_required(VERSION 3.20)\nproject(Hello CXX)\nadd_library(core STATIC core.cpp)\nadd_executable(hello main.cpp)\n' +
     'target_link_libraries(hello PRIVATE core)\nenable_testing()\nadd_test(NAME hello COMMAND hello)\n',
   'core.cpp': 'int answer() { return 42; }\n',
-  'main.cpp': '#include <cstdio>\nint answer();\nint main() { std::printf("Hello from Dr.Love %d\\n", answer()); return 0; }\n'
+  'main.cpp': '#include <cstdio>\nint answer();\nint main() { std::printf("Hello from MS Solution Manager %d\\n", answer()); return 0; }\n'
 };
 
 test('CMake (default generator): configure, File API targets, build, run, CTest, compiler errors, clean', async t => {
@@ -75,7 +75,7 @@ test('CMake (default generator): configure, File API targets, build, run, CTest,
   assert.ok(target.compileGroups.length && target.compileGroups[0].language === 'CXX');
   const program = bs.targetProgram(target);
   assert.ok(program && fs.existsSync(program), `${program} exists`);
-  assert.match(execFileSync(program, { encoding: 'utf8' }), /Hello from Dr\.Love 42/);
+  assert.match(execFileSync(program, { encoding: 'utf8' }), /Hello from MS Solution Manager 42/);
 
   result = await execute(project, 'test');
   assert.equal(result.code, 0, result.log);
@@ -202,7 +202,7 @@ test('CMake + Ninja + MSVC in the Visual Studio developer environment, configura
   assert.equal(list.compilers.CXX.id, 'MSVC');
   assert.equal(list.generator, 'Ninja');
   const program = bs.targetProgram(list.targets.find(entry => entry.name === 'hello'));
-  assert.match(execFileSync(program, { encoding: 'utf8' }), /Hello from Dr\.Love 42/);
+  assert.match(execFileSync(program, { encoding: 'utf8' }), /Hello from MS Solution Manager 42/);
 
   result = await execute(project, 'build', { settings: { ...settings, configuration: 'Debug' } });
   assert.equal(result.code, 0, result.log);

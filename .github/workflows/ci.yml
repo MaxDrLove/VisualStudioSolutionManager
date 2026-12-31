@@ -1,5 +1,6 @@
-# Builds the extension on every push and pull request, checks every context menu / keybinding `when` clause
-# and uploads the packaged .vsix. The MSBuild/C++ end-to-end suites need a full Visual Studio setup and run locally.
+# Builds the extension on Windows, Linux and macOS for every push and pull request: compiles the .NET helper and the
+# TypeScript sources, checks that the generated manifest is up to date, runs the unit, menu and translation tests,
+# and packages the .vsix (Windows). The MSBuild, C++ and VS Code end-to-end suites run in integration.yml.
 name: CI
 
 on:
@@ -8,15 +9,24 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    runs-on: windows-latest
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
+      # Node.js 22: node --test expands the glob of the unit tests.
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - uses: actions/setup-dotnet@v4
@@ -29,13 +39,20 @@ jobs:
       - name: Compile (.NET helper + TypeScript)
         run: npm run compile
 
-      - name: Menu and keybinding tests
-        run: node --test test/menus.test.js
+      - name: Generated manifest is up to date
+        run: |
+          node scripts/generate-manifest.js
+          git diff --exit-code -- package.json package.nls.json
+
+      - name: Unit, menu and translation tests
+        run: node --test test/menus.test.js test/l10n.test.js "test/unit/*.test.js"
 
       - name: Package VSIX
+        if: runner.os == 'Windows'
         run: npx vsce package --out drlove-solution-manager.vsix
 
       - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
         with:
           name: vsix
           path: drlove-solution-manager.vsix

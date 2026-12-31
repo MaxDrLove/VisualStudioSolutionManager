@@ -82,8 +82,9 @@ export async function migrateProject(explorer: SolutionExplorer, solution: strin
 }
 
 /**
- * Manage NuGet Packages on a packages.config project: the dotnet CLI only manages PackageReference items, so Dr.Love
- * proposes the migration first. Resolves to true when the package manager can open (no packages.config, or migrated).
+ * Manage NuGet Packages on a packages.config project: the dotnet CLI only manages PackageReference items, so the
+ * extension proposes the migration first. Resolves to true when the package manager can open (no packages.config, or
+ * migrated).
  */
 export async function offerMigration(explorer: SolutionExplorer, solution: string, project: string): Promise<boolean> {
   const config = packagesConfigFile(project);
@@ -92,7 +93,7 @@ export async function offerMigration(explorer: SolutionExplorer, solution: strin
   const open = l10n.t('Open {0}', path.basename(config));
   const choice = await vscode.window.showWarningMessage(l10n.t('{0} manages its NuGet packages with {1}.', path.basename(project), path.basename(config)), {
     modal: true,
-    detail: l10n.t('Dr.Love manages NuGet packages with the dotnet CLI, which supports PackageReference only. Migrate the project to PackageReference (Visual Studio: Migrate packages.config to PackageReference...) to manage its packages here.')
+    detail: l10n.t('MS Solution Manager manages NuGet packages with the dotnet CLI, which supports PackageReference only. Migrate the project to PackageReference (Visual Studio: Migrate packages.config to PackageReference...) to manage its packages here.')
   }, migrate, open);
   if (choice === open) await vscode.window.showTextDocument(vscode.Uri.file(config));
   return choice === migrate && !!await migrateProject(explorer, solution, project);

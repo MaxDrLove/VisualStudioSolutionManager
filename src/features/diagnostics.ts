@@ -27,7 +27,7 @@ export function registerDiagnosticsFeatures(context: vscode.ExtensionContext, ex
   context.subscriptions.push(compatibilityDiagnostics());
   registerReadonlyEditor(context, explorer, 'drlove.binlog', uri => binaryLogSpec(explorer, uri));
 
-  // The windows open without taking the Dr.Love lock: their own actions take it when they change something.
+  // The windows open without taking the explorer lock: their own actions take it when they change something.
   registerFeature(context, explorer, 'projectLoadDiagnostics', async target => {
     const { solution, project } = needSolution(target);
     await openLoadDiagnostics(explorer, solution, project);

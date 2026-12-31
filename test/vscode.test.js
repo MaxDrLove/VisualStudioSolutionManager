@@ -75,7 +75,7 @@ exports.run = async () => {
   await vscode.commands.executeCommand('drlove.refresh');
   await child(undefined, 'Second.slnx');
   await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-  console.log('Dr.Love: activation, multiple solutions, errors, tree, references, navigation and automatic refresh verified.');
+  console.log('MS: activation, multiple solutions, errors, tree, references, navigation and automatic refresh verified.');
 
   // ===== File nesting, Show All Files, locate, unload/reload, copy/paste, analysis, tools report =====
   // appsettings.Development.json is nested under appsettings.json; files outside the project only appear with
@@ -101,11 +101,11 @@ exports.run = async () => {
   await child(await child(await child(await appNode(), 'src'), 'modèle'), 'A - Copy.cs');
   await vscode.commands.executeCommand('drlove.analyze', await child(undefined, 'Second.slnx'));
   const second = vscode.Uri.joinPath(root, 'Second.slnx');
-  assert.ok(vscode.languages.getDiagnostics(second).some(d => d.source === 'Dr.Love' && /Missing\.csproj/.test(d.message)));
+  assert.ok(vscode.languages.getDiagnostics(second).some(d => d.source === 'MS' && /Missing\.csproj/.test(d.message)));
   await vscode.commands.executeCommand('drlove.showTools', solution);
   assert.match(vscode.window.activeTextEditor.document.getText(), /^# Detected SDKs and Compilers\r?\n[\s\S]*dotnet/i);
   await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
-  console.log('Dr.Love: nesting, all files, locate, unload, copy and paste, analysis and tools report verified.');
+  console.log('MS: nesting, all files, locate, unload, copy and paste, analysis and tools report verified.');
 
   // ===== Per-solution settings =====
   // The active configuration (Release | x64 includes a conditional file) and the startup project survive a
@@ -121,7 +121,7 @@ exports.run = async () => {
   assert.match((await child(refreshedRoot, 'Lib')).description, /^Startup · /);
   assert.ok(!explorer.settings(solution.solution).active);
   assert.equal(explorer.settings(solution.solution).startup.length, 0);
-  console.log('Dr.Love: configuration and startup kept after refresh, isolated per solution.');
+  console.log('MS: configuration and startup kept after refresh, isolated per solution.');
 
   // ===== Build diagnostics and launch =====
   // A compile error is reported in the Problems panel on the right line, then the fixed project is built and
@@ -129,7 +129,7 @@ exports.run = async () => {
   const source = vscode.Uri.joinPath(root, 'Lib', 'Special.cs');
   await vscode.workspace.fs.writeFile(source, Buffer.from('\n#error intentional\n'));
   await vscode.commands.executeCommand('drlove.build', project);
-  const errors = () => vscode.languages.getDiagnostics(source).filter(d => d.source === 'Dr.Love');
+  const errors = () => vscode.languages.getDiagnostics(source).filter(d => d.source === 'MS');
   assert.ok(errors().some(d => d.code === 'CS1029' && d.range.start.line === 1), JSON.stringify(errors()));
   await vscode.workspace.fs.writeFile(source, Buffer.from('class Special {}'));
   const launched = new Promise((resolve, reject) => {
@@ -138,7 +138,7 @@ exports.run = async () => {
       reject(new Error('The startup project did not exit.'));
     }, 30000);
     const subscription = vscode.tasks.onDidEndTaskProcess(event => {
-      if (event.execution.task.source !== 'Dr.Love') return;
+      if (event.execution.task.source !== 'MS') return;
       clearTimeout(timer);
       subscription.dispose();
       resolve(event.exitCode);
@@ -147,5 +147,5 @@ exports.run = async () => {
   await vscode.commands.executeCommand('drlove.runStartup', buildRoot);
   assert.equal(await launched, 0);
   assert.equal(errors().length, 0);
-  console.log('Dr.Love: Release x64, CS1029 diagnostic, fix and executable launch verified.');
+  console.log('MS: Release x64, CS1029 diagnostic, fix and executable launch verified.');
 };

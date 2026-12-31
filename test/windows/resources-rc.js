@@ -336,7 +336,7 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, project,
     await click(editor, 'remove-value-InternalName');
     await click(editor, 'add-value');
     await change(editor, 'value-key', 'Comments');
-    await change(editor, 'value-value', 'Edited by Dr.Love');
+    await change(editor, 'value-value', 'Edited by MS Solution Manager');
     await click(editor, 'value-ok');
     const blocks = () => resource('VERSIONINFO').version.blocks;
     await until(() => blocks()[0].values.some(v => v.key === 'Comments'), 'Comments not added');
@@ -378,7 +378,7 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, project,
     assert.ok(saved.includes('            VALUE "FileVersion", "2.1.0.7"\r\n'), 'FileVersion string follows FILEVERSION');
     assert.ok(saved.includes('            VALUE "FileDescription", "Native resources (designer)"\r\n'));
     assert.ok(saved.includes('            VALUE "CompanyName", "Fabrikam & Co"\r\n'));
-    assert.ok(saved.includes('            VALUE "Comments", "Edited by Dr.Love"\r\n'));
+    assert.ok(saved.includes('            VALUE "Comments", "Edited by MS Solution Manager"\r\n'));
     assert.ok(!saved.includes('InternalName') && !saved.includes('040c04b0'));
     assert.ok(saved.includes('        VALUE "Translation", 0x409, 1200\r\n'));
     const savedHeader = read('NativeRes', 'resource.h');
@@ -429,7 +429,7 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, project,
       const info = JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command',
         `[Console]::OutputEncoding = [Text.Encoding]::UTF8; (Get-Item -LiteralPath '${dll}').VersionInfo | Select-Object FileDescription, CompanyName, FileVersion, Comments, InternalName | ConvertTo-Json`],
       { encoding: 'utf8' }));
-      assert.deepEqual(info, { FileDescription: 'Native resources (designer)', CompanyName: 'Fabrikam & Co', FileVersion: '2.1.0.7', Comments: 'Edited by Dr.Love', InternalName: '' });
+      assert.deepEqual(info, { FileDescription: 'Native resources (designer)', CompanyName: 'Fabrikam & Co', FileVersion: '2.1.0.7', Comments: 'Edited by MS Solution Manager', InternalName: '' });
     }
     console.log('windows: resources-rc (designer, string table, version info, encoding, Resource View, build) verified');
   } finally {

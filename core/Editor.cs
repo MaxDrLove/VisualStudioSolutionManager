@@ -924,7 +924,7 @@ static partial class Editor
                 if (!Directory.Exists(directory)) throw new DirectoryNotFoundException(L.T("The folder \"{0}\" was not found.", directory));
                 var to = Path.Combine(Path.GetDirectoryName(directory)!, request.Name!);
                 if (solution.Model.SolutionProjects.Any(p => ProjectXml.Under(solution.FullPath(p), directory, directory) != null))
-                    throw new InvalidOperationException(L.T("This folder contains a project of the solution. Rename it outside Dr.Love."));
+                    throw new InvalidOperationException(L.T("This folder contains a project of the solution. Rename it outside MS Solution Manager."));
                 await Repath(solution, changes, full => ProjectXml.Under(full, directory, to), false, Path.GetFileName(directory));
                 if (solution.RenameItem(directory, to)) await solution.Save(changes);
                 changes.Move(directory, to);

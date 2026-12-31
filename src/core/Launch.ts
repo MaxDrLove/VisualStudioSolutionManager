@@ -106,7 +106,7 @@ export interface DebugConfiguration {
 // VS Code debug configuration equivalent to F5 in Visual Studio: cppvsdbg (Windows) or cppdbg for C++, coreclr for .NET.
 export function debugConfiguration(project: string, evaluation: Evaluation, profile?: LaunchProfile, platform = process.platform): DebugConfiguration {
   const plan = launchPlan(project, evaluation, profile);
-  const name = `Dr.Love: ${path.basename(project, path.extname(project))}`;
+  const name = `MS: ${path.basename(project, path.extname(project))}`;
   if (evaluation.language === 'cpp') {
     return platform === 'win32'
       ? {

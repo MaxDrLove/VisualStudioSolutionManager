@@ -1,4 +1,4 @@
-// C/C++ IntelliSense with the C/C++ extension (ms-vscode.cpptools), Dr.Love being its configuration provider:
+// C/C++ IntelliSense with the C/C++ extension (ms-vscode.cpptools), MS Solution Manager being its configuration provider:
 // - a Visual C++ project: include folder, define and C++20 standard evaluated by MSBuild for Debug|x64, cl.exe and the
 //   Windows SDK of the toolset; a header of the project folder gets the project configuration;
 // - a CMake project after Configure: include folder, define and standard of its target (File API compile group).
@@ -36,7 +36,7 @@ exports.run = async () => {
   const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
   const file = (...parts) => path.join(root, ...parts);
   if (process.platform !== 'win32' || !(await visualStudioInstallations()).some(vs => vs.vcvars)) {
-    console.log('Dr.Love IntelliSense: the Visual Studio C++ tools are not installed, suite skipped.');
+    console.log('MS IntelliSense: the Visual Studio C++ tools are not installed, suite skipped.');
     return;
   }
 
@@ -73,11 +73,11 @@ exports.run = async () => {
   assert.ok(!await intelliSense.canProvideConfiguration(vscode.Uri.file(file('App', 'Program.cs'))));
   let messages = await cppDiagnostics(main, ['drlove-msbuild-define', 'drlove-msbuild-include']);
   assert.ok(!messages.some(message => unexpected.test(message)), messages.join(' | '));
-  console.log('Dr.Love IntelliSense: Visual C++ configuration (MSBuild evaluation) provided and used by the C/C++ extension.');
+  console.log('MS IntelliSense: Visual C++ configuration (MSBuild evaluation) provided and used by the C/C++ extension.');
 
   // ===== CMake project (File API) =====
   if (!(await discoverTools()).cmake) {
-    console.log('Dr.Love IntelliSense: CMake is not installed, CMake part skipped.');
+    console.log('MS IntelliSense: CMake is not installed, CMake part skipped.');
     return;
   }
   const node = (await folderProjects.getChildren()).find(child => child.label === 'Cm');
@@ -94,6 +94,6 @@ exports.run = async () => {
   messages = await cppDiagnostics(cmake, ['drlove-cmake-define', 'drlove-cmake-include']);
   assert.ok(!messages.some(message => unexpected.test(message)), messages.join(' | '));
   assert.deepEqual(errors, []);
-  console.log('Dr.Love IntelliSense: CMake configuration (File API) provided and used by the C/C++ extension.');
+  console.log('MS IntelliSense: CMake configuration (File API) provided and used by the C/C++ extension.');
   await vscode.commands.executeCommand('workbench.action.closeAllEditors');
 };

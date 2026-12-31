@@ -10,8 +10,9 @@ const path = require('node:path');
 const test = require('node:test');
 const { writeTestProject } = require('./fixture');
 const { VsTestSession, runSettings, sdkTestPlatform, stackFrames, testTree } = require('../out/core/VsTest');
+const { coverageRunSettings, parseCobertura } = require('../out/core/Coverage');
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'Dr.Love vstest-'));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'MS.Solution vstest-'));
 const file = (...parts) => path.join(root, ...parts);
 const write = (name, content) => {
   fs.mkdirSync(path.dirname(file(name)), { recursive: true });
@@ -28,7 +29,17 @@ test.before(async () => {
   execFileSync('dotnet', ['build', project, '-nologo', '-v:q'], { cwd: root, encoding: 'utf8', windowsHide: true });
   platform = await sdkTestPlatform(root);
 });
-test.after(() => fs.rmSync(root, { recursive: true, force: true }));
+// vstest.console and its data collector (working folder in `root`) can still be exiting: retried for 10 s.
+test.after(async () => {
+  for (let attempt = 1; ; attempt++)
+    try {
+      fs.rmSync(root, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (attempt === 20) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+});
 
 async function open(t, env) {
   const logs = [];
@@ -92,6 +103,32 @@ test('run whole assemblies', async t => {
   const summary = await session.run({ sources: [assembly], runSettings: settings, onResults: list => results.push(...list) });
   assert.deepEqual(summary, { canceled: false, aborted: false, executed: 6, error: undefined });
   assert.deepEqual(outcomes(results), { Adds: 'passed', Fails: 'failed', Skipped: 'skipped', 'Data (1)': 'passed', 'Data (2)': 'passed', Slow: 'passed' });
+});
+
+test('code coverage: Microsoft Code Coverage (from Microsoft.NET.Test.Sdk) reports the lines, branches and methods that ran', async t => {
+  const folder = execFileSync('dotnet', ['msbuild', project, '-getProperty:TraceDataCollectorDirectoryPath', '-nologo'], { cwd: root, encoding: 'utf8', windowsHide: true }).trim();
+  assert.ok(fs.existsSync(path.join(folder, 'Microsoft.VisualStudio.TraceDataCollector.dll')), folder);
+  const { session } = await open(t);
+  const summary = await session.run({ sources: [assembly], runSettings: coverageRunSettings(settings, { microsoft: folder }) });
+  assert.equal(summary.executed, 6);
+  assert.equal(summary.attachments?.length, 1, JSON.stringify(summary));
+  assert.match(summary.attachments[0], /\.cobertura\.xml$/);
+  assert.ok(same(path.dirname(path.dirname(summary.attachments[0])), file('TestResults')), summary.attachments[0]);
+  const files = parseCobertura(fs.readFileSync(summary.attachments[0], 'utf8'));
+  assert.deepEqual(files.map(entry => path.basename(entry.file)), ['MathTests.cs']);
+  const [math] = files;
+  assert.ok(same(math.file, source), math.file);
+  const line = number => math.lines.find(entry => entry.line === number);
+  // Adds ran, Skipped never did, Fails stopped at its failed assertion, Data ran (Microsoft Code Coverage counts 1 for
+  // any number of runs); in Slow, DRLOVE_SLOW is not set: one of the two branches of its condition ran.
+  assert.ok(line(11).hits > 0);
+  assert.deepEqual([line(17).hits > 0, line(18).hits], [true, 0]);
+  assert.equal(line(21).hits, 0);
+  assert.equal(line(26).hits, 1);
+  assert.deepEqual(line(31).branches, { covered: 1, total: 2 });
+  assert.deepEqual(math.methods.map(method => [method.name, method.hits > 0]), [
+    ['MathTests.Adds()', true], ['MathTests.Fails()', true], ['MathTests.Skipped()', false], ['MathTests.Data(int)', true], ['MathTests.Slow()', true]
+  ]);
 });
 
 test('cancellation: a test that ignores it is aborted, and the session runs tests again', async t => {

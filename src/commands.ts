@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { run as runCli } from './core/Cli';
+import { findInFiles } from './core/ContentSearch';
 import { removePackage, removePort } from './core/Packages';
 import { createCppProject, createSolution, Edit, evaluateProject, projectChoices } from './core/SolutionParser';
 import { builtinItems, createFromTemplate, defaultItemName, identifier, listTemplates, namespaceFor, snapshot, Template } from './core/Templates';
@@ -146,7 +147,7 @@ export class DragAndDrop implements vscode.TreeDragAndDropController<SolutionNod
   async handleDrop(target: SolutionNode | undefined, data: vscode.DataTransfer): Promise<void> {
     if (!target) return;
     if (this.explorer.busy) {
-      void vscode.window.showWarningMessage(l10n.t('A Dr.Love operation is already running.'));
+      void vscode.window.showWarningMessage(l10n.t('MS Solution Manager is already running an operation.'));
       return;
     }
     this.explorer.busy = true;
@@ -168,7 +169,7 @@ export class DragAndDrop implements vscode.TreeDragAndDropController<SolutionNod
         .map(line => vscode.Uri.parse(line)).filter(uri => uri.scheme === 'file').map(uri => uri.fsPath).filter(file => fs.existsSync(file));
       if (paths.length) await addExisting(this.explorer, target, paths);
     } catch (error) {
-      void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+      void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
     } finally {
       this.explorer.busy = false;
     }
@@ -364,7 +365,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const cppKinds = [
       { label: l10n.t('C++ Console App'), kind: 'console' }, { label: l10n.t('C++ Windows Desktop Application'), kind: 'windows' },
       { label: l10n.t('C++ Dynamic-Link Library (DLL)'), kind: 'dll' }, { label: l10n.t('C++ Static Library'), kind: 'static' },
-      { label: l10n.t('C++ Empty Project'), kind: 'empty' }
+      { label: l10n.t('C++ Native Unit Test Project'), kind: 'test' }, { label: l10n.t('C++ Empty Project'), kind: 'empty' }
     ];
     const templates = await pickTemplate('project', solutionDirectory);
     type Choice = vscode.QuickPickItem & { template?: Template; cpp?: string; shared?: boolean };
@@ -803,25 +804,76 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
 
   // Search Solution Explorer: the list fills progressively (solution items, then each project followed by its files once
   // evaluated; unloaded projects and projects outside the workspace are not scanned) and scanning stops once the picker closes.
+  // "Search Within File Contents" (title button, remembered per workspace) lists the lines of those files containing the
+  // typed text instead; accepting a line opens the file at that line.
   r('search', async () => {
-    type Item = vscode.QuickPickItem & { file: string };
+    type Item = vscode.QuickPickItem & { file: string; line?: number; column?: number; length?: number };
     const quickPick = vscode.window.createQuickPick<Item>();
-    quickPick.title = l10n.t('Search Solution Explorer');
-    quickPick.placeholder = l10n.t('File, project, or solution item name');
     quickPick.matchOnDescription = true;
     quickPick.busy = true;
     const items: Item[] = [];
+    let gathering = true;
+    let contents = context.workspaceState.get<boolean>('drlove.searchContents', false);
+    let generation = 0;
     const closed = new Promise<void>(resolve => quickPick.onDidHide(() => resolve()));
     let hidden = false;
     quickPick.onDidHide(() => { hidden = true; });
+    // Content mode: searches the files listed so far, again once the list is complete or the text changes.
+    const searchContents = async () => {
+      const current = ++generation;
+      const text = quickPick.value;
+      if (text.trim().length < 2) {
+        quickPick.items = [];
+        quickPick.busy = gathering;
+        return;
+      }
+      quickPick.busy = true;
+      const files = [...new Set(items.filter(item => !/\.(sln|slnx|slnf)$/i.test(item.file)).map(item => item.file))];
+      const matches = await findInFiles(files, text, { cancelled: () => hidden || current !== generation });
+      if (hidden || current !== generation) return;
+      const owners = new Map(items.map(item => [item.file, item.description]));
+      quickPick.items = matches.map(match => ({
+        label: match.text.trim().slice(0, 200) || path.basename(match.file),
+        description: `${path.basename(match.file)}:${match.line}${owners.get(match.file) ? ` · ${owners.get(match.file)}` : ''}`,
+        alwaysShow: true, file: match.file, line: match.line, column: match.column, length: text.length
+      }));
+      quickPick.busy = gathering;
+    };
+    const update = () => {
+      quickPick.title = contents ? l10n.t('Search Solution Explorer: File Contents') : l10n.t('Search Solution Explorer');
+      quickPick.placeholder = contents ? l10n.t('Text to find in the files of the solution') : l10n.t('File, project, or solution item name');
+      quickPick.buttons = [contents ? { iconPath: new vscode.ThemeIcon('list-flat'), tooltip: l10n.t('Search File Names') }
+        : { iconPath: new vscode.ThemeIcon('file-text'), tooltip: l10n.t('Search Within File Contents') }];
+      if (contents) void searchContents();
+      else {
+        generation++;
+        quickPick.items = items;
+        quickPick.busy = gathering;
+      }
+    };
+    quickPick.onDidTriggerButton(() => {
+      contents = !contents;
+      void context.workspaceState.update('drlove.searchContents', contents);
+      update();
+    });
+    let timer: NodeJS.Timeout | undefined;
+    quickPick.onDidChangeValue(() => {
+      if (!contents) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => void searchContents(), 250);
+    });
     quickPick.onDidAccept(async () => {
       const choice = quickPick.selectedItems[0];
       quickPick.hide();
       if (!choice) return;
-      if (fs.existsSync(choice.file) && fs.statSync(choice.file).isFile() && !/\.(sln|slnx|slnf)$/i.test(choice.file) && !projectPattern.test(choice.file))
+      if (choice.line !== undefined) {
+        const start = new vscode.Position(choice.line - 1, choice.column ?? 0);
+        await vscode.window.showTextDocument(vscode.Uri.file(choice.file), { selection: new vscode.Range(start, start.translate(0, choice.length ?? 0)) });
+      } else if (fs.existsSync(choice.file) && fs.statSync(choice.file).isFile() && !/\.(sln|slnx|slnf)$/i.test(choice.file) && !projectPattern.test(choice.file))
         await vscode.window.showTextDocument(vscode.Uri.file(choice.file), { preview: true });
       await explorer.reveal(choice.file, true);
     });
+    update();
     quickPick.show();
     for (const solution of await explorer.solutions()) {
       const info = await explorer.info(solution).catch(() => undefined);
@@ -840,12 +892,14 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
           const folder = path.posix.dirname(item.logicalPath);
           items.push({ label: path.posix.basename(item.logicalPath), description: `${project.name}${folder === '.' ? '' : ` · ${folder}`}`, file: item.path });
         }
-        quickPick.items = items;
+        if (!contents) quickPick.items = items;
       }
     }
-    quickPick.items = items;
-    quickPick.busy = false;
+    gathering = false;
+    update();
     await closed;
+    clearTimeout(timer);
+    quickPick.dispose();
   }, false);
 
   // ===== Dispatchers for F2 and Delete =====
@@ -898,7 +952,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   }, false);
   r('paste', async node => {
     const target = need(node);
-    if (!clipboard?.nodes.length) throw new Error(l10n.t('The Dr.Love clipboard is empty.'));
+    if (!clipboard?.nodes.length) throw new Error(l10n.t('The Solution Explorer clipboard is empty.'));
     const { mode, nodes } = clipboard;
     await moveOrCopy(explorer, nodes, target, mode === 'cut' ? 'move' : 'copy');
     if (mode === 'cut') {

@@ -11,6 +11,7 @@ import { registerResourceFeatures } from './resources';
 import { registerServiceFeatures } from './services';
 import { registerAnalysisFeatures } from './analysis';
 import { registerDiagnosticsFeatures } from './diagnostics';
+import { registerIntegrationFeatures } from './integration';
 
 export function registerFeatures(context: vscode.ExtensionContext, explorer: SolutionExplorer, view: vscode.TreeView<SolutionNode>): void {
   registerSolutionFeatures(context, explorer, view);
@@ -20,4 +21,5 @@ export function registerFeatures(context: vscode.ExtensionContext, explorer: Sol
   registerServiceFeatures(context, explorer, view);
   registerAnalysisFeatures(context, explorer, view);
   registerDiagnosticsFeatures(context, explorer, view);
+  registerIntegrationFeatures(context, explorer, view);
 }

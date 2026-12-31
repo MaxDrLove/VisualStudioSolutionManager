@@ -9,8 +9,10 @@ static class Templates
         ("Resource Files", "rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms")
     ];
 
-    // Creates a C++ project like the Visual Studio templates (kind: console, windows, dll, static or empty) for the
+    // Creates a C++ project like the Visual Studio templates (kind: console, windows, dll, static, test or empty) for the
     // requested platforms (default: all installed) and toolset (default: newest), with Debug and Release configurations.
+    // "test" is the Native Unit Test Project: a DLL of CppUnitTest tests, with the include and library folders of the
+    // Microsoft C++ unit test framework that Visual Studio installs with its C++ workload.
     // The .vcxproj, its .filters file and the starter sources are written in a single transaction.
     public static async Task<object> CreateCppProject(Request request)
     {
@@ -34,8 +36,11 @@ static class Templates
             "windows" => ("Application", "Windows", "_WINDOWS"),
             "dll" => ("DynamicLibrary", "Windows", $"_WINDOWS;_USRDLL;{Identifier(name).ToUpperInvariant()}_EXPORTS"),
             "static" => ("StaticLibrary", "", "_LIB"),
+            "test" => ("DynamicLibrary", "Windows", ""),
             _ => throw new ArgumentException(L.T("The C++ project type is not recognized."))
         };
+        var test = kind == "test";
+        var identifier = Identifier(name);
         var files = kind switch
         {
             "console" => new Dictionary<string, string>
@@ -56,6 +61,12 @@ static class Templates
                 [$"{name}.h"] = "#pragma once\r\n\r\nint add(int left, int right);\r\n",
                 [$"{name}.cpp"] = $"#include \"{name}.h\"\r\n\r\nint add(int left, int right)\r\n{{\r\n    return left + right;\r\n}}\r\n"
             },
+            "test" => new()
+            {
+                [$"{name}.cpp"] = "#include \"CppUnitTest.h\"\r\n\r\nusing namespace Microsoft::VisualStudio::CppUnitTestFramework;\r\n\r\n" +
+                    $"namespace {identifier}\r\n{{\r\n    TEST_CLASS({identifier})\r\n    {{\r\n    public:\r\n\r\n" +
+                    "        TEST_METHOD(TestMethod1)\r\n        {\r\n        }\r\n    };\r\n}\r\n"
+            },
             _ => new Dictionary<string, string>()
         };
         var configurations = new[] { "Debug", "Release" }.SelectMany(c => platforms.Select(p => (Configuration: c, Platform: p))).ToList();
@@ -69,7 +80,8 @@ static class Templates
                 $"      <Platform>{c.Platform}</Platform>\r\n    </ProjectConfiguration>\r\n");
         xml.Append("  </ItemGroup>\r\n  <PropertyGroup Label=\"Globals\">\r\n    <VCProjectVersion>17.0</VCProjectVersion>\r\n");
         xml.Append($"    <Keyword>Win32Proj</Keyword>\r\n    <ProjectGuid>{Guid.NewGuid().ToString("B").ToUpperInvariant()}</ProjectGuid>\r\n");
-        xml.Append($"    <RootNamespace>{Identifier(name)}</RootNamespace>\r\n    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>\r\n");
+        xml.Append($"    <RootNamespace>{identifier}</RootNamespace>\r\n    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>\r\n");
+        if (test) xml.Append("    <ProjectSubType>NativeUnitTestProject</ProjectSubType>\r\n");
         xml.Append("  </PropertyGroup>\r\n  <Import Project=\"$(VCTargetsPath)\\Microsoft.Cpp.Default.props\" />\r\n");
         foreach (var c in configurations)
         {
@@ -94,11 +106,15 @@ static class Templates
             xml.Append($"  <ItemDefinitionGroup Condition=\"{Condition(c)}\">\r\n    <ClCompile>\r\n      <WarningLevel>Level3</WarningLevel>\r\n");
             if (!debug) xml.Append("      <FunctionLevelLinking>true</FunctionLevelLinking>\r\n      <IntrinsicFunctions>true</IntrinsicFunctions>\r\n");
             xml.Append("      <SDLCheck>true</SDLCheck>\r\n");
-            xml.Append($"      <PreprocessorDefinitions>{win32}{(debug ? "_DEBUG" : "NDEBUG")};{defines};%(PreprocessorDefinitions)</PreprocessorDefinitions>\r\n");
+            xml.Append($"      <PreprocessorDefinitions>{win32}{(debug ? "_DEBUG" : "NDEBUG")};{(defines.Length > 0 ? defines + ";" : "")}%(PreprocessorDefinitions)</PreprocessorDefinitions>\r\n");
+            if (test)
+                xml.Append("      <AdditionalIncludeDirectories>$(VCInstallDir)Auxiliary\\VS\\UnitTest\\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>\r\n" +
+                    "      <UseFullPaths>true</UseFullPaths>\r\n");
             xml.Append("      <ConformanceMode>true</ConformanceMode>\r\n      <LanguageStandard>stdcpp20</LanguageStandard>\r\n    </ClCompile>\r\n");
             if (subsystem.Length > 0)
             {
                 xml.Append($"    <Link>\r\n      <SubSystem>{subsystem}</SubSystem>\r\n");
+                if (test) xml.Append("      <AdditionalLibraryDirectories>$(VCInstallDir)Auxiliary\\VS\\UnitTest\\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>\r\n");
                 if (!debug) xml.Append("      <EnableCOMDATFolding>true</EnableCOMDATFolding>\r\n      <OptimizeReferences>true</OptimizeReferences>\r\n");
                 xml.Append("      <GenerateDebugInformation>true</GenerateDebugInformation>\r\n    </Link>\r\n");
             }

@@ -32,7 +32,7 @@ module.exports = async ({ assert, vscode, file, open, click, change, solutionNod
     assert.ok(window.state.counts.error >= 1);
 
     // Problems panel: the finding is reported on App.csproj line 5.
-    const problems = vscode.languages.getDiagnostics(vscode.Uri.file(app)).filter(d => d.source === 'Dr.Love');
+    const problems = vscode.languages.getDiagnostics(vscode.Uri.file(app)).filter(d => d.source === 'MS');
     assert.ok(problems.some(d => d.code === 'NU1201' && d.range.start.line === 4 && d.severity === vscode.DiagnosticSeverity.Error),
       JSON.stringify(problems.map(d => [d.code, d.range.start.line])));
 
@@ -59,7 +59,7 @@ module.exports = async ({ assert, vscode, file, open, click, change, solutionNod
     assert.ok(updated.includes(`<TargetFrameworks>${framework};net8.0</TargetFrameworks>`), updated);
     assert.ok(!/<TargetFramework>/.test(updated), 'single TargetFramework replaced');
     assert.equal(incompatible(), -1, JSON.stringify(window.state.findings.map(f => [f.code, f.projectName, f.reference])));
-    assert.ok(!vscode.languages.getDiagnostics(vscode.Uri.file(app)).some(d => d.source === 'Dr.Love' && d.code === 'NU1201'), 'Problems entry removed');
+    assert.ok(!vscode.languages.getDiagnostics(vscode.Uri.file(app)).some(d => d.source === 'MS' && d.code === 'NU1201'), 'Problems entry removed');
 
     // Restore the fixture's Lib.csproj; the check reports NU1201 again.
     fs.writeFileSync(lib, original);

@@ -19,12 +19,12 @@ export function register(context: vscode.ExtensionContext, explorer: SolutionExp
     const nodes = Array.isArray(all) && all.every(n => n instanceof SolutionNode) && all.length ? all as SolutionNode[]
       : arg === undefined ? [...selected] : node ? [node] : [];
     if (node?.solution) explorer.current = node.solution;
-    if (exclusive && explorer.busy) return vscode.window.showWarningMessage(l10n.t('A Dr.Love operation is already running.'));
+    if (exclusive && explorer.busy) return vscode.window.showWarningMessage(l10n.t('MS Solution Manager is already running an operation.'));
     if (exclusive) explorer.busy = true;
     try {
       return await handler(node, nodes);
     } catch (error) {
-      void vscode.window.showErrorMessage(`Dr.Love: ${errorText(error)}`);
+      void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);
     } finally {
       if (exclusive) explorer.busy = false;
     }
@@ -33,7 +33,7 @@ export function register(context: vscode.ExtensionContext, explorer: SolutionExp
 
 // Returns the target node, or throws when the command was invoked without a node of one of the expected kinds.
 export function need(node: SolutionNode | undefined, ...kinds: string[]): SolutionNode {
-  if (!node || kinds.length && !kinds.includes(node.kind)) throw new Error(l10n.t('Use the Dr.Love Solutions context menu.'));
+  if (!node || kinds.length && !kinds.includes(node.kind)) throw new Error(l10n.t('Use the Solution Explorer context menu.'));
   return node;
 }
 

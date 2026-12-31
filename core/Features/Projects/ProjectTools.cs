@@ -6,7 +6,7 @@ using Microsoft.VisualStudio.SolutionPersistence.Model;
 // Helpers shared by the windows of the "projects" feature area.
 static class ProjectTools
 {
-    // The helper runs on the dotnet host (dotnet DrLove.dll): its folder is the .NET installation (sdk, packs...).
+    // The helper runs on the dotnet host (dotnet SolutionManager.dll): its folder is the .NET installation (sdk, packs...).
     public static string DotnetRoot()
     {
         var host = Environment.ProcessPath;

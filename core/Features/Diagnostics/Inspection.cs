@@ -12,7 +12,7 @@ namespace DrLoveDiagnostics;
 
 // One project evaluation seen by the diagnostics windows: load status, evaluation time, import chain (including the
 // imports skipped by their condition), evaluation errors and warnings, and on request every property, item, item
-// definition and target. .NET projects are evaluated in-process (the engine Dr.Love uses); C++ projects, and legacy
+// definition and target. .NET projects are evaluated in-process (the engine the extension uses); C++ projects, and legacy
 // projects the .NET SDK cannot load, with Visual Studio MSBuild through a binary log of the evaluation.
 record ImportEntry(int Id, int Parent, string? File, string Project, string? Importer, int Line, int Column, string? Condition,
     string Status, string? Message, bool Implicit, string? Sdk, string? SdkVersion);

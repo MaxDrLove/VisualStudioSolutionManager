@@ -1,6 +1,7 @@
 // Solution Explorer views, like Visual Studio's "New Solution Explorer View": up to three additional trees in the
-// Dr.Love container, each scoped to a solution, solution folder, project or folder, with its own Show All Files state.
-// They share the model, commands, context menus and drag and drop with the main tree, and are reopened with the workspace.
+// Solution Explorer container, each scoped to a solution, solution folder, project or folder, with its own Show All
+// Files state. They share the model, commands, context menus and drag and drop with the main tree, and are reopened
+// with the workspace.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { freeSlot, viewCount, ViewScope } from '../../core/SolutionTools';

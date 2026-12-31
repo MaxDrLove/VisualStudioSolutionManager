@@ -50,12 +50,16 @@ static class InProc
     // Typed as object so that this class can be loaded before Microsoft.Build is registered by Locator.
     static object? collection;
     static volatile bool stale;
-    // Timestamp and size of every evaluated project and import, to detect files changed outside Dr.Love.
+    // Timestamp and size of every evaluated project and import, to detect files changed outside the extension.
     static readonly Dictionary<string, (DateTime, long)> stamps = new(Solution.Paths);
     // ProjectCollection is not thread-safe: evaluations run one at a time.
     static readonly SemaphoreSlim gate = new(1, 1);
 
-    // Called after Dr.Love writes files so that the next evaluation reloads them from disk.
+    // File times can be as coarse as 2 seconds (FAT): a file whose time is not older than this before an evaluation
+    // started may have been written while the evaluation read it.
+    static readonly TimeSpan Granularity = TimeSpan.FromSeconds(2);
+
+    // Called after the extension writes files so that the next evaluation reloads them from disk.
     public static void Invalidate() => stale = true;
 
     static (DateTime, long) Stamp(string file)
@@ -78,6 +82,7 @@ static class InProc
         IEnumerable<string> properties, IEnumerable<string> items, IEnumerable<string> metadata)
     {
         var projects = (Microsoft.Build.Evaluation.ProjectCollection)(collection ??= new Microsoft.Build.Evaluation.ProjectCollection());
+        var started = DateTime.UtcNow;
         // The XML cache is not refreshed from disk automatically: drop it after our own writes or when a tracked file changed.
         if (stale || stamps.Any(entry => Stamp(entry.Key) != entry.Value))
         {
@@ -86,11 +91,10 @@ static class InProc
             stamps.Clear();
         }
         var project = new Microsoft.Build.Evaluation.Project(file, globals, null, projects);
+        var xml = new List<Microsoft.Build.Construction.ProjectRootElement> { project.Xml };
         try
         {
-            stamps[file] = Stamp(file);
-            foreach (var import in project.Imports)
-                stamps[import.ImportedProject.FullPath] = Stamp(import.ImportedProject.FullPath);
+            xml.AddRange(project.Imports.Select(import => import.ImportedProject));
             var result = new RawEvaluation();
             foreach (var name in properties) result.Properties[name] = project.GetPropertyValue(name);
             foreach (var type in items)
@@ -107,6 +111,17 @@ static class InProc
             }
             return result;
         }
-        finally { projects.UnloadProject(project); }
+        finally
+        {
+            projects.UnloadProject(project);
+            foreach (var element in xml)
+            {
+                var stamp = Stamp(element.FullPath);
+                stamps[element.FullPath] = stamp;
+                // A file written during the evaluation may have been read before the write, and its new stamp would hide
+                // the change: its XML is dropped from the cache so that the next evaluation reads it again.
+                if (stamp.Item1 >= started - Granularity) projects.UnloadProject(element);
+            }
+        }
     }
 }

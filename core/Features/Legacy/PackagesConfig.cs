@@ -296,7 +296,7 @@ static class PackagesConfig
         var reason = Evaluation.LanguageOf(project) switch
         {
             "cs" or "vb" or "fs" => null,
-            "cpp" => L.T("NuGet does not support PackageReference in C++ projects: like Visual Studio, Dr.Love does not migrate them."),
+            "cpp" => L.T("NuGet does not support PackageReference in C++ projects: like Visual Studio, MS Solution Manager does not migrate them."),
             _ => L.T("Only C#, Visual Basic and F# projects can be migrated to PackageReference.")
         };
         if (text.Contains(AspNetProjectType, Ignore))

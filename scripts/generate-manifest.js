@@ -26,7 +26,8 @@ const flag = f => `viewItem =~ /\\b(${f})\\b/`;          // any later word: node
 const not = f => `viewItem =~ /^(?!.*\\b(${f})\\b)/`;    // flag absent
 const and = (...parts) => [V, ...parts].join(' && ');
 
-// ---- Commands: [id, title, codicon?, visible in the Command Palette?] ----------------------------------------------
+// ---- Commands: [id, title, codicon?, Command Palette: true (always), false/undefined (hidden) or a when clause, extra
+// command properties such as { toggled }?] ------------------------------------------------------------------------------
 const commands = [
   ['gettingStarted', 'Get Started', '$(book)', true],
   ['openSolution', 'Open Solution...', '$(folder-opened)', true],
@@ -47,6 +48,7 @@ const commands = [
   ['clean', 'Clean'],
   ['restore', 'Restore NuGet Packages'],
   ['publish', 'Publish'],
+  ['pack', 'Pack'],
   ['test', 'Run Tests'],
   ['buildProjectOnly', 'Build Only This Project'],
   ['rebuildProjectOnly', 'Rebuild Only This Project'],
@@ -162,6 +164,7 @@ add('rebuild', kind('project'), '1_build@2');
 add('clean', kind('project'), '1_build@3');
 item.push({ submenu: 'drlove.projectOnly', when: and(kind('project')), group: '1_build@4' });
 add('restore', `${kind('project')} && ${notCpp}`, '1_build@5');
+add('pack', `${kind('project')} && ${dotnet}`, '1_build@5.5');
 add('publish', `${kind('project')} && ${notCpp}`, '1_build@6');
 add('test', `${kind('project')} && ${notCpp}`, '1_build@7');
 add('setStartup', kind('project'), '2_debug@1');
@@ -285,7 +288,7 @@ const step = (id, stepTitle, description, image, altText, completionEvents) => (
 });
 const walkthroughs = [{
   id: 'gettingStarted',
-  title: nls('walkthrough.title', 'Get Started with Dr.Love Solution Manager'),
+  title: nls('walkthrough.title', 'Get Started with MS Solution Manager'),
   description: nls('walkthrough.description', 'Use Visual Studio 2026, 2022 and 2019 solutions in VS Code: browse, edit, build and debug them like in Solution Explorer.'),
   steps: [
     step('open', 'Open a Visual Studio solution',
@@ -321,17 +324,26 @@ const customEditors = [];
 const extraSettings = {};
 const extraViews = [];
 const extraActivation = [];
+const extraSubmenus = [];
 const api = {
   nls, V, MAIN, kind, flag, not, and, editable, cpp, notCpp, dotnet,
-  /** Command: id without "drlove.", English title, optional codicon, whether it is shown in the Command Palette. */
-  command: (id, commandTitle, icon, palette) => commands.push([id, commandTitle, icon, palette]),
+  /**
+   * Command: id without "drlove.", English title, optional codicon, Command Palette visibility (true, a when clause, or
+   * hidden when omitted) and extra command properties (e.g. { toggled: 'when clause' } for a check mark in menus).
+   */
+  command: (id, commandTitle, icon, palette, extra) => commands.push([id, commandTitle, icon, palette, extra]),
+  /** Submenu 'drlove.x' (English label, optional codicon for title bar buttons), filled with api.menu. */
+  submenu: (id, label, icon) => {
+    extraSubmenus.push({ id, label: nls(`submenu.${id.replace(/^drlove\./, '')}`, label), ...icon ? { icon } : {} });
+    menus[id] = [];
+  },
   /** Solution Explorer context menu entry (view/item/context); `when` gets the view condition added. */
   context: (command, when, group) => add(command, when, group),
   /** Context menu entry of another view: { command: 'drlove.x', when (with its own view condition), group }. */
   item: entry => item.push(entry),
-  /** Entry of a submenu: 'drlove.add', 'drlove.projectTools', 'drlove.analyzeMenu' (no view condition needed). */
+  /** Entry of a submenu: 'drlove.add', 'drlove.projectTools', 'drlove.analyzeMenu' or one declared with api.submenu (no view condition needed). */
   menu: (menu, command, when, group) => addTo(menu, command, when, group),
-  /** View title bar entry: { command: 'drlove.x', when (with the view condition), group }; `V` designates the main Solution Explorer tree there. */
+  /** View title bar entry: { command: 'drlove.x' | submenu: 'drlove.x', when (with the view condition), group }; `V` designates the main Solution Explorer tree there. */
   title: entry => title.push({ ...entry, ...entry.when ? { when: entry.when.split(V).join(MAIN) } : {} }),
   /** Title bar entry of a secondary Solution Explorer view (its `when` is used as is). */
   viewTitle: entry => title.push(entry),
@@ -347,8 +359,8 @@ const api = {
   setting: (name, schema) => {
     extraSettings[`drlove.${name}`] = { ...schema, ...schema.description ? { description: nls(`configuration.${name}`, schema.description) } : {} };
   },
-  /** View in the Dr.Love container: { id, name (English), type?, when? }. */
-  view: ({ id, name, ...rest }) => extraViews.push({ id, name: nls(`view.${id}`, name), icon: 'media/activitybar.svg', contextualTitle: 'Dr.Love', ...rest })
+  /** View in the Solution Explorer container: { id, name (English), type?, when? }. */
+  view: ({ id, name, ...rest }) => extraViews.push({ id, name: nls(`view.${id}`, name), icon: 'media/activitybar.svg', contextualTitle: 'MS', ...rest })
 };
 const fragments = path.join(__dirname, 'manifest');
 for (const name of fs.readdirSync(fragments).filter(f => f.endsWith('.js')).sort()) require(path.join(fragments, name))(api);
@@ -356,7 +368,7 @@ for (const name of fs.readdirSync(fragments).filter(f => f.endsWith('.js')).sort
 // ---- Manifest ---------------------------------------------------------------------------------------------------
 Object.assign(pkg, {
   name: 'drlove-solution-manager',
-  displayName: nls('extension.displayName', 'Dr.Love Solution Manager'),
+  displayName: nls('extension.displayName', 'MS Solution Manager'),
   description: nls('extension.description', 'Visual Studio 2026, 2022 and 2019 Solution Explorer for VS Code: .sln/.slnx solutions, C#, VB, F# and C++ projects, configurations, MSBuild builds, debugging, NuGet and vcpkg.'),
   version: '0.10.0',
   publisher: 'drlove',
@@ -370,13 +382,16 @@ Object.assign(pkg, {
   categories: ['Programming Languages', 'Debuggers', 'Other'],
   activationEvents: ['onView:drloveSolutionExplorer', 'workspaceContains:**/*.{sln,slnx,slnf}', ...extraActivation],
   // Runtime messages: l10n/bundle.l10n.<language>.json, selected by VS Code from its display language.
-  l10n: './l10n'
+  l10n: './l10n',
+  // MSBuild, dotnet, compilers and debuggers run where the workspace is: on the remote machine in WSL, SSH, containers
+  // and Codespaces.
+  extensionKind: ['workspace']
 });
 pkg.contributes = {
   viewsContainers: { activitybar: [{ id: 'drlove', title: nls('container.title', 'Solution Explorer'), icon: 'media/activitybar.svg' }] },
   views: { drlove: [
-    { id: 'drloveSolutionExplorer', name: nls('view.name', 'Solution Explorer'), icon: 'media/activitybar.svg', contextualTitle: 'Dr.Love' },
-    { id: 'drloveProperties', type: 'webview', name: nls('view.properties', 'Properties'), icon: 'media/activitybar.svg', contextualTitle: 'Dr.Love',
+    { id: 'drloveSolutionExplorer', name: nls('view.name', 'Solution Explorer'), icon: 'media/activitybar.svg', contextualTitle: 'MS' },
+    { id: 'drloveProperties', type: 'webview', name: nls('view.properties', 'Properties'), icon: 'media/activitybar.svg', contextualTitle: 'MS',
       when: 'drlove.solutionLoaded' },
     ...extraViews
   ] },
@@ -385,15 +400,15 @@ pkg.contributes = {
     contents: nls('view.welcome', 'No Visual Studio solution (.sln, .slnx, .slnf) was found in this workspace.\n[Open Solution...](command:drlove.openSolution)\n[New Solution...](command:drlove.newSolution)\nNew here? [Get Started](command:drlove.gettingStarted)')
   }],
   walkthroughs,
-  commands: commands.map(([id, commandTitle, icon]) => ({
-    command: `drlove.${id}`, title: nls(`command.${id}`, commandTitle), category: 'Dr.Love', ...icon ? { icon } : {},
-    ...id === 'cancelBuild' ? { enablement: 'drlove.building' } : {}
+  commands: commands.map(([id, commandTitle, icon, , extra]) => ({
+    command: `drlove.${id}`, title: nls(`command.${id}`, commandTitle), category: 'MS', ...icon ? { icon } : {},
+    ...id === 'cancelBuild' ? { enablement: 'drlove.building' } : {}, ...extra
   })),
   submenus: [{ id: 'drlove.add', label: nls('submenu.add', 'Add') }, { id: 'drlove.projectOnly', label: nls('submenu.projectOnly', 'Project Only') },
     { id: 'drlove.projectTools', label: nls('submenu.projectTools', 'Project Tools') },
-    { id: 'drlove.analyzeMenu', label: nls('submenu.analyzeMenu', 'Analyze and Code Cleanup') }],
+    { id: 'drlove.analyzeMenu', label: nls('submenu.analyzeMenu', 'Analyze and Code Cleanup') }, ...extraSubmenus],
   menus: {
-    commandPalette: commands.filter(([, , , palette]) => !palette).map(([id]) => ({ command: `drlove.${id}`, when: 'false' }))
+    commandPalette: commands.filter(([, , , palette]) => palette !== true).map(([id, , , palette]) => ({ command: `drlove.${id}`, when: palette || 'false' }))
       .concat([{ command: 'drlove.cancelBuild', when: 'drlove.building' }]),
     'view/title': title,
     'view/item/context': item,
@@ -402,7 +417,7 @@ pkg.contributes = {
   keybindings,
   ...customEditors.length ? { customEditors } : {},
   configuration: {
-    title: nls('configuration.title', 'Dr.Love Solution Manager'),
+    title: nls('configuration.title', 'MS Solution Manager'),
     properties: {
       ...Object.fromEntries(Object.entries({
         prefetch: [true, 'Evaluate loaded projects in the background when a solution is opened.'],
@@ -444,7 +459,8 @@ pkg.scripts = {
 
 // Canonical key order keeps package.json readable and diffs small.
 const order = ['name', 'displayName', 'description', 'version', 'publisher', 'license', 'icon', 'galleryBanner', 'repository', 'bugs',
-  'homepage', 'engines', 'categories', 'keywords', 'activationEvents', 'main', 'l10n', 'capabilities', 'contributes', 'scripts', 'devDependencies', 'dependencies'];
+  'homepage', 'engines', 'categories', 'keywords', 'activationEvents', 'main', 'l10n', 'extensionKind', 'capabilities', 'contributes', 'scripts',
+  'devDependencies', 'dependencies'];
 const ordered = Object.fromEntries([
   ...order.filter(key => key in pkg).map(key => [key, pkg[key]]),
   ...Object.entries(pkg).filter(([key]) => !order.includes(key))

@@ -1,9 +1,10 @@
-// C/C++ IntelliSense from the project systems, like in Visual Studio: Dr.Love registers with the C/C++ extension
-// (ms-vscode.cpptools) as a custom configuration provider (documented vscode-cpptools API, version 6), so the include
-// paths, defines, language standard, compiler and Windows SDK of
+// C/C++ IntelliSense from the project systems, like in Visual Studio: MS Solution Manager registers with the C/C++
+// extension (ms-vscode.cpptools) as a custom configuration provider (documented vscode-cpptools API, version 6), so the
+// include paths, defines, language standard, compiler and Windows SDK of
 // - Visual C++ projects (.vcxproj) of the solutions: MSBuild evaluation for the active solution configuration,
 // - CMake folder projects: File API compile groups of the selected configuration,
-// drive IntelliSense. The C/C++ extension asks once per folder whether to use Dr.Love (C_Cpp.default.configurationProvider).
+// drive IntelliSense. The C/C++ extension asks once per folder whether to use MS Solution Manager
+// (C_Cpp.default.configurationProvider, which stores the extension id drlove.drlove-solution-manager).
 // Configurations are computed on demand and cached; the C/C++ extension is notified when project files, the active
 // configuration or a CMake configure change them. drlove.cppIntelliSense = false unregisters the provider.
 import * as fs from 'node:fs';
@@ -61,7 +62,7 @@ const inside = (file: string, directory: string) => {
 
 /** The custom configuration provider (see the header of this file). */
 export class CppConfigurations implements CustomConfigurationProvider {
-  readonly name = 'Dr.Love Solution Manager';
+  readonly name = 'MS Solution Manager';
   private readonly entries = new Map<string, Promise<ProjectEntry | undefined>>();
   private readonly resolved = new Map<string, ProjectEntry>();
   /** Content signature of the CMake project entries served so far (key: fileKey of the project folder). */
@@ -181,7 +182,7 @@ export class CppConfigurations implements CustomConfigurationProvider {
     if (!entry) {
       entry = (candidate.kind === 'cmake' ? this.cmakeEntry(candidate.project) : this.msbuildEntry(candidate.solution, candidate.project))
         .catch(error => {
-          console.warn(`Dr.Love IntelliSense: ${candidate.kind === 'cmake' ? candidate.directory : candidate.project}: ${error instanceof Error ? error.message : error}`);
+          console.warn(`MS IntelliSense: ${candidate.kind === 'cmake' ? candidate.directory : candidate.project}: ${error instanceof Error ? error.message : error}`);
           return undefined;
         })
         .then(result => {
@@ -327,7 +328,7 @@ export function registerIntelliSense(context: vscode.ExtensionContext, explorer:
       api.registerCustomConfigurationProvider(provider);
       api.notifyReady(provider);
     } catch (error) {
-      console.warn(`Dr.Love IntelliSense: the C/C++ extension API is not available: ${error instanceof Error ? error.message : error}`);
+      console.warn(`MS IntelliSense: the C/C++ extension API is not available: ${error instanceof Error ? error.message : error}`);
     } finally {
       connecting = false;
     }

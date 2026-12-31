@@ -145,9 +145,9 @@ exports.run = async () => {
     // Build: MSBuild output + warning in the Problems panel and in the editor.
     async build() {
       await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'src', 'Aurora.App', 'Program.cs')), { preview: false });
-      // runBuild shows the "Dr.Love — Build" output channel itself.
+      // runBuild shows the "MS — Build" output channel itself.
       await command('drlove.build', app).then(undefined, error => console.log(`Build: ${error.message}`));
-      await until(() => vscode.languages.getDiagnostics().some(([, list]) => list.some(d => d.source === 'Dr.Love')), 'build diagnostics', 30000)
+      await until(() => vscode.languages.getDiagnostics().some(([, list]) => list.some(d => d.source === 'MS')), 'build diagnostics', 30000)
         .catch(() => console.log('No build diagnostics were reported.'));
       await capture('build', 2500);
       await command('workbench.actions.view.problems');
