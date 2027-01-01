@@ -267,11 +267,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   could keep its previous content in Solution Explorer and the feature windows (for example, Add Dependencies missed a
   project reference just added): the file was stamped after the evaluation had read it. Files written during an
   evaluation, or changed while the helper kept their previous content, are now read again by the next one.
-- After an edit of a project (New Filter or Add New Item… in a C++ project, Add › Shared Project Reference…), Solution
-  Explorer could show "The process cannot access the file '…' because it is being used by another process." instead of
-  the project contents (the project then showed "load failed" until the next refresh): the evaluation read the file
-  while the edit was replacing it. Such reads, including MSBuild's own reading of the project, now wait for the file,
-  like edits already did, and no longer prevent an editor from saving it meanwhile.
+- After an edit of a project (New Filter or Add New Item… in a C++ project, Add › Shared Project Reference…, moving or
+  deleting a file), Solution Explorer could show "The process cannot access the file '…' because it is being used by
+  another process." or "The project file could not be loaded. Could not find file '…'." instead of the project contents
+  (the project then showed "load failed" until the next refresh): the evaluation read the file while the edit was
+  replacing it. Such reads, including MSBuild's own reading of the project, now wait for the file, like edits already
+  did, and no longer prevent an editor from saving it meanwhile.
 - vcpkg port searches failed on a new machine after two minutes with only "Fetching registry information from
   https://github.com/microsoft/vcpkg (HEAD)...": in a manifest, the first search downloads the vcpkg registry, which
   takes about five minutes. Searches now wait up to 30 minutes and say that the first one can be long; the search

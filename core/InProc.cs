@@ -107,9 +107,9 @@ static class InProc
             for (var attempt = 1; ; attempt++)
             {
                 try { return Load(file, globals, properties, items, metadata); }
-                // A project file being replaced (Changes.Write, an editor saving it) is locked for a moment: retried like
-                // the helper's own reads and writes.
-                catch (Exception error) when (attempt < 30 && Locked(error)) { Thread.Sleep(100); }
+                // A project file being replaced (Changes.Write, an editor saving it) is locked for a moment, or missing for
+                // an instant while File.Replace swaps it: retried like the helper's own reads and writes.
+                catch (Exception error) when ((attempt < 30 && Locked(error)) || (attempt < 5 && Replaced(error, file))) { Thread.Sleep(100); }
             }
         }
         finally { gate.Release(); }
@@ -120,6 +120,15 @@ static class InProc
     {
         for (; error != null; error = error.InnerException)
             if (error is IOException && (error.HResult & 0xFFFF) is 32 or 33) return true;
+        return false;
+    }
+
+    // The project file itself not found, possibly wrapped by MSBuild ("The project file could not be loaded. Could not
+    // find file"): seen while the file is replaced. Missing projects are reported before the evaluation.
+    static bool Replaced(Exception? error, string file)
+    {
+        for (; error != null; error = error.InnerException)
+            if (error is FileNotFoundException { FileName: { } name } && Solution.Paths.Equals(Path.GetFullPath(name), Path.GetFullPath(file))) return true;
         return false;
     }
 

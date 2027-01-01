@@ -479,8 +479,9 @@ class Evaluation
     public static string EditTarget(string project) =>
         LanguageOf(project) == "shared" ? Shared(project) : project;
 
-    // Project XML read while the helper replaces the file (Changes.Write) can be locked for a moment: retried like writes.
-    // Opened shared, so that an editor saving it meanwhile does not fail the read either.
+    // Project XML read while the helper replaces the file (Changes.Write) can be locked for a moment, or missing for an
+    // instant while File.Replace swaps it: retried like writes. Opened shared, so that an editor saving it meanwhile does
+    // not fail the read either.
     static XDocument LoadXml(string file)
     {
         for (var attempt = 1; ; attempt++)
@@ -490,7 +491,10 @@ class Evaluation
                 using var stream = Solution.OpenShared(file);
                 return XDocument.Load(stream);
             }
-            catch (IOException error) when (attempt < 30 && (error.HResult & 0xFFFF) is 32 or 33) { Thread.Sleep(100); }
+            catch (IOException error) when ((attempt < 30 && (error.HResult & 0xFFFF) is 32 or 33) || (attempt < 5 && error is FileNotFoundException))
+            {
+                Thread.Sleep(100);
+            }
         }
     }
 

@@ -9,7 +9,8 @@ class Changes
     // Paths created by this transaction, to reject two steps creating the same target.
     readonly HashSet<string> targets = new(Solution.Paths);
 
-    // Atomically replaces the content of `file` (temporary file + File.Replace), provided it still holds `expected`.
+    // Replaces the content of `file` (temporary file + File.Replace), provided it still holds `expected`. The file keeps its
+    // attributes and identity; readers can find its name missing for an instant (the helper's reads try again).
     static void Write(string file, byte[] expected, byte[] replacement)
     {
         var temp = Path.Combine(Path.GetDirectoryName(file)!, Path.GetRandomFileName());

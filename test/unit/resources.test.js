@@ -478,22 +478,24 @@ test('T4: output names, tool discovery and the messages of TextTransform.exe and
       { file: tt, line: 0, column: 0, severity: 'error', message: 'Failed to resolve include text for file: Missing.ttinclude.' }
     ]);
 
-    // TextTransform.exe of Visual Studio first (Windows, not for preprocessing), then dotnet-t4 (global tools, PATH).
+    // TextTransform.exe of Visual Studio first (Windows, not for preprocessing), then dotnet-t4 (global tools, PATH),
+    // with the executable names of this platform.
+    const exe = name => process.platform === 'win32' ? `${name}.exe` : name;
     const vs = path.join(folder, 'VS');
     const textTransform = path.join(vs, 'Common7', 'IDE', 'TextTransform.exe');
     const home = path.join(folder, 'home');
-    const global = path.join(home, '.dotnet', 'tools', 't4.exe');
-    const onPath = path.join(folder, 'bin', 't4.exe');
+    const global = path.join(home, '.dotnet', 'tools', exe('t4'));
+    const onPath = path.join(folder, 'bin', exe('t4'));
     for (const file of [textTransform, global, onPath]) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, '');
     }
     const env = { DOTNET_CLI_HOME: home, PATH: path.dirname(onPath) };
     assert.deepEqual(t4.findTemplateTool([path.join(folder, 'none'), vs], { env, platform: 'win32' }), { file: textTransform, kind: 'TextTransform' });
-    assert.deepEqual(t4.findTemplateTool([vs], { env, platform: 'win32', preprocess: true }), { file: global, kind: 'dotnet-t4' });
+    assert.deepEqual(t4.findTemplateTool([vs], { env, preprocess: true }), { file: global, kind: 'dotnet-t4' });
     fs.rmSync(global);
-    assert.deepEqual(t4.findTemplateTool([], { env, platform: 'win32' }), { file: onPath, kind: 'dotnet-t4' });
-    assert.equal(t4.findTemplateTool([], { env: { DOTNET_CLI_HOME: home, PATH: '' }, platform: 'win32' }), undefined);
+    assert.deepEqual(t4.findTemplateTool([], { env }), { file: onPath, kind: 'dotnet-t4' });
+    assert.equal(t4.findTemplateTool([], { env: { DOTNET_CLI_HOME: home, PATH: '' } }), undefined);
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }
