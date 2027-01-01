@@ -1,6 +1,8 @@
 // Catalog of the EditorConfig options shown by the EditorConfig designer (Whitespace and Code Style tabs), with their
 // values and Visual Studio defaults, and the templates of "Add > New EditorConfig" (empty, or .NET like Visual Studio's
 // "EditorConfig File (.NET)" which lists every option with its default value). Code Cleanup applies these preferences.
+import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { stream } from './Cli';
 import { l10n } from './l10n';
@@ -8,13 +10,53 @@ import { l10n } from './l10n';
 /**
  * Code Cleanup (Analyze and Code Cleanup > Run Code Cleanup): `dotnet format` of a solution, solution filter or C# /
  * Visual Basic project, which applies the formatting, code style and analyzer preferences of the .editorconfig files to
- * the files on disk, keeping their encodings and line endings. Resolves with the exit code (-1 when cancelled); rejects
- * when dotnet cannot be started.
+ * the files on disk, keeping their encodings and line endings: dotnet format writes the lines it changes with the line
+ * ending of the system unless `end_of_line` is set, so the files of its report that then mix both get their own line
+ * ending back. Resolves with the exit code (-1 when cancelled); rejects when dotnet cannot be started.
  */
-export function codeCleanup(target: string, onLine: (line: string) => void, signal?: AbortSignal): Promise<number> {
-  return stream('dotnet', ['format', target, '--verbosity', 'normal'], {
-    cwd: path.dirname(target), signal, onLine, env: { ...process.env, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1' }
-  });
+export async function codeCleanup(target: string, onLine: (line: string) => void, signal?: AbortSignal): Promise<number> {
+  const report = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-format-'));
+  try {
+    const code = await stream('dotnet', ['format', target, '--verbosity', 'normal', '--report', report], {
+      cwd: path.dirname(target), signal, onLine, env: { ...process.env, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1' }
+    });
+    for (const file of formattedFiles(path.join(report, 'format-report.json'))) {
+      try {
+        const restored = ownLineEndings(fs.readFileSync(file));
+        if (restored) fs.writeFileSync(file, restored);
+      } catch {
+        // A file removed or locked meanwhile keeps the line endings dotnet format wrote.
+      }
+    }
+    return code;
+  } finally {
+    fs.rmSync(report, { recursive: true, force: true });
+  }
+}
+
+// Files changed by dotnet format, from its JSON report (none when it did not write one, such as when cancelled).
+function formattedFiles(report: string): string[] {
+  try {
+    const entries = JSON.parse(fs.readFileSync(report, 'utf8').replace(/^\uFEFF/, '')) as { FilePath?: unknown }[];
+    return [...new Set(entries.map(entry => entry.FilePath).filter((file): file is string => typeof file === 'string'))];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Content of a file mixing CRLF and LF line endings after the lines written with `eol` (by dotnet format) get the
+ * file's own line ending back, the other one. Undefined when the line endings are not mixed, and for files that are not
+ * ASCII-compatible (UTF-16, UTF-32), whose line endings are not single bytes.
+ */
+export function ownLineEndings(bytes: Buffer, eol: string = os.EOL): Buffer | undefined {
+  if (bytes.includes(0)) return undefined;
+  // latin1 maps each byte to one character and back: the other bytes of UTF-8 and code page files are kept.
+  const text = bytes.toString('latin1');
+  const crlf = text.match(/\r\n/g)?.length ?? 0;
+  const lf = text.match(/(?<!\r)\n/g)?.length ?? 0;
+  if (!crlf || !lf) return undefined;
+  return Buffer.from(eol === '\n' ? text.replace(/(?<!\r)\n/g, '\r\n') : text.replace(/\r\n/g, '\n'), 'latin1');
 }
 
 /** Languages an option applies to: every file, .NET (C# and Visual Basic), C# or Visual Basic. */

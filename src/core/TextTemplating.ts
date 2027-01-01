@@ -23,6 +23,19 @@ const isFile = (file: string) => {
   try { return fs.statSync(file).isFile(); } catch { return false; }
 };
 
+// The tools print Windows paths on Windows: their last segment is found with either separator.
+const fileName = (file: string) => file.split(/[\\/]/).pop() ?? file;
+
+// Whether two paths name the same file, such as a long path and its 8.3 short form on Windows.
+const sameFile = (a: string, b: string) => {
+  try {
+    const [x, y] = [fs.realpathSync.native(a), fs.realpathSync.native(b)];
+    return process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y;
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Tool transforming text templates: TextTransform.exe of the Visual Studio installations (newest first; not for
  * preprocessing), then dotnet-t4 from the global tools folder or PATH.
@@ -78,7 +91,8 @@ export interface TemplateMessage {
  * Errors and warnings printed by the tools:
  * TextTransform.exe "Error: C:\a\T.tt(1,5) : error CS0103: message" and dotnet-t4 "C:\tmp\T.tt(2,7): ERROR: message".
  * Locations in files that do not exist (dotnet-t4 compiles a copy in a temporary folder) are mapped to the file of the
- * same name next to the template, else to the template.
+ * same name next to the template, else to the template; another path of the template itself (TextTransform.exe prints
+ * the long form of an 8.3 short path) is mapped to the template.
  */
 export function parseTemplateMessages(output: string, template: string): TemplateMessage[] {
   const messages: TemplateMessage[] = [];
@@ -90,9 +104,9 @@ export function parseTemplateMessages(output: string, template: string): Templat
       let file = match[1].trim();
       if (!path.isAbsolute(file)) file = path.resolve(path.dirname(template), file);
       if (!isFile(file)) {
-        const sibling = path.join(path.dirname(template), path.basename(file));
+        const sibling = path.join(path.dirname(template), fileName(file));
         file = isFile(sibling) ? sibling : template;
-      }
+      } else if (file !== template && sameFile(file, template)) file = template;
       messages.push({
         file, line: Math.max(Number(match[2]) - 1, 0), column: Math.max(Number(match[3]) - 1, 0),
         severity: match[4].toLowerCase() === 'warning' ? 'warning' : 'error', code: match[5] || undefined, message: match[6].trim() || line

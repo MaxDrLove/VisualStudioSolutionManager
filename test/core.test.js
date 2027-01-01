@@ -1,9 +1,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { fixture, buildFixture } = require('./fixture');
+const { fixture, buildFixture, temporaryFolder } = require('./fixture');
 const {
   parseSolution, evaluateProject, evaluateProperties, editSolution, build, configurationTable, buildOrder, createCppProject, invoke, shutdown
 } = require('../out/core/SolutionParser');
@@ -459,11 +458,13 @@ test('Publish profiles: list, in-place edits and publishing with Folder profiles
   assert.deepEqual(await invoke(solution, { action: 'publishProfiles', data: { folder: file('Lib', 'Missing') } }), []);
 
   const edit = properties => invoke(solution, { action: 'serviceApply', project, data: { fileProperties: [{ path: profile, properties }] } });
+  // The platform of the current runtime: a RuntimeIdentifier of another architecture fails (NETSDK1032).
+  const platform = process.arch === 'arm64' ? 'ARM64' : 'x64';
   const rid = `${{ win32: 'win', darwin: 'osx' }[process.platform] ?? 'linux'}-${process.arch === 'arm64' ? 'arm64' : 'x64'}`;
   const location = ['out', 'folder', ''].join(path.sep);
-  await edit({ Configuration: 'Staging', Platform: 'x64', PublishDir: location, RuntimeIdentifier: rid, PublishSingleFile: 'true' });
+  await edit({ Configuration: 'Staging', Platform: platform, PublishDir: location, RuntimeIdentifier: rid, PublishSingleFile: 'true' });
   assert.equal(fs.readFileSync(profile, 'utf8'), vsText
-    .replace('<Configuration>Release<', '<Configuration>Staging<').replace('<Platform>Any CPU<', '<Platform>x64<')
+    .replace('<Configuration>Release<', '<Configuration>Staging<').replace('<Platform>Any CPU<', `<Platform>${platform}<`)
     .replace(`<PublishDir>bin\\Release\\${framework}\\publish\\<`, `<PublishDir>${location}<`)
     .replace('<SelfContained>false</SelfContained>\r\n', `<SelfContained>false</SelfContained>\r\n    <RuntimeIdentifier>${rid}</RuntimeIdentifier>\r\n` +
       '    <PublishSingleFile>true</PublishSingleFile>\r\n'));
@@ -477,16 +478,16 @@ test('Publish profiles: list, in-place edits and publishing with Folder profiles
     assert.equal(code, 0, lines.join('\n'));
   };
   const result = () => fs.readFileSync(file('Lib', 'result.txt'), 'utf8').trim();
-  // A single framework-dependent executable for the current runtime, built in the profile's Staging|x64 configuration.
-  await publish({ publishProfile: 'FolderProfile', configuration: 'Staging', platform: 'x64' });
-  assert.equal(result(), `Staging|x64|${framework}`);
+  // A single framework-dependent executable for the current runtime, built in the profile's Staging configuration.
+  await publish({ publishProfile: 'FolderProfile', configuration: 'Staging', platform });
+  assert.equal(result(), `Staging|${platform}|${framework}`);
   const output = file('Lib', 'out', 'folder');
   assert.ok(fs.existsSync(path.join(output, process.platform === 'win32' ? 'Lib.exe' : 'Lib')), fs.readdirSync(output).join(', '));
   assert.ok(!fs.existsSync(path.join(output, 'Lib.dll')), 'the assembly is bundled in the single file');
   // Back to a portable profile: RuntimeIdentifier and PublishSingleFile removed from the file.
   await edit({ RuntimeIdentifier: null, PublishSingleFile: null });
   assert.equal(fs.readFileSync(profile, 'utf8'), vsText
-    .replace('<Configuration>Release<', '<Configuration>Staging<').replace('<Platform>Any CPU<', '<Platform>x64<')
+    .replace('<Configuration>Release<', '<Configuration>Staging<').replace('<Platform>Any CPU<', `<Platform>${platform}<`)
     .replace(`<PublishDir>bin\\Release\\${framework}\\publish\\<`, `<PublishDir>${location}<`));
 
   const siteFolder = file('Lib', 'site') + path.sep;
@@ -985,7 +986,7 @@ test('Showcase sample: Visual Studio structure, evaluation and builds', async t 
   const { execFileSync } = require('node:child_process');
   const { parseBuildLine } = require('../out/core/BuildOutput');
   const { createSample, sdkFramework } = require('../out/core/Samples');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-sample-'));
+  const root = temporaryFolder('ms-sample-');
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   const framework = sdkFramework(execFileSync('dotnet', ['--version'], { cwd: root, encoding: 'utf8' }));
   const sln = createSample(path.join(__dirname, '..', 'samples', 'Showcase'), root, { framework, windows: true });
@@ -1060,7 +1061,13 @@ test('Showcase sample: Visual Studio structure, evaluation and builds', async t 
   const cross = await runBuild(slnf, {});
   assert.equal(cross.code, 0, cross.lines.join('\n'));
   const env = { ...process.env, DOTNET_CLI_UI_LANGUAGE: 'en', VSLANG: '1033' };
-  const output = execFileSync('dotnet', [file('src', 'App', 'bin', 'Debug', framework, 'App.dll'), 'World'], { encoding: 'utf8', env });
+  const appFolder = file('src', 'App', 'bin', 'Debug', framework);
+  let output;
+  try {
+    output = execFileSync('dotnet', [path.join(appFolder, 'App.dll'), 'World'], { encoding: 'utf8', env });
+  } catch (error) {
+    throw new Error(`${error.message}\nApp output folder: ${fs.readdirSync(appFolder).join(', ')}\nBuild output:\n${cross.lines.join('\n')}`, { cause: error });
+  }
   for (const line of ['Hello, World!', 'Add: 5', 'Clamp: 10', 'Grade: A', 'Median: 2', 'Area: 6', 'Record: Seven = 7, equal: True', 'Settings: copied'])
     assert.ok(output.includes(line), `${line}\n${output}`);
   const tests = execFileSync('dotnet', ['test', file('tests', 'Core.Tests', 'Core.Tests.csproj'), '--no-build'], { encoding: 'utf8', env });
@@ -1083,7 +1090,7 @@ test('Showcase sample: Visual Studio structure, evaluation and builds', async t 
 });
 
 // Run Code Cleanup: dotnet format applies the .editorconfig to the C# files of the solution or of one project, keeping
-// their BOM and CRLF line endings; a cancelled cleanup does not run.
+// their BOM and line endings (CRLF, and LF, whatever the line ending of the system); a cancelled cleanup does not run.
 test('Code Cleanup: dotnet format of a solution and a project with the .editorconfig preferences', async t => {
   const { codeCleanup } = require('../out/core/CodeStyle');
   const { solution, project, file, write, cleanup } = buildFixture('sln');
@@ -1097,6 +1104,9 @@ test('Code Cleanup: dotnet format of a solution and a project with the .editorco
     assert.equal(await codeCleanup(target, line => lines.push(line)), 0, lines.join('\n'));
     assert.equal(fs.readFileSync(file('Lib', 'Messy.cs'), 'utf8'), clean, `${path.basename(target)}\n${lines.join('\n')}`);
   }
+  write('Lib/Messy.cs', messy.replace(/\r\n/g, '\n'));
+  assert.equal(await codeCleanup(project, () => {}), 0);
+  assert.equal(fs.readFileSync(file('Lib', 'Messy.cs'), 'utf8'), clean.replace(/\r\n/g, '\n'));
   write('Lib/Messy.cs', messy);
   const controller = new AbortController();
   controller.abort();
@@ -1111,8 +1121,8 @@ test('NuGet settings: effective sources match NuGet, Package Source Mapping is h
   const n = require('../out/core/NuGetConfig');
   const { check, run } = require('../out/core/Cli');
   const { nupkg } = require('./fixture');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-nugetsettings-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const root = temporaryFolder('ms-nugetsettings-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   const feed = path.join(root, 'feed');
   const empty = path.join(root, 'empty');
   const app = path.join(root, 'src', 'App');
@@ -1215,7 +1225,7 @@ test('Utility modules: arguments, templates, nesting, launch, diagnostics and vc
   assert.equal(parseBuildLine('Génération réussie.', owner), undefined);
 
   const { addPort, removePort, readManifest, compareVersions } = require('../out/core/Packages');
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-vcpkg-'));
+  const directory = temporaryFolder('ms-vcpkg-');
   try {
     const manifest = path.join(directory, 'vcpkg.json');
     addPort(manifest, 'fmt', 'My Project');
@@ -1326,8 +1336,8 @@ test('Endpoints: minimal APIs and attribute routed controllers', async t => {
 test('.NET Aspire orchestration: existing app host and service defaults', async t => {
   const aspire = require('../out/core/Aspire');
   const { createSolution } = require('../out/core/SolutionParser');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-aspire-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const root = temporaryFolder('ms-aspire-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   const write = (relative, lines) => {
     const target = path.join(root, relative);
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -1381,7 +1391,6 @@ test('.NET Aspire orchestration: existing app host and service defaults', async 
 // folder, and Reload Solution (forgetEvaluations) evaluate again only the projects concerned. Results changed less than
 // two seconds before an evaluation are not kept.
 test('Evaluation cache: 200 projects reused by the next helper, invalidated by their files and folders', async t => {
-  const { temporaryFolder } = require('./fixture');
   const { setEvaluationCache, forgetEvaluations } = require('../out/core/SolutionParser');
   const root = temporaryFolder('ms-cache-');
   const cache = temporaryFolder('ms-cache-store-');
@@ -1468,7 +1477,6 @@ test('Evaluation cache: 200 projects reused by the next helper, invalidated by t
 // reference it; copied files, a missing output, an input changed during the last build, a failed build and
 // DisableFastUpToDateCheck are detected; Build Project Only checks the project alone.
 test('Fast up-to-date check: outputs, inputs, copied files, references and the last build', async t => {
-  const { temporaryFolder } = require('./fixture');
   const { upToDateCheck } = require('../out/core/SolutionParser');
   const root = temporaryFolder('ms-uptodate-');
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 }));
@@ -1486,8 +1494,10 @@ test('Fast up-to-date check: outputs, inputs, copied files, references and the l
   write('Core/Class1.cs', 'namespace Core; public class Class1 { public static string Text => "core"; }');
   project('Lib', '<ItemGroup><ProjectReference Include="../Core/Core.csproj" /></ItemGroup>');
   write('Lib/Class1.cs', 'namespace Lib; public class Class1 { public static string Text => Core.Class1.Text; }');
+  // A Reference with CopyToOutputDirectory, like MSTest.TestFramework's: MSBuild ignores it (a missing file here).
   const appBody = `<PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
-  <ItemGroup><ProjectReference Include="../Lib/Lib.csproj" /><None Update="data.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>`;
+  <ItemGroup><ProjectReference Include="../Lib/Lib.csproj" /><None Update="data.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup><Reference Include="Probe.Extensions" HintPath="lib/Probe.Extensions.dll" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>`;
   project('App', appBody);
   write('App/Program.cs', 'System.Console.WriteLine(Lib.Class1.Text);');
   write('App/data.json', '{}');

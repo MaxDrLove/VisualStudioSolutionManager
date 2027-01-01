@@ -370,7 +370,9 @@ test('Dependency graph: nodes, edges, layers, cycles and DGML', () => {
     [['App', 'project'], ['Lib', 'project'], ['Core', 'project'], ['Web', 'project'], ['Tools', 'external']]);
   assert.equal(plain.nodes.find(n => n.label === 'Core').missing, true);
   assert.equal(plain.nodes.find(n => n.label === 'Tools').detail, 'vbproj');
-  const kinds = Object.fromEntries(plain.edges.map(e => [`${e.from.split('\\').pop()}>${e.to.split('\\').pop()}`, e.kind]));
+  // Node ids are lowercase on Windows only (file names are case-sensitive elsewhere).
+  const last = id => id.split('\\').pop().toLowerCase();
+  const kinds = Object.fromEntries(plain.edges.map(e => [`${last(e.from)}>${last(e.to)}`, e.kind]));
   assert.deepEqual(kinds, {
     'app.csproj>lib.csproj': 'reference', 'app.csproj>core.csproj': 'reference', 'app.csproj>tools.vbproj': 'reference',
     'lib.csproj>core.csproj': 'reference', 'web.csproj>core.csproj': 'build'
@@ -400,13 +402,13 @@ test('Dependency graph: nodes, edges, layers, cycles and DGML', () => {
   const cyclic = [project('A', { references: [file('B')] }), project('B', { references: [file('C')] }), project('C', { references: [file('A')] })];
   const layout = layoutGraph(buildGraph(cyclic, { packages: false }), 'TB');
   assert.deepEqual(layout.cycles, [['A', 'B', 'C']]);
-  assert.deepEqual(layout.edges.filter(e => e.cycle).map(e => [e.from.split('\\').pop(), e.to.split('\\').pop()]), [['c.csproj', 'a.csproj']]);
+  assert.deepEqual(layout.edges.filter(e => e.cycle).map(e => [last(e.from), last(e.to)]), [['c.csproj', 'a.csproj']]);
   assert.deepEqual(layout.nodes.map(n => n.layer), [0, 1, 2]);
 
   const dgml = toDgml(layout, 'Shop & <Co>', 'LR');
   assert.match(dgml, /^<\?xml version="1\.0" encoding="utf-8"\?>\r\n<DirectedGraph Title="Shop &amp; &lt;Co&gt;" GraphDirection="LeftToRight"/);
   assert.equal((dgml.match(/<Node /g) || []).length, 3);
-  assert.match(dgml, /<Link Source="p:c:\\src\\c\\c\.csproj" Target="p:c:\\src\\a\\a\.csproj" Category="ProjectReference" Cycle="True" \/>/);
-  assert.match(dgml, /<Node Id="p:c:\\src\\a\\a\.csproj" Label="A" Category="Project" FilePath="C:\\src\\A\\A\.csproj" \/>/);
+  assert.match(dgml, /<Link Source="p:c:\\src\\c\\c\.csproj" Target="p:c:\\src\\a\\a\.csproj" Category="ProjectReference" Cycle="True" \/>/i);
+  assert.match(dgml, /<Node Id="p:c:\\src\\a\\a\.csproj" Label="A" Category="Project" FilePath="C:\\src\\A\\A\.csproj" \/>/i);
   assert.match(dgml, /<Property Id="FilePath" Label="File Path" DataType="System.String" IsReference="True" \/>/);
 });

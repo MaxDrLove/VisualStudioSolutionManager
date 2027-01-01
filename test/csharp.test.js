@@ -164,12 +164,15 @@ exports.run = async () => {
   console.log('MS C# refactorings: Sync Namespaces on a folder and on the project verified; the library still builds.');
 
   // ===== Types and members =====
-  // With the C# extension, Car.cs lists its type (without the file-scoped namespace) and the type its property.
-  const carNode = await at('Car.cs');
+  // With the C# extension, Auto.cs (Car.cs renamed above, still declaring Car) lists its type (without the file-scoped
+  // namespace) and the type its property.
+  const carNode = await at('Auto.cs');
   assert.equal(carNode.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
   const [carType] = await explorer.getChildren(carNode);
   assert.deepEqual([labelText(carType), carType.contextValue, carType.iconPath.id], ['Car', 'symbol type', 'symbol-class']);
   const [motor] = await explorer.getChildren(carType);
-  assert.deepEqual([labelText(motor), motor.contextValue, motor.iconPath.id], ['Motor', 'symbol member', 'symbol-property']);
-  console.log('MS C# refactorings: types and members of Car.cs listed from the C# extension.');
+  // The C# extension names members with their type, like Visual Studio's Solution Explorer: "Motor : Turbine".
+  assert.match(labelText(motor), /^Motor( : Turbine)?$/);
+  assert.deepEqual([motor.contextValue, motor.iconPath.id], ['symbol member', 'symbol-property']);
+  console.log('MS C# refactorings: types and members of Auto.cs listed from the C# extension.');
 };

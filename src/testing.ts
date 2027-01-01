@@ -142,8 +142,11 @@ class Tests {
   private readonly output = vscode.window.createOutputChannel('MS — Tests');
   private readonly projects = new Map<string, TestProject>();
   private readonly disposables: vscode.Disposable[] = [];
-  /** Debug sessions started for tests, by marker: debugger configured (breakpoints sent), program output and exit code. */
-  private readonly sessions = new Map<string, { configured?: () => void; output?: (text: string) => void; exited?: (code: number) => void }>();
+  /** Debug sessions started for tests, by marker: debugger configured (breakpoints sent), attached (modules reported),
+   * program output and exit code. */
+  private readonly sessions = new Map<string, {
+    configured?: () => void; loaded?: () => void; output?: (text: string) => void; exited?: (code: number) => void
+  }>();
   private loaded = false;
   private kinds = testKinds();
   private running = 0;
@@ -196,8 +199,9 @@ class Tests {
       builds.onDidBuild(event => {
         if (!this.running) void this.rediscover(event);
       }),
-      // VS Code sends the breakpoints after the launch or attach request, then configurationDone. Test programs started
-      // under the debugger report their output and exit code.
+      // VS Code sends the breakpoints after the launch or attach request, then configurationDone. Attached debuggers report
+      // the modules of the process once they are attached to it. Test programs started under the debugger report their
+      // output and exit code.
       vscode.debug.registerDebugAdapterTrackerFactory('*', {
         createDebugAdapterTracker: session => {
           const marker = session.configuration.msTestHost;
@@ -206,6 +210,7 @@ class Tests {
               const handlers = this.sessions.get(marker);
               if (message.type === 'response' && message.command === 'configurationDone') handlers?.configured?.();
               if (message.type !== 'event') return;
+              if (message.event === 'module') handlers?.loaded?.();
               if (message.event === 'exited' && typeof message.body?.exitCode === 'number') handlers?.exited?.(message.body.exitCode);
               if (message.event === 'output' && /^std(out|err)$/.test(message.body?.category ?? '') && message.body?.output) handlers?.output?.(message.body.output);
             }
@@ -932,24 +937,33 @@ class Tests {
     }
   }
 
-  // The test host waits until the debugger is attached and has its breakpoints (configurationDone answered, at most
-  // 10 s): the C/C++ debugger for C++ tests (CppUnitTest runs them in the test host), clr for .NET Framework hosts
-  // (".NET Framework 4.8.x", or ".NETFramework,Version=v4.x" from older hosts), coreclr otherwise. The session belongs to
-  // the test run (testRun, VS Code 1.88+): stopping one stops the other.
+  // The test host runs the tests once the debugger is attached and has its breakpoints: configurationDone answered, then
+  // the first module reported (the debugger is attached to the runtime, which then stops at each assembly it loads;
+  // vsdbg answers configurationDone before, and a short test could end first), at most 10 s each. The C/C++ debugger
+  // for C++ tests (CppUnitTest runs them in the test host), clr for .NET Framework hosts (".NET Framework 4.8.x", or
+  // ".NETFramework,Version=v4.x" from older hosts), coreclr otherwise. The session belongs to the test run (testRun,
+  // VS Code 1.88+): stopping one stops the other.
   private async attach(entry: TestProject, processId: number, framework: string, run: vscode.TestRun): Promise<boolean> {
     const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(entry.project)) ?? vscode.workspace.workspaceFolders?.[0];
     const marker = `${processId}:${Date.now()}`;
-    const configured = new Promise<void>(resolve => this.sessions.set(marker, { configured: resolve }));
-    let timer: NodeJS.Timeout | undefined;
+    const handlers: { configured?: () => void; loaded?: () => void } = {};
+    const configured = new Promise<void>(resolve => handlers.configured = resolve);
+    const loaded = new Promise<void>(resolve => handlers.loaded = resolve);
+    this.sessions.set(marker, handlers);
+    const timers: NodeJS.Timeout[] = [];
+    const within = (promise: Promise<void>) => Promise.race([promise, new Promise<void>(resolve => timers.push(setTimeout(resolve, 10000)))]);
     try {
       const started = await vscode.debug.startDebugging(folder, {
         type: entry.native ? 'cppvsdbg' : /^\.NET ?Framework/i.test(framework) ? 'clr' : 'coreclr', request: 'attach', name: l10n.t('Debug Tests — {0}', entry.name),
         processId, msTestHost: marker
       }, { testRun: run } as vscode.DebugSessionOptions);
-      if (started) await Promise.race([configured, new Promise(resolve => timer = setTimeout(resolve, 10000))]);
+      if (started) {
+        await within(configured);
+        await within(loaded);
+      }
       return started;
     } finally {
-      clearTimeout(timer);
+      timers.forEach(clearTimeout);
       this.sessions.delete(marker);
     }
   }

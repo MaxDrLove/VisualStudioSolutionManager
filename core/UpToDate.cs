@@ -246,10 +246,13 @@ static class UpToDate
         }
         if (latest > earliest) return L.T("{0} is newer than the output {1}.", latestInput, earliestOutput);
         if (since > 0 && edited > since) return L.T("{0} was modified after the last build started.", editedInput);
-        // Files copied to the output folder, at their TargetPath (Link, or their path in the project folder).
+        // Files copied to the output folder, at their TargetPath (Link, or their path in the project folder): the item types
+        // whose CopyToOutputDirectory MSBuild applies (GetCopyToOutputDirectoryItems). References are copied as Copy Local
+        // files whatever their metadata (MSTest.TestFramework sets it on a Reference).
         var outDir = Solution.Resolve(directory, Value("OutDir") is { Length: > 0 } outFolder ? outFolder : Path.GetDirectoryName(target)!);
         foreach (var item in raw.Items)
         {
+            if (item.Type is not ("None" or "Content" or "Compile" or "EmbeddedResource")) continue;
             var mode = item.Metadata.GetValueOrDefault("CopyToOutputDirectory") ?? "";
             if (mode is not ("PreserveNewest" or "Always" or "IfDifferent")) continue;
             var source = new FileInfo(Full(item));

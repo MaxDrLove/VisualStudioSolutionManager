@@ -296,6 +296,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   while Solution Explorer was loading projects: the .NET helper read the solution file for each request without letting
   other programs write it meanwhile. It now reads solutions, solution filters and the project files it checks while
   allowing writes, and reads them again after the change.
+- **Debug Test** (Test Explorer) could run a short .NET test without stopping at its breakpoints on a busy machine: the
+  test host was told that the debugger was attached once the debugger had received the breakpoints, before it was
+  attached to the .NET runtime. The test host now waits until the debugger reports the modules of its process.
 
 ## [0.10.0] — 2026-12-31
 

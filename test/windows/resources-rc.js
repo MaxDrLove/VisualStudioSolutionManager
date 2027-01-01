@@ -409,6 +409,10 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, open, cl
     assert.equal(manifestEditor.state.cpp, true);
     assert.equal(manifestEditor.state.used, true);
     manifestEditor.close();
+    // Reopened once its tab is closed: while it closes, "Open With" reveals it instead of opening a new designer.
+    const designerTab = () => vscode.window.tabGroups.all.some(group => group.tabs.some(tab => tab.input instanceof vscode.TabInputCustom &&
+      tab.input.viewType === 'ms.manifestEditor' && tab.input.uri.fsPath.toLowerCase() === manifest.toLowerCase()));
+    await until(() => !designerTab(), 'the manifest designer did not close');
     await vscode.commands.executeCommand('ms.openManifestEditor', { ...target, file: manifest });
     await until(() => Window.all.get(`editor:ms.manifestEditor:${manifest.toLowerCase()}`), '"Open With Manifest Editor" did not open the designer');
     check('openManifestEditor');

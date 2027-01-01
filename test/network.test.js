@@ -18,7 +18,7 @@ test.before(async () => {
   // ASCII root: Node 25's fs.rmSync silently keeps non-ASCII directories on Windows (the projects inside keep accented names).
   directory = temporaryFolder('MS.Solution & network-');
 });
-test.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+test.after(() => fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5 }));
 
 // Search ranking and download counts, versions sorted newest first, then add, list (plain, outdated, vulnerable
 // including transitive) and remove a package with an old, vulnerable version.
@@ -294,7 +294,8 @@ test('.NET Aspire Orchestrator Support: projects from the templates, references,
   const reused = await aspire.addOrchestration(solution, newer, { sources: [path.join(root, 'Shop.Web', 'Program.cs')], framework, install: async () => ++offered > 0 });
   assert.deepEqual([reused.created, offered], [[], 1]);
   assert.match(fs.readFileSync(hostCode, 'utf8'), /builder\.AddDotnetProject\("shop-web", "\.\.\/Shop\.Web\/Shop\.Web\.csproj"\);/);
-  await check('dotnet', ['build', solution, '-nologo'], root, 900000);
+  // Without node reuse: MSBuild worker nodes would keep the Aspire build tasks of the test folder loaded.
+  await check('dotnet', ['build', solution, '-nologo', '-nodeReuse:false'], root, 900000);
   for (const name of ['Shop.AppHost', 'Shop.Api', 'Shop.Web'])
     assert.ok(fs.readdirSync(path.join(root, name, 'bin', 'Debug')).length, `${name} was not built`);
 });

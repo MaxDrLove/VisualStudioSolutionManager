@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const ec = require('../../out/core/EditorConfig');
-const { editorConfigTemplate, styleOptions } = require('../../out/core/CodeStyle');
+const { editorConfigTemplate, ownLineEndings, styleOptions } = require('../../out/core/CodeStyle');
 const rs = require('../../out/core/RuleSet');
 
 const sample = [
@@ -117,6 +117,18 @@ test('code style values and naming styles', () => {
   assert.equal(ec.sectionValue(vb.sections[1], 'visual_basic_style_prefer_isnot_expression'), 'true:suggestion');
   const removed = ec.removeConfigKeys(template, 1, key => key.startsWith(ec.namingPrefix('rule', 'types_should_be_pascal_case')));
   assert.equal(ec.namingModel(ec.parseConfig(removed).sections[1]).rules.length, 2);
+});
+
+test('Code Cleanup: the lines dotnet format rewrites with the system line ending get the one of their file back', () => {
+  // A CRLF file formatted on Linux or macOS (the rewritten lines end with LF); UTF-8 bytes and the BOM are kept.
+  const crlf = Buffer.from('\uFEFFnamespace Données\r\n{\n  class A { }\n}\r\n', 'utf8');
+  assert.equal(ownLineEndings(crlf, '\n').toString('utf8'), '\uFEFFnamespace Données\r\n{\r\n  class A { }\r\n}\r\n');
+  // An LF file formatted on Windows.
+  assert.equal(ownLineEndings(Buffer.from('a\nb\r\nc\n'), '\r\n').toString(), 'a\nb\nc\n');
+  // Uniform line endings (end_of_line set, or nothing rewritten) and UTF-16 files are left alone.
+  assert.equal(ownLineEndings(Buffer.from('a\r\nb\r\n'), '\n'), undefined);
+  assert.equal(ownLineEndings(Buffer.from('a\nb\n'), '\r\n'), undefined);
+  assert.equal(ownLineEndings(Buffer.from('\uFEFFa\r\nb\n', 'utf16le'), '\n'), undefined);
 });
 
 const ruleSet = [

@@ -207,22 +207,40 @@ async function verify() {
   assert.deepEqual((await ended(1)).states, { [`${prefix}/Fails`]: 'failed' });
 
   // ===== Debug Test at Cursor: the C# debugger attaches to the test host and stops at the first line of the test =====
-  // The debug adapter traffic (without module, thread and output events) is printed when the suite fails.
+  // The debug adapter traffic is printed when the suite fails, line by line: requests, responses and events, with the
+  // breakpoints, the first module of each session, the test assembly and the debugger's messages (not the other modules
+  // and their load messages, threads or program output).
   const stops = [];
   const traffic = [];
   const start = Date.now();
   vscode.debug.registerDebugAdapterTrackerFactory('*', {
-    createDebugAdapterTracker: tracked => ({
-      onWillReceiveMessage: message => traffic.push(`${Date.now() - start} > ${message.command} ${JSON.stringify(message.arguments ?? {}).slice(0, 160)}`),
-      onDidSendMessage: message => {
-        if (!['module', 'thread', 'output'].includes(message.event))
-          traffic.push(`${Date.now() - start} < ${message.command ?? message.event}${message.success === false ? ` FAILED ${message.message}` : ''}`);
-        if (message.type === 'event' && message.event === 'stopped') stops.push({ session: tracked, ...message.body });
-      },
-      onExit: code => traffic.push(`${Date.now() - start} adapter exit ${code}`)
-    })
+    createDebugAdapterTracker: tracked => {
+      const log = (direction, text) => traffic.push(`${Date.now() - start} ${tracked.type} ${direction} ${text}`);
+      let modules = 0;
+      return {
+        onWillReceiveMessage: message => log('>', `${message.command} ${JSON.stringify(message.arguments ?? {}).slice(0, 160)}`),
+        onDidSendMessage: message => {
+          const { body = {} } = message;
+          if (message.event === 'output') {
+            const text = String(body.output).trim();
+            if (['console', 'important'].includes(body.category) && (!/ Loaded '/.test(text) || /Tests\.dll'/i.test(text))) log('<', `output ${text.slice(0, 300)}`);
+          } else if (message.event === 'module') {
+            if (!modules++ || /^Tests\.dll$/i.test(body.module?.name ?? ''))
+              log('<', `module ${body.reason} ${body.module?.path ?? body.module?.name} ${body.module?.symbolStatus ?? ''}`);
+          } else if (message.event !== 'thread') {
+            const detail = message.event === 'breakpoint' || message.command === 'setBreakpoints' ? ` ${JSON.stringify(body).slice(0, 300)}` : '';
+            log('<', `${message.command ?? message.event}${message.success === false ? ` FAILED ${message.message}` : ''}${detail}`);
+          }
+          if (message.type === 'event' && message.event === 'stopped') stops.push({ session: tracked, ...message.body });
+        },
+        onExit: code => log('', `adapter exit ${code}`)
+      };
+    }
   });
-  dump = () => console.error(`MS tests: debug adapter traffic\n${traffic.join('\n')}`);
+  dump = () => {
+    console.error('MS tests: debug adapter traffic');
+    for (const line of traffic) console.error(line);
+  };
   let session;
   let terminated = false;
   vscode.debug.onDidStartDebugSession(started => {

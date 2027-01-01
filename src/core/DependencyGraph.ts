@@ -89,7 +89,12 @@ export function buildGraph(projects: GraphProject[], options: Pick<GraphOptions,
     const from = `p:${key(project.path)}`;
     for (const reference of project.references) {
       const id = `p:${key(reference)}`;
-      if (!nodes.has(id)) node(id, path.basename(reference, path.extname(reference)), 'external', path.extname(reference).slice(1), { path: reference });
+      if (!nodes.has(id)) {
+        // The last segment with either separator: references can keep the Windows paths of the project file.
+        const name = reference.split(/[\\/]/).pop() ?? reference;
+        const extension = path.extname(name);
+        node(id, name.slice(0, name.length - extension.length), 'external', extension.slice(1), { path: reference });
+      }
       edge(from, id, 'reference');
     }
     for (const dependency of project.dependencies) {
