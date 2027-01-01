@@ -2,7 +2,7 @@
   "name": "ms-solution-manager",
   "displayName": "%extension.displayName%",
   "description": "%extension.description%",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "publisher": "drlove",
   "license": "MIT",
   "icon": "media/icon.png",

@@ -125,10 +125,10 @@ npm run package   # creates ms-solution-manager-<version>.vsix
 2. Publish a GitHub release tagged `v<version>` (marked as a pre-release for a pre-release version). The `publish.yml`
    workflow checks that the tag matches `package.json`, packages the `.vsix`, attaches it to the release and publishes it:
    - to the **Visual Studio Marketplace** when the `VSCE_PAT` repository secret is set: create the publisher named in
-     `package.json` (`ms`) at <https://marketplace.visualstudio.com/manage>, then an Azure DevOps personal access
+     `package.json` (`drlove`) at <https://marketplace.visualstudio.com/manage>, then an Azure DevOps personal access
      token for *All accessible organizations* with the **Marketplace › Manage** scope;
    - to **Open VSX** when the `OVSX_PAT` secret is set: sign in at <https://open-vsx.org>, accept the publisher
-     agreement, create an access token, then the namespace once with `npx ovsx create-namespace ms -p <token>`.
+     agreement, create an access token, then the namespace once with `npx ovsx create-namespace drlove -p <token>`.
 3. **Actions › Publish › Run workflow** packages the `.vsix` without publishing anything, to check a release beforehand.
 
 > [!WARNING]

@@ -3,7 +3,7 @@
 All notable changes to MS Solution Manager (named Dr.Love Solution Manager up to 0.10.0) are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.11.0] — 2027-01-01
 
 ### Added
 - **Pack** (.NET project context menu): `dotnet pack` of SDK-style projects in the configuration of the active solution

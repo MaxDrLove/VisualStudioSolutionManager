@@ -79,7 +79,7 @@ You need **[VS Code](https://code.visualstudio.com/) 1.85+** and the **[.NET SDK
    ```
 
 > [!NOTE]
-> Up to 0.10.0, the releases are named **Dr.Love Solution Manager** (`drlove-solution-manager-<version>.vsix`, extension `drlove.drlove-solution-manager`). MS Solution Manager is the extension `drlove.ms-solution-manager`: uninstall Dr.Love Solution Manager before installing it. The features of [What's new](#whats-new) come with the next release — build from source to use them now.
+> Up to 0.10.0, the releases are named **Dr.Love Solution Manager** (`drlove-solution-manager-<version>.vsix`, extension `drlove.drlove-solution-manager`). Since 0.11.0, MS Solution Manager is the extension `drlove.ms-solution-manager`: uninstall Dr.Love Solution Manager before installing it.
 
 **From source**
 
@@ -104,7 +104,7 @@ New here? Run **MS: Get Started** from the Command Palette for a guided walkthro
 
 ## What's new
 
-Since 0.10.0 — coming with the next release; the [changelog](CHANGELOG.md) has the details:
+New in 0.11.0; the [changelog](CHANGELOG.md) has the details:
 
 - 🏷️ **New name: MS Solution Manager** (formerly Dr.Love Solution Manager). Settings and commands start with `ms.`; settings still set under their `drlove.*` names keep applying, and MS Solution Manager offers to rename them.
 - 🗂️ **The Solution Explorer of Visual Studio 2026**: File System view, types and members under code files, All-in-One Search (**Ctrl+Q**), Preview Selected Items, error and Git status badges, Git submenu, Pending Changes / Open Files / Errors Only filters, search in file contents (Match Case, Whole Word, regular expressions), Back / Forward, expanded nodes restored, Recent Solutions with pinning, Save Solution As, Open With…, Developer Command Prompt and PowerShell.

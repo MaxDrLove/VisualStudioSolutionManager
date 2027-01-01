@@ -433,7 +433,7 @@ Object.assign(pkg, {
   name: 'ms-solution-manager',
   displayName: nls('extension.displayName', 'MS Solution Manager'),
   description: nls('extension.description', 'Visual Studio 2026, 2022 and 2019 Solution Explorer for VS Code: .sln/.slnx solutions, C#, VB, F# and C++ projects, configurations, MSBuild builds, debugging, NuGet and vcpkg.'),
-  version: '0.10.0',
+  version: '0.11.0',
   // Visual Studio Marketplace publisher account (extension id drlove.ms-solution-manager).
   publisher: 'drlove',
   license: 'MIT',
