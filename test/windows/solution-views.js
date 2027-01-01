@@ -59,21 +59,26 @@ module.exports = async helpers => {
     await d.fails(/All the Solution Explorer views are in use/, 'newSolutionExplorerView', await project('Lib'));
 
     // ===== Keyboard shortcuts act on the view's selection =====
-    // A reveal racing with a refresh of the view can be dropped by VS Code: reveal again until it is selected.
-    let attempts = 0;
-    await until(async () => {
-      if (second.tree.selection.length === 1 && second.tree.selection[0].name === 'App') return true;
-      if (attempts++ % 20 === 0) {
-        const appInView = (await second.getChildren(await rootOf(second))).find(n => n.name === 'App');
-        await second.tree.reveal(appInView, { select: true, focus: true });
-      }
-      return false;
-    }, 'App selected in view 2');
+    // Lib selected in the main tree, then App in view 2 (focused). A reveal racing with a refresh of the tree can be
+    // dropped by VS Code: reveal again until it is selected.
+    const select = async (tree, find, name, focus) => {
+      let attempts = 0;
+      let selected;
+      await until(async () => {
+        if (tree.selection.length === 1 && tree.selection[0].name === name) return (selected = tree.selection[0]);
+        if (attempts++ % 20 === 0) await tree.reveal(await find(), { select: true, focus });
+        return false;
+      }, `${name} selected`);
+      return selected;
+    };
+    const lib = await select(explorer.view, () => project('Lib'), 'Lib', false);
+    await select(second.tree, async () => (await second.getChildren(await rootOf(second))).find(n => n.name === 'App'), 'App', true);
     await vscode.env.clipboard.writeText('');
     await vscode.commands.executeCommand('ms.inView', { view: 2, command: 'copyPath' });
     d.settle('copyPath in view 2');
     assert.ok(same(await vscode.env.clipboard.readText(), file('App', 'App.csproj')), 'copied from the view selection');
-    assert.deepEqual(explorer.selection.map(n => n.id), explorer.view.selection.map(n => n.id), 'the main tree selection is used again afterwards');
+    // Also while a refresh of the main tree empties its TreeView.selection for a moment (the selection last reported).
+    assert.deepEqual(explorer.selection.map(n => n.id), [lib.id], 'the main tree selection is used again afterwards');
 
     // The views follow changes of the solution (shared model).
     await vscode.commands.executeCommand('ms.hideAllFilesView1');
