@@ -1,0 +1,15 @@
+<Project>
+  <!-- Central Package Management: the versions of the packages of every project, which reference them without version. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="MSTest.TestAdapter" Version="3.6.2" />
+    <PackageVersion Include="MSTest.TestFramework" Version="3.6.2" />
+    <!-- With central versions, the F# SDK no longer references FSharp.Core implicitly: Core.FSharp references it, here
+         at the version of the F# compiler of the SDK (FSCorePackageVersion, set in F# projects only), which the SDK
+         ships in its library-packs folder (no download). -->
+    <PackageVersion Include="FSharp.Core" Version="$(FSCorePackageVersion)" Condition="'$(FSCorePackageVersion)' != ''" />
+  </ItemGroup>
+</Project>

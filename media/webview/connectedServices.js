@@ -62,7 +62,8 @@
   }
 
   function row(service, index) {
-    return h('tr', { id: `service-${index}`, 'data-id': service.id, class: selected === service.id ? 'selected' : '', onclick: () => { selected = service.id; ui.draw(); } },
+    return h('tr', ui.clickable({ id: `service-${index}`, 'data-id': service.id, class: selected === service.id ? 'selected' : '', onclick: () => { selected = service.id; ui.draw(); } },
+      selected === service.id),
       h('td', {}, h('strong', { text: service.name }),
         service.details.grpcServices ? h('div', { class: 'hint', text: ui.format(s.generatedServices, service.details.grpcServices) }) : null,
         service.details.connectionId ? h('div', { class: 'hint', text: ui.format(s.connection, service.details.connectionId) }) : null),

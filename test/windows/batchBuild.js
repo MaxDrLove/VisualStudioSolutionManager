@@ -37,7 +37,15 @@ module.exports = async ({ assert, explorer, file, read, open, click, check, solu
   assert.equal(batch.state.rows[debug].projects, 1, 'App excluded');
   const result = file('Lib', 'result.txt');
   if (fs.existsSync(result)) fs.rmSync(result);
-  await click(batch, 'build');
+  // Lib may already be up to date in Debug | Any CPU: without the fast up-to-date check, MSBuild builds it and runs its target.
+  const vscode = require('vscode');
+  const settings = vscode.workspace.getConfiguration('ms');
+  await settings.update('fastUpToDateCheck', false, vscode.ConfigurationTarget.Global);
+  try {
+    await click(batch, 'build');
+  } finally {
+    await settings.update('fastUpToDateCheck', undefined, vscode.ConfigurationTarget.Global);
+  }
   check('batch build');
   assert.match(fs.readFileSync(result, 'utf8'), /^Debug\|AnyCPU\|/);
   assert.ok(batch.text.includes(`1 of ${total} configurations selected`), 'checks kept after the build');

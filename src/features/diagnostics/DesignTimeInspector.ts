@@ -133,7 +133,7 @@ export async function openDesignTimeInspector(explorer: SolutionExplorer, soluti
         }
       },
       open: ({ file, line, column }: { file: string; line?: number; column?: number }) => openLocation(file, line, column),
-      openLog: async () => { if (build?.log) await openWithDesigner(build.log, 'drlove.binlog'); },
+      openLog: async () => { if (build?.log) await openWithDesigner(build.log, 'ms.binlog'); },
       close: () => CLOSE
     },
     free: ['configure', 'refresh', 'open', 'openLog', 'close']

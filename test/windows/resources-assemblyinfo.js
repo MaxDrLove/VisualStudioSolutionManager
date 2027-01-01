@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-module.exports = async ({ assert, vscode, explorer, Window, file, read, open, click, change, check, until, solution }) => {
+module.exports = async ({ assert, explorer, Window, file, read, open, click, change, check, until, solution }) => {
   const csproj = file('Lib', 'Lib.csproj');
   const original = read('Lib', 'Lib.csproj');
   const key = `assemblyInfo:${csproj.toLowerCase()}`;
@@ -14,7 +14,7 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, open, cl
     try {
       execFileSync('dotnet', ['build', csproj, '-nologo', '-v:q'], { cwd: path.dirname(csproj), stdio: 'pipe', timeout: 600000 });
     } catch (error) {
-      throw new Error(`Lib build failed: ${error.stdout}`);
+      throw new Error(`Lib build failed: ${error.stdout}`, { cause: error });
     }
     const tfm = fs.readdirSync(file('Lib', 'bin', 'Debug')).find(f => fs.existsSync(file('Lib', 'bin', 'Debug', f, 'Lib.dll')));
     const dll = file('Lib', 'bin', 'Debug', tfm, 'Lib.dll');

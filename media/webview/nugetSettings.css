@@ -1,0 +1,18 @@
+/* NuGet Package Manager Settings: sources, Package Source Mapping, audit and configuration files tables. */
+.nuget-settings .settings-info { padding: 4px 14px; border-bottom: 1px solid var(--border); word-break: break-all; }
+.nuget-settings .settings-info .button { margin-left: 6px; }
+.nuget-settings .table { width: 100%; }
+.nuget-settings .table td.name, .nuget-settings .table td.pattern { white-space: nowrap; }
+.nuget-settings .table td .tag { margin-left: 6px; }
+.nuget-settings .table td.value { font-family: var(--vscode-editor-font-family); word-break: break-all; white-space: normal; }
+.nuget-settings .table td.file { color: var(--muted); white-space: nowrap; }
+.nuget-settings .table td.actions { white-space: nowrap; text-align: right; width: 1%; }
+.nuget-settings .table td.actions .button { margin-left: 4px; }
+.nuget-settings .table tr.disabled td.name, .nuget-settings .table tr.disabled td.value { color: var(--muted); }
+.nuget-settings .mapping-sources { white-space: normal; }
+.nuget-settings .mapping-sources .checkbox { margin-right: 14px; display: inline-flex; }
+.nuget-settings #audit { padding: 8px 14px; }
+.nuget-settings #audit h2 { font-size: 1.05em; margin: 16px 0 4px; }
+.nuget-settings .audit-row { padding: 2px 0; }
+.nuget-settings .audit-row .field-label { display: inline-block; min-width: 290px; }
+.nuget-settings .error-text { color: var(--vscode-errorForeground); }

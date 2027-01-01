@@ -1,0 +1,46 @@
+/* Diagnostic Tools window (theme colors only). */
+.diagnostics .tabs { padding: 0 14px; }
+.diagnostics .body > .section { flex: 1; min-width: 0; align-self: flex-start; }
+.diagnostics .banner { padding: 6px 14px; margin: 6px 14px; border-left: 3px solid var(--vscode-button-background); white-space: pre-wrap; }
+.diagnostics .section .banner { margin: 0; }
+.diagnostics .banner.warning { border-left-color: var(--vscode-editorWarning-foreground); }
+.diagnostics .banner.error { border-left-color: var(--vscode-editorError-foreground); }
+.diagnostics .header .dropdown { min-width: 320px; max-width: 60vw; }
+.diagnostics .header .subtitle { max-width: 60vw; font-family: var(--vscode-editor-font-family); }
+.diagnostics .toolbar { padding: 0; border: none; background: transparent; }
+.diagnostics .toolbar .textbox { min-width: 220px; }
+.diagnostics .muted { color: var(--muted); }
+.diagnostics .table { width: 100%; }
+.diagnostics .table th.number, .diagnostics .table td.number { text-align: right; font-variant-numeric: tabular-nums; }
+.diagnostics .table td.function, .diagnostics .table td.type { font-family: var(--vscode-editor-font-family); white-space: normal; word-break: break-all; }
+.diagnostics .table tr.external td.function, .diagnostics .table tr.external td.type { color: var(--muted); }
+.diagnostics .table tbody tr[tabindex] { cursor: default; }
+.diagnostics .table td.up, .diagnostics .diff.up { color: var(--vscode-editorWarning-foreground); }
+.diagnostics .diff { color: var(--muted); }
+.diagnostics button.sort { border: none; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 0; cursor: pointer; }
+.diagnostics button.sort:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+.diagnostics .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.diagnostics .card { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 3px;
+  background: var(--vscode-editorWidget-background, transparent); }
+.diagnostics .card-title { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.diagnostics .card-value { font-size: 1.5em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.diagnostics svg.sparkline { width: 100%; height: 36px; }
+.diagnostics svg.sparkline polyline { fill: none; stroke: var(--vscode-charts-blue, var(--vscode-button-background)); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.diagnostics svg.sparkline circle { fill: var(--vscode-charts-blue, var(--vscode-button-background)); }
+.diagnostics .snapshots { display: flex; flex-wrap: wrap; gap: 8px; }
+.diagnostics .snapshot { display: flex; flex-direction: column; gap: 2px; min-width: 200px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 3px; cursor: pointer; }
+.diagnostics .snapshot:hover { background: var(--hover); }
+.diagnostics .snapshot.selected { background: var(--inactive-selection); border-color: var(--vscode-focusBorder); }
+.diagnostics .snapshot:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.diagnostics .snapshot-title { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.diagnostics .table td.query { max-width: 60vw; }
+.diagnostics .table .query-text { font-family: var(--vscode-editor-font-family); white-space: pre-wrap; word-break: break-word;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.diagnostics .table tr.failed .query-text, .diagnostics .table td.error-text { color: var(--vscode-editorError-foreground); }
+.diagnostics .table td.outcome.faulted { color: var(--vscode-editorError-foreground); }
+.diagnostics .table td.outcome.canceled, .diagnostics .table td.outcome.running { color: var(--vscode-editorWarning-foreground); }
+.diagnostics .table td.timeline-cell { width: 30%; min-width: 120px; }
+.diagnostics .timeline { position: relative; height: 10px; background: var(--vscode-editorWidget-background, transparent); border: 1px solid var(--border); }
+.diagnostics .timeline .bar { position: absolute; top: 0; bottom: 0; background: var(--vscode-charts-blue, var(--vscode-button-background)); }
+.diagnostics .timeline .bar.faulted { background: var(--vscode-charts-red, var(--vscode-editorError-foreground)); }
+.diagnostics .timeline .bar.canceled, .diagnostics .timeline .bar.running { background: var(--vscode-charts-yellow, var(--vscode-editorWarning-foreground)); }

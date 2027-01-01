@@ -23,10 +23,10 @@
       h('table', { class: 'table load-projects' },
         h('thead', {}, h('tr', {}, h('th', { text: s.project }), h('th', { text: s.status }), h('th', { text: s.evaluation }),
           h('th', { class: 'center', text: s.errors }), h('th', { class: 'center', text: s.warnings }), h('th', { text: s.restore }))),
-        h('tbody', {}, state.projects.map((row, index) => h('tr', {
+        h('tbody', {}, state.projects.map((row, index) => h('tr', ui.clickable({
           id: `project-${index}`, class: ['clickable', row.path === state.selected && 'selected'], title: row.message || row.path,
           onclick: () => ui.run('select', { project: row.path })
-        },
+        }, row.path === state.selected),
         h('td', { text: row.name }),
         h('td', {}, tag(s[`status_${row.status}`] || row.status, statusClass[row.status])),
         h('td', { text: duration(row.evaluationMs) }),
@@ -99,7 +99,8 @@
   function messageTable(messages, prefix) {
     return h('table', { class: 'table messages', id: `${prefix}s` },
       h('thead', {}, h('tr', {}, h('th', { text: s.severity }), h('th', { text: s.code }), h('th', { text: s.message }), h('th', { text: s.file }))),
-      h('tbody', {}, messages.map((m, index) => h('tr', { id: `${prefix}-${index}`, class: m.file && 'clickable', title: m.file || '', onclick: () => open(m.file, m.line, m.column) },
+      h('tbody', {}, messages.map((m, index) => h('tr', m.file ? ui.clickable({ id: `${prefix}-${index}`, class: 'clickable', title: m.file, onclick: () => open(m.file, m.line, m.column) })
+        : { id: `${prefix}-${index}`, title: '' },
         h('td', {}, tag(s[`severity_${m.severity}`] || m.severity, severityClass[m.severity])),
         h('td', { text: m.code || '' }), h('td', { class: 'wrap', text: m.message }), h('td', { text: where(m) })))));
   }
@@ -124,12 +125,12 @@
         ui.textbox(importFilter, null, { id: 'imports-filter', class: 'search', placeholder: s.filter, onInput: value => { importFilter = value; ui.draw(); } })),
       h('div', { class: 'hint', text: ui.format(s.importsHint, ui.number(imported), ui.number(list.length - imported - 1)) }),
       state.details.inspection.importEvents ? null : h('div', { class: 'hint', text: s.noImportEvents }),
-      h('div', { class: 'imports', id: 'imports' }, shown.map(entry => h('div', {
+      h('div', { class: 'imports', id: 'imports' }, shown.map(entry => h('div', ui.clickable({
         id: `import-${entry.id}`, class: ['import', `depth-${Math.min(depth(entry), 30)}`, entry.status, special(entry) && 'special', entry.sdk && 'sdk'],
         title: [entry.file || entry.project, entry.importer ? `${s.importer}: ${entry.importer}(${entry.line})` : '', entry.condition ? `${s.condition}: ${entry.condition}` : '', entry.message || '']
           .filter(Boolean).join('\n'),
         onclick: () => entry.importer && entry.status !== 'project' ? open(entry.importer, entry.line, entry.column) : open(entry.file)
-      },
+      }),
       h('span', { class: 'import-name', text: entry.file ? entry.file.split(/[\\/]/).pop() : entry.project }),
       entry.sdk ? h('span', { class: 'tag', text: entry.sdkVersion ? `${entry.sdk} ${entry.sdkVersion}` : entry.sdk }) : null,
       entry.status !== 'imported' && entry.status !== 'project' ? tag(s[`importStatus_${entry.status}`] || entry.status, entry.status === 'missing' ? 'error' : 'muted') : null,

@@ -70,10 +70,10 @@
     const profile = state.profiles.find(p => p.name === selected);
     const options = [{ value: '', label: s.notSet }, ...state.environments.map(e => ({ value: e, label: e })), { value: custom, label: s.newEnvironment }];
     return h('div', { class: 'split' },
-      h('div', { class: 'list', id: 'profiles' }, state.profiles.map(p => h('div', {
-        class: ['list-item', p.name === selected ? 'selected' : ''], id: `profile-${p.name}`, tabindex: 0,
+      h('div', { class: 'list', id: 'profiles' }, state.profiles.map(p => h('div', ui.clickable({
+        class: ['list-item', p.name === selected ? 'selected' : ''], id: `profile-${p.name}`,
         onclick: () => { selected = p.name; newVariable = undefined; ui.draw(); }
-      },
+      }, p.name === selected),
       h('span', { class: 'name', text: p.name }),
       h('span', { class: 'meta', text: p.environment || s.notSet }),
       h('span', { class: 'summary', text: ui.format(s.command, p.commandName) })))),

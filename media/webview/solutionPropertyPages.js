@@ -13,7 +13,6 @@
 
   const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
   const candidates = state => state.projects.filter(p => p.usable);
-  const projectName = (state, file) => (state.projects.find(p => same(p.path, file)) || { name: file }).name;
   const pendingCount = () => (startup ? 1 : 0) + dependencies.size;
 
   // The current startup selection as a draft: startup projects first (launch order), then the other candidates.
@@ -110,7 +109,7 @@
           h('thead', null, h('tr', null, h('th', { text: s.project }), h('th', { text: s.action }))),
           h('tbody', null, current.rows.map(row => {
             const p = list.find(c => same(c.path, row.project));
-            return h('tr', {
+            return h('tr', ui.clickable({
               id: `row-${p.name}`, class: same(row.project, selectedRow) && 'selected',
               onclick: event => {
                 // Redrawing would close the drop-down the user just opened.
@@ -118,7 +117,7 @@
                 selectedRow = row.project;
                 ui.draw();
               }
-            }, h('td', { text: label(p) }),
+            }, same(row.project, selectedRow)), h('td', { text: label(p) }),
             h('td', null, ui.select(actions, row.action, value => editStartup(state, next => {
               selectedRow = row.project;
               next.rows.find(r => same(r.project, row.project)).action = value;

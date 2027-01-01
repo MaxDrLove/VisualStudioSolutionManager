@@ -81,9 +81,9 @@
       h('div', { class: 'body' }, h('div', { class: 'split' },
         h('div', { class: 'list', id: 'items' },
           h('div', { class: 'section-title padded', text: s.items }),
-          h('table', { class: 'table', id: 'item-table' }, h('tbody', {}, state.items.map((item, index) => h('tr', {
-            class: index === focus && 'selected', onclick: event => { if (event.target.type !== 'checkbox') { focus = index; ui.draw(); } }
-          },
+          h('table', { class: 'table', id: 'item-table' }, h('tbody', {}, state.items.map((item, index) => h('tr', ui.clickable({
+            id: `item-row-${index}`, class: index === focus && 'selected', onclick: event => { if (event.target.type !== 'checkbox') { focus = index; ui.draw(); } }
+          }, index === focus),
           h('td', { class: 'center' }, ui.checkbox(null, checked.has(id(item)), value => { value ? checked.add(id(item)) : checked.delete(id(item)); ui.draw(); },
             { id: `item-${item.relative}`, label: item.relative })),
           h('td', { class: 'path', text: item.relative }), h('td', { class: 'hint', text: item.type }),

@@ -322,6 +322,180 @@ test('Builds the selected second target framework directly', async t => {
   assert.ok(fs.existsSync(second.targetPath));
 });
 
+// Build controls: Build Selection builds only the chosen projects (through a temporary solution filter), the verbosity and
+// the parallel build count reach MSBuild (the defaults stay minimal and unset), Run MSBuild Target lists the project's
+// targets and runs one with global properties (a value keeps its semicolon), and invalid names are rejected.
+test('Build selection, verbosity, parallel builds and custom targets', async t => {
+  const { solution, project, framework, file, write, cleanup } = buildFixture('slnx');
+  t.after(cleanup);
+  write('Other/Other.csproj', `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${framework}</TargetFramework>
+    <NuGetAudit>false</NuGetAudit></PropertyGroup></Project>`);
+  write('Other/Other.cs', 'class Other {}');
+  write('Demo.slnx', `<Solution><Project Path="Lib/Lib.csproj" /><Project Path="Other/Other.csproj" /></Solution>`);
+  write('Directory.Build.targets', `<Project><Target Name="Greet">
+    <WriteLinesToFile File="$(GreetFile)" Lines="$(Greeting)" Overwrite="true" /></Target></Project>`);
+  const signal = new AbortController().signal;
+  const run = async (project, target, data) => {
+    const lines = [];
+    const code = await build(solution, project, target, {}, line => lines.push(line), signal, false, data);
+    return { code, lines, command: lines.find(line => line.includes('-verbosity:')) ?? '' };
+  };
+  const selection = await run(undefined, 'Build', { projects: [project], verbosity: 'normal', maxCpuCount: 2 });
+  assert.equal(selection.code, 0, selection.lines.join('\n'));
+  assert.match(selection.command, /ms-\w+\.slnf -nologo/);
+  assert.match(selection.command, / -verbosity:normal -maxCpuCount:2 /);
+  assert.ok(selection.lines.some(line => /Done Building Project/.test(line)), 'normal verbosity output');
+  assert.ok(fs.existsSync(file('Lib', 'result.txt')));
+  assert.ok(!fs.existsSync(file('Other', 'bin')));
+  const clean = await run(undefined, 'Clean');
+  assert.equal(clean.code, 0, clean.lines.join('\n'));
+  assert.match(clean.command, /Demo\.slnx -nologo .* -verbosity:minimal /);
+  assert.match(clean.command, / -consoleLoggerParameters:NoSummary;DisableConsoleColor /);
+  assert.doesNotMatch(clean.command, /maxCpuCount/);
+  // Build terminal: MSBuild prints its colors, and the problems are still read.
+  write('Other/Broken.cs', 'class Broken { int Value => missing; }');
+  const colored = await run(file('Other', 'Other.csproj'), 'Build', { colors: true });
+  fs.rmSync(file('Other', 'Broken.cs'));
+  assert.equal(colored.code, 1, colored.lines.join('\n'));
+  assert.match(colored.command, / -consoleLoggerParameters:NoSummary;ForceConsoleColor /);
+  const { parseBuildLine } = require('../out/core/BuildOutput');
+  const error = colored.lines.find(line => line.includes('CS0103'));
+  assert.ok(error?.includes('\x1b[31;1m'), colored.lines.join('\n'));
+  const problem = parseBuildLine(error, file('Other', 'Other.csproj'));
+  assert.deepEqual([problem.file, problem.line, problem.code, problem.severity], [file('Other', 'Broken.cs'), 0, 'CS0103', 'error']);
+
+  const names = await invoke(solution, { action: 'projectTargets', project });
+  assert.ok(['Build', 'Rebuild', 'Greet', 'CheckSelection'].every(name => names.includes(name)), names.join(', '));
+  const greeting = file('greeting.txt');
+  const custom = await run(project, 'Custom', { targets: ' Greet ', properties: { GreetFile: greeting, Greeting: 'Hello;World' } });
+  assert.equal(custom.code, 0, custom.lines.join('\n'));
+  assert.match(custom.command, / -target:Greet /);
+  assert.equal(fs.readFileSync(greeting, 'utf8').trim(), 'Hello;World');
+  const badTarget = await run(project, 'Custom', { targets: 'Greet;Not a target' });
+  assert.equal(badTarget.code, 1);
+  assert.ok(badTarget.lines.some(line => line.includes('Enter one or more MSBuild target names separated by semicolons.')), badTarget.lines.join('\n'));
+  const badProperty = await run(project, 'Custom', { targets: 'Greet', properties: { 'Greet File': greeting } });
+  assert.equal(badProperty.code, 1);
+  assert.ok(badProperty.lines.some(line => line.includes('Invalid MSBuild property name: Greet File')), badProperty.lines.join('\n'));
+  const outside = await run(undefined, 'Build', { projects: [file('Missing', 'Missing.csproj')] });
+  assert.equal(outside.code, 1);
+  assert.ok(outside.lines.some(line => line.includes('None of the selected projects is loaded.')), outside.lines.join('\n'));
+});
+
+// Compile (Ctrl+F7): only the selected C++ source file is compiled, without linking, whether its Include is relative with a
+// forward slash or starts with a directory property; files of other projects are rejected.
+test('Visual C++: Compile a single source file', { skip: process.platform !== 'win32' }, async t => {
+  const { solution, file, write, cleanup } = fixture('slnx');
+  t.after(cleanup);
+  write('Demo.slnx', `<Solution><Configurations><Platform Name="x64" /></Configurations>
+    <Project Path="Native/Native.vcxproj" /><Project Path="Lib/Lib.csproj" /></Solution>`);
+  write('Native/Native.vcxproj', `<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <ItemGroup Label="ProjectConfigurations">
+      <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    </ItemGroup>
+    <PropertyGroup Label="Globals"><ProjectGuid>{5B0C2F55-0E7B-4C7F-9C38-0A8E1C3B6A11}</ProjectGuid><WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion></PropertyGroup>
+    <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.Default.props" />
+    <PropertyGroup Label="Configuration"><ConfigurationType>Application</ConfigurationType><PlatformToolset>$(DefaultPlatformToolset)</PlatformToolset></PropertyGroup>
+    <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.props" />
+    <ItemGroup>
+      <ClCompile Include="main.cpp" />
+      <ClCompile Include="src/util.cpp" />
+      <ClCompile Include="$(MSBuildThisFileDirectory)extra.cpp" />
+    </ItemGroup>
+    <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.targets" />
+  </Project>`);
+  write('Native/main.cpp', 'int util(); int main() { return util(); }');
+  write('Native/src/util.cpp', 'int util() { return 0; }');
+  write('Native/extra.cpp', 'int extra() { return 1; }');
+  const project = file('Native', 'Native.vcxproj');
+  const objects = () => fs.readdirSync(file('Native'), { recursive: true }).filter(name => name.endsWith('.obj')).map(name => path.basename(name)).sort();
+  const compile = async source => {
+    const lines = [];
+    const code = await build(solution, project, 'Compile', {}, line => lines.push(line), new AbortController().signal, false, { file: source });
+    return { code, lines };
+  };
+  const util = await compile(file('Native', 'src', 'util.cpp'));
+  assert.equal(util.code, 0, util.lines.join('\n'));
+  assert.ok(util.lines.some(line => line.includes('-target:ClCompile') && line.includes('-property:SelectedFiles=src/util.cpp')), util.lines.join('\n'));
+  assert.deepEqual(objects(), ['util.obj']);
+  const extra = await compile(file('Native', 'extra.cpp'));
+  assert.equal(extra.code, 0, extra.lines.join('\n'));
+  assert.deepEqual(objects(), ['extra.obj', 'util.obj']);
+  assert.ok(!fs.readdirSync(file('Native'), { recursive: true }).some(name => name.endsWith('.exe')), 'Compile does not link');
+  const lines = [];
+  const managed = await build(solution, file('Lib', 'Lib.csproj'), 'Compile', {}, line => lines.push(line), new AbortController().signal, false,
+    { file: file('Lib', 'Class1.cs') });
+  assert.equal(managed, 1);
+  assert.ok(lines.some(line => line.includes('Compile applies to the source files of C++ projects.')), lines.join('\n'));
+});
+
+// Publish window: the helper lists the profiles (*.pubxml) with their unconditional properties, edits them in place (BOM,
+// CRLF and comment kept, new properties appended) and publishes with one: its configuration and platform replace the
+// solution's, its runtime, single-file setting and PublishDir apply, and a web Folder profile publishes to its PublishUrl
+// (passed as PublishDir, which dotnet publish does not read from PublishUrl).
+test('Publish profiles: list, in-place edits and publishing with Folder profiles', async t => {
+  const { solution, project, framework, file, cleanup } = buildFixture('slnx');
+  t.after(cleanup);
+  const { folderProfileText } = require('../out/core/Publish');
+  const folder = file('Lib', 'Properties', 'PublishProfiles');
+  fs.mkdirSync(folder, { recursive: true });
+  const profile = path.join(folder, 'FolderProfile.pubxml');
+  const vsText = folderProfileText({ web: false, configuration: 'Release', platform: 'AnyCPU', framework, location: `bin\\Release\\${framework}\\publish\\` });
+  fs.writeFileSync(profile, vsText);
+  const site = folderProfileText({ web: true, configuration: 'Release', platform: 'AnyCPU', framework, location: 'site\\' })
+    .replace('</Project>', '  <PropertyGroup Condition="\'$(Never)\' == \'true\'">\r\n    <PublishUrl>never\\</PublishUrl>\r\n  </PropertyGroup>\r\n</Project>');
+  fs.writeFileSync(path.join(folder, 'Site.pubxml'), site);
+  fs.writeFileSync(path.join(folder, 'Site.pubxml.user'), '<Project />');
+  fs.writeFileSync(path.join(folder, 'Broken.pubxml'), '<Project><PropertyGroup>');
+
+  const list = await invoke(solution, { action: 'publishProfiles', data: { folder } });
+  assert.deepEqual(list.map(p => [p.name, p.file, p.user, Boolean(p.error)]),
+    [['Broken', path.join(folder, 'Broken.pubxml'), false, true], ['FolderProfile', profile, false, false], ['Site', path.join(folder, 'Site.pubxml'), true, false]]);
+  assert.deepEqual(list[1].properties, {
+    Configuration: 'Release', Platform: 'Any CPU', PublishDir: `bin\\Release\\${framework}\\publish\\`, PublishProtocol: 'FileSystem', _TargetId: 'Folder',
+    TargetFramework: framework, SelfContained: 'false'
+  });
+  assert.equal(list[2].properties.PublishUrl, 'site\\');
+  assert.deepEqual(await invoke(solution, { action: 'publishProfiles', data: { folder: file('Lib', 'Missing') } }), []);
+
+  const edit = properties => invoke(solution, { action: 'serviceApply', project, data: { fileProperties: [{ path: profile, properties }] } });
+  const rid = `${{ win32: 'win', darwin: 'osx' }[process.platform] ?? 'linux'}-${process.arch === 'arm64' ? 'arm64' : 'x64'}`;
+  const location = ['out', 'folder', ''].join(path.sep);
+  await edit({ Configuration: 'Staging', Platform: 'x64', PublishDir: location, RuntimeIdentifier: rid, PublishSingleFile: 'true' });
+  assert.equal(fs.readFileSync(profile, 'utf8'), vsText
+    .replace('<Configuration>Release<', '<Configuration>Staging<').replace('<Platform>Any CPU<', '<Platform>x64<')
+    .replace(`<PublishDir>bin\\Release\\${framework}\\publish\\<`, `<PublishDir>${location}<`)
+    .replace('<SelfContained>false</SelfContained>\r\n', `<SelfContained>false</SelfContained>\r\n    <RuntimeIdentifier>${rid}</RuntimeIdentifier>\r\n` +
+      '    <PublishSingleFile>true</PublishSingleFile>\r\n'));
+  await assert.rejects(invoke(solution, { action: 'serviceApply', project, data: { fileProperties: [{ path: project, properties: { A: '1' } }] } }),
+    /The project file cannot be replaced\./);
+  await assert.rejects(edit({ 'Bad Name': '1' }), /Invalid property name/);
+
+  const publish = async data => {
+    const lines = [];
+    const code = await build(solution, project, 'Publish', {}, line => lines.push(line), new AbortController().signal, false, data);
+    assert.equal(code, 0, lines.join('\n'));
+  };
+  const result = () => fs.readFileSync(file('Lib', 'result.txt'), 'utf8').trim();
+  // A single framework-dependent executable for the current runtime, built in the profile's Staging|x64 configuration.
+  await publish({ publishProfile: 'FolderProfile', configuration: 'Staging', platform: 'x64' });
+  assert.equal(result(), `Staging|x64|${framework}`);
+  const output = file('Lib', 'out', 'folder');
+  assert.ok(fs.existsSync(path.join(output, process.platform === 'win32' ? 'Lib.exe' : 'Lib')), fs.readdirSync(output).join(', '));
+  assert.ok(!fs.existsSync(path.join(output, 'Lib.dll')), 'the assembly is bundled in the single file');
+  // Back to a portable profile: RuntimeIdentifier and PublishSingleFile removed from the file.
+  await edit({ RuntimeIdentifier: null, PublishSingleFile: null });
+  assert.equal(fs.readFileSync(profile, 'utf8'), vsText
+    .replace('<Configuration>Release<', '<Configuration>Staging<').replace('<Platform>Any CPU<', '<Platform>x64<')
+    .replace(`<PublishDir>bin\\Release\\${framework}\\publish\\<`, `<PublishDir>${location}<`));
+
+  const siteFolder = file('Lib', 'site') + path.sep;
+  await publish({ publishProfile: 'Site', configuration: 'Release', platform: 'AnyCPU', publishDir: siteFolder });
+  assert.equal(result(), `Release|AnyCPU|${framework}`);
+  assert.ok(fs.existsSync(path.join(siteFolder, 'Lib.dll')));
+  assert.ok(!fs.existsSync(file('Lib', 'bin', 'Release', framework, 'publish')));
+});
+
 // Aborting while an MSBuild target runs returns exit code 2 and the build does not go on (no result.txt).
 test('Cancellation during an MSBuild target stops the build', async t => {
   const { solution, project, file, cleanup, write } = buildFixture('slnx');
@@ -395,6 +569,29 @@ test('Solution folders and items, dependencies and build order', async t => {
   assert.ok(fs.existsSync(app) && fs.existsSync(lib));
 });
 
+// Solution-wide operations evaluate the projects together, without the default item globs: the configurations of
+// several projects come from one request (null for a project outside the solution), and a ProjectReference added to
+// an import after previous evaluations read it is seen by the next build order.
+test('Batched light evaluations: configuration choices and imported references', async t => {
+  const { solution, app, lib, file, write, cleanup } = fixture('slnx');
+  t.after(cleanup);
+  // Older than the 2 seconds during which a fresh file is not kept in the MSBuild XML cache.
+  const props = file('Directory.Build.props');
+  const past = new Date(Date.now() - 3600000);
+  fs.utimesSync(props, past, past);
+  const [appChoices, libChoices, outside] = await invoke(solution, { action: 'choices', projects: [app, lib, file('Other', 'Other.csproj')] });
+  const labels = evaluation => evaluation.choices.map(c => `${c.configurationName}|${c.platform}`).sort();
+  assert.deepEqual(labels(appChoices), ['Debug|Any CPU', 'Release|Any CPU']);
+  assert.deepEqual(appChoices.targetFrameworks, ['net8.0']);
+  assert.ok(appChoices.references.some(r => r.kind === 'ProjectReference' && r.path === lib));
+  assert.deepEqual(labels(libChoices), ['Debug|Any CPU', 'Release|Any CPU']);
+  assert.equal(outside, null);
+  assert.deepEqual((await buildOrder(solution)).map(p => p.path), [lib, app]);
+  write('Directory.Build.props', `<Project><PropertyGroup><ShowShared>true</ShowShared></PropertyGroup>
+    <ItemGroup Condition="'$(MSBuildProjectName)' == 'Lib'"><ProjectReference Include="../App/App.csproj" /></ItemGroup></Project>`);
+  await assert.rejects(buildOrder(solution), /dependency cycle/);
+});
+
 // Migrating keeps the .sln and produces an equivalent .slnx (configurations, projects, folders); a .slnf
 // filter marks filtered projects; building the filter or the solution with App unloaded skips the broken App.
 test('Migration from .sln to .slnx, .slnf filter and building only loaded projects', async t => {
@@ -421,6 +618,29 @@ test('Migration from .sln to .slnx, .slnf filter and building only loaded projec
   };
   await run(filter, {});
   await run(migrated.path, { unloaded: [app] });
+});
+
+// Save Solution As: a .slnx saved as a .sln in a subfolder keeps its projects, folders, configurations and solution
+// items, with paths rebased on the new folder (the dotnet CLI reads it); the original is untouched, and the copy can
+// neither replace the original nor use another extension.
+test('Save Solution As: .slnx to .sln in another folder', async t => {
+  const { solution, app, lib, file, dotnet, cleanup } = fixture('slnx');
+  t.after(cleanup);
+  await editSolution(solution, { action: 'addSolutionItems', folder: '/Sources/', files: [file('Directory.Build.props')] });
+  const original = fs.readFileSync(solution);
+  fs.mkdirSync(file('Copies'));
+  const saved = await editSolution(solution, { action: 'saveAs', destination: file('Copies', 'Demo Copy.sln') });
+  assert.equal(saved.path, file('Copies', 'Demo Copy.sln'));
+  assert.deepEqual(fs.readFileSync(solution), original);
+  const copy = await parseSolution(saved.path);
+  assert.deepEqual(copy.projects.map(p => p.path).sort(), [app, lib].sort());
+  assert.equal(copy.projects.find(p => p.path === app).folder, '/Sources/Applications/');
+  assert.deepEqual(copy.folders.find(f => f.path === '/Sources/').files, [file('Directory.Build.props')]);
+  assert.deepEqual([...copy.buildTypes].sort(), ['Debug', 'Release']);
+  assert.deepEqual(dotnet('sln', saved.path, 'list').split(/\r?\n/).filter(line => /proj$/.test(line)).sort(),
+    [path.join('..', 'App', 'App.csproj'), path.join('..', 'Lib', 'Lib.csproj')]);
+  await assert.rejects(editSolution(solution, { action: 'saveAs', destination: solution }), /cannot replace the solution itself/);
+  await assert.rejects(editSolution(solution, { action: 'saveAs', destination: file('Demo.txt') }), /\.sln or \.slnx/);
 });
 
 // File operations through the core editor: create (an existing file is rejected), empty folder, move, copy
@@ -523,14 +743,14 @@ test('Visual C++: project generation, filters, per-configuration properties and 
 int main(int argc, char** argv)
 {
     for (int i = 1; i < argc; i++) std::printf("%s|", argv[i]);
-    const char* value = std::getenv("DRLOVE_VALUE");
+    const char* value = std::getenv("MS_VALUE");
     char directory[1024];
     std::printf("\\n%s\\n%s\\n", value ? value : "", _getcwd(directory, sizeof directory));
 }
 `);
   await edit({ action: 'setProperty', property: 'LocalDebuggerCommandArguments', value: 'alpha "beta gamma"', scope: debug });
   await edit({ action: 'setProperty', property: 'LocalDebuggerWorkingDirectory', value: '$(ProjectDir)..', scope: debug });
-  await edit({ action: 'setProperty', property: 'LocalDebuggerEnvironment', value: 'DRLOVE_VALUE=native', scope: debug });
+  await edit({ action: 'setProperty', property: 'LocalDebuggerEnvironment', value: 'MS_VALUE=native', scope: debug });
   assert.equal(await build(solution, project, 'Build', {}, line => lines.push(line), new AbortController().signal), 0, lines.join('\n'));
   const { launchPlan, debugConfiguration } = require('../out/core/Launch');
   const plan = launchPlan(project, await evaluateProject(solution, project));
@@ -541,7 +761,41 @@ int main(int argc, char** argv)
   assert.deepEqual(output.stdout.trim().split(/\r?\n/), ['alpha|beta gamma|', 'native', path.dirname(path.dirname(project))]);
   const debugging = debugConfiguration(project, await evaluateProject(solution, project), undefined, 'win32');
   assert.equal(debugging.type, 'cppvsdbg');
-  assert.deepEqual(debugging.environment, [{ name: 'DRLOVE_VALUE', value: 'native' }]);
+  assert.deepEqual(debugging.environment, [{ name: 'MS_VALUE', value: 'native' }]);
+});
+
+// The Windows Desktop Application and DLL templates build as generated: the resource script (menu, accelerators, About
+// box, string table, icons) is compiled into the program, and the DLL creates its precompiled header and exports its
+// function (import library, undecorated name). A project named like a file of its template is refused.
+test('Visual C++ templates: Windows Desktop Application and DLL build as generated', { skip: process.platform !== 'win32' }, async t => {
+  const { solution, file, write, cleanup } = fixture('slnx');
+  t.after(cleanup);
+  write('Demo.slnx', '<Solution><Configurations><Platform Name="x64" /></Configurations></Solution>');
+  const desktop = file('Desktop', 'Desktop.vcxproj');
+  const engine = file('Engine', 'Engine.vcxproj');
+  await createCppProject(solution, desktop, 'windows', ['x64']);
+  await createCppProject(solution, engine, 'dll', ['x64']);
+  await assert.rejects(createCppProject(solution, file('Pch', 'pch.vcxproj'), 'dll', ['x64']), /"pch" is the name of a file of this template/);
+  assert.ok(!fs.existsSync(file('Pch')));
+  await editSolution(solution, { action: 'addProjects', files: [desktop, engine] });
+  const items = async project => (await evaluateProject(solution, project)).files.filter(f => f.kind !== 'Folder').map(f => f.logicalPath).sort();
+  assert.deepEqual(await items(desktop), ['Header Files/Desktop.h', 'Header Files/Resource.h', 'Header Files/framework.h', 'Header Files/targetver.h',
+    'Resource Files/Desktop.ico', 'Resource Files/Desktop.rc', 'Resource Files/small.ico', 'Source Files/Desktop.cpp']);
+  assert.deepEqual(await items(engine), ['Header Files/Engine.h', 'Header Files/framework.h', 'Header Files/pch.h',
+    'Source Files/Engine.cpp', 'Source Files/dllmain.cpp', 'Source Files/pch.cpp']);
+  const script = fs.readFileSync(file('Desktop', 'Desktop.rc'));
+  assert.deepEqual([...script.subarray(0, 2)], [0xFF, 0xFE], 'the resource script is UTF-16 like Visual Studio writes it');
+  assert.match(script.toString('utf16le'), /IDD_ABOUTBOX DIALOGEX[\s\S]*IDC_DESKTOP ACCELERATORS|IDC_DESKTOP ACCELERATORS[\s\S]*IDD_ABOUTBOX DIALOGEX/);
+  const lines = [];
+  const code = await build(solution, undefined, 'Build', { active: { configurationName: 'Debug', platform: 'x64' } },
+    line => lines.push(line), new AbortController().signal);
+  assert.equal(code, 0, lines.join('\n'));
+  const program = fs.readFileSync(file('x64', 'Debug', 'Desktop.exe'));
+  for (const text of ['E&xit', '&About ...', 'Desktop, Version 1.0'])
+    assert.ok(program.includes(Buffer.from(text, 'utf16le')), `${text} is not a resource of the program`);
+  assert.ok(fs.existsSync(file('Engine', 'x64', 'Debug', 'Engine.pch')), 'precompiled header not created');
+  assert.ok(fs.existsSync(file('x64', 'Debug', 'Engine.lib')), 'no import library: nothing exported');
+  assert.ok(fs.readFileSync(file('x64', 'Debug', 'Engine.dll')).includes(Buffer.from('\0Engine_Add\0')), 'Engine_Add not exported by name');
 });
 
 // launchSettings.json with comments and trailing commas: only "Project" profiles are supported; arguments,
@@ -551,7 +805,7 @@ test('.NET launch: launchSettings profile, arguments, environment variables and 
   const { solution, project, root, framework, write, cleanup } = buildFixture('slnx');
   t.after(cleanup);
   write('Lib/Class1.cs', `System.Console.WriteLine(string.Join("|", args));
-System.Console.WriteLine(System.Environment.GetEnvironmentVariable("DRLOVE_VALUE"));
+System.Console.WriteLine(System.Environment.GetEnvironmentVariable("MS_VALUE"));
 System.Console.WriteLine(System.IO.Directory.GetCurrentDirectory());`);
   write('Lib/Properties/launchSettings.json', `{
   // Comment accepted by Visual Studio
@@ -560,7 +814,7 @@ System.Console.WriteLine(System.IO.Directory.GetCurrentDirectory());`);
       "commandName": "Project",
       "commandLineArgs": "one \\"two three\\" $(Configuration)",
       "workingDirectory": "$(ProjectDir)..",
-      "environmentVariables": { "DRLOVE_VALUE": "%COMPUTERNAME%-$(TargetFramework)" },
+      "environmentVariables": { "MS_VALUE": "%COMPUTERNAME%-$(TargetFramework)" },
     },
     "IIS Express": { "commandName": "IISExpress" }
   }
@@ -588,9 +842,80 @@ System.Console.WriteLine(System.IO.Directory.GetCurrentDirectory());`);
   assert.equal(launchPlan(project, await evaluateProject(solution, project)).cwd, path.join(path.dirname(project), 'bin'));
 });
 
+// Hot Reload (src/core/HotReload.ts) with the dotnet watch of the installed SDK: a saved change is applied to the running
+// app without restarting it (same process), a change that does not compile is reported with its location, its fix is
+// applied, and stop() ends dotnet watch and the app.
+test('Hot Reload: change applied, compilation error reported and fixed, session stopped', async t => {
+  const { WatchSession } = require('../out/core/HotReload');
+  const { parseBuildLine } = require('../out/core/BuildOutput');
+  const { project, file, write, cleanup } = buildFixture('slnx');
+  t.after(cleanup);
+  const pidFile = file('pid.txt');
+  const program = value => `System.IO.File.WriteAllText(@"${pidFile}", System.Environment.ProcessId.ToString());
+while (true) { System.Console.WriteLine(Probe.Value()); System.Threading.Thread.Sleep(200); }
+static class Probe { public static string Value() => ${value}; }
+`;
+  write('Lib/Class1.cs', program('"value 0"'));
+  const lines = [];
+  const states = [];
+  const problems = [];
+  let exit;
+  const session = new WatchSession({ project, configuration: 'Debug' }, {
+    onLine: (line, message) => {
+      lines.push(line);
+      if (message?.diagnostic) problems.push(parseBuildLine(message.text, project));
+    },
+    onState: state => states.push(state),
+    onExit: code => { exit = code; }
+  });
+  session.start();
+  t.after(() => session.stop());
+  const until = async (check, timeout) => {
+    for (const started = Date.now(); Date.now() - started < timeout; await new Promise(resolve => setTimeout(resolve, 100))) if (check()) return true;
+    return !!check();
+  };
+  const output = () => lines.join('\n');
+  assert.ok(await until(() => session.state === 'running' && lines.includes('value 0'), 300000), `the app did not start:\n${output()}`);
+  const pid = fs.readFileSync(pidFile, 'utf8');
+
+  // dotnet watch ignores the changes saved while it reads the code of the app it started: the change is saved again
+  // with a new value until it is applied.
+  let applied = false;
+  for (let attempt = 1; attempt <= 5 && !applied; attempt++) {
+    states.length = 0;
+    write('Lib/Class1.cs', program(`"value ${attempt}"`));
+    applied = await until(() => lines.includes(`value ${attempt}`), 20000);
+  }
+  assert.ok(applied, `no change was applied:\n${output()}`);
+  assert.ok(states.includes('applied') && !states.includes('restarting'), states.join(', '));
+  assert.equal(fs.readFileSync(pidFile, 'utf8'), pid, 'the app restarted');
+
+  write('Lib/Class1.cs', program('"value broken" +'));
+  assert.ok(await until(() => session.state === 'errors' && problems.length > 0, 60000), `no compilation error:\n${output()}`);
+  const problem = problems.find(p => p.severity === 'error');
+  assert.deepEqual([problem.file, problem.line, problem.code], [file('Lib', 'Class1.cs'), 2, 'CS1525']);
+
+  write('Lib/Class1.cs', program('"value fixed"'));
+  assert.ok(await until(() => lines.includes('value fixed'), 60000), `the fix was not applied:\n${output()}`);
+  assert.equal(fs.readFileSync(pidFile, 'utf8'), pid, 'the app restarted');
+
+  session.stop();
+  assert.ok(await until(() => exit !== undefined, 30000), 'dotnet watch did not stop');
+  assert.equal(exit, null);
+  const alive = () => {
+    try {
+      process.kill(Number(pid), 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  assert.ok(await until(() => !alive(), 15000), 'the app is still running');
+});
+
 // The Microsoft Scripting Runtime type library is read from the registry, added once (a duplicate is
 // rejected) with embedded interop types, built (or, when only dotnet build is available, the MSB4803 failure
-// is replaced by an explicit DRLOVE1 diagnostic) and removed.
+// is replaced by an explicit MS0001 diagnostic) and removed.
 test('COM references: registered libraries, add, build and remove', { skip: process.platform !== 'win32' }, async t => {
   const { comLibraries } = require('../out/core/SolutionParser');
   const { parseBuildLine } = require('../out/core/BuildOutput');
@@ -613,13 +938,13 @@ test('COM references: registered libraries, add, build and remove', { skip: proc
   // Like Visual Studio, COM references are built by Visual Studio MSBuild; otherwise the failure is explained up front.
   const lines = [];
   const code = await build(solution, project, 'Build', {}, line => lines.push(line), new AbortController().signal);
-  const explained = lines.map(line => parseBuildLine(line, project)).find(m => m?.code === 'DRLOVE1');
+  const explained = lines.map(line => parseBuildLine(line, project)).find(m => m?.code === 'MS0001');
   if (code === 0) assert.ok(fs.existsSync(evaluation.targetPath));
   else {
     assert.ok(explained, lines.join('\n'));
     assert.match(explained.message, /COM references \(Lib\.csproj\)(: dotnet build does not support ResolveComReference \(MSB4803\)| are built with Visual Studio MSBuild: )/);
     assert.equal(explained.file.toLowerCase(), project.toLowerCase());
-    assert.ok(!lines.some(line => /MSB4803/.test(line) && !/DRLOVE1/.test(line)), 'raw MSB4803 instead of the explicit message');
+    assert.ok(!lines.some(line => /MSB4803/.test(line) && !/MS0001/.test(line)), 'raw MSB4803 instead of the explicit message');
   }
   await editSolution(solution, { action: 'removeReference', project, kind: 'COMReference', name: 'Scripting' });
   assert.doesNotMatch(fs.readFileSync(project, 'utf8'), /COMReference/);
@@ -638,7 +963,7 @@ test('Mixed C++/.NET solution: Visual Studio MSBuild compatible with the SDK and
     const lines = [];
     const code = await build(solution, undefined, 'Build', { active: { configurationName: 'Debug', platform: 'x64' } },
       line => lines.push(line), new AbortController().signal);
-    const explained = lines.map(line => parseBuildLine(line, solution)).find(m => m?.code === 'DRLOVE1');
+    const explained = lines.map(line => parseBuildLine(line, solution)).find(m => m?.code === 'MS0001');
     if (code === 0) {
       assert.ok(fs.existsSync(file('x64', 'Debug', 'Native.lib')), lines.join('\n'));
       assert.ok(lines.some(line => /Lib -> .*Lib\.dll/.test(line)), lines.join('\n'));
@@ -650,6 +975,191 @@ test('Mixed C++/.NET solution: Visual Studio MSBuild compatible with the SDK and
   }
 });
 
+// The Showcase sample (samples/Showcase, New Sample Solution) read like Visual Studio: nested solution folders and solution
+// items, a solution build dependency, configuration mappings (C++ projects in x64, Wpf not built in Release|x64), the .slnf
+// filter, conditional items following the selected framework of a multi-targeted project, a link, an excluded folder, a
+// dependent file, a shared project, the F# compile order, FSharp.Core versioned centrally by an SDK property, C++ filters,
+// the property sheet and an item excluded from Release. The cross-platform projects build, run and pass their tests
+// everywhere; on Windows the whole solution builds with Visual Studio MSBuild in Debug and Release.
+test('Showcase sample: Visual Studio structure, evaluation and builds', async t => {
+  const { execFileSync } = require('node:child_process');
+  const { parseBuildLine } = require('../out/core/BuildOutput');
+  const { createSample, sdkFramework } = require('../out/core/Samples');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-sample-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+  const framework = sdkFramework(execFileSync('dotnet', ['--version'], { cwd: root, encoding: 'utf8' }));
+  const sln = createSample(path.join(__dirname, '..', 'samples', 'Showcase'), root, { framework, windows: true });
+  const slnf = sln.replace(/\.sln$/, '.slnf');
+  const file = (...parts) => path.join(root, ...parts);
+
+  const info = await parseSolution(sln);
+  const folder = name => info.folders.find(f => f.name === name);
+  assert.equal(folder('Desktop').parent, folder('src').path);
+  assert.deepEqual(folder('native').files, [file('native', 'Native.props')]);
+  assert.deepEqual([...folder('Solution Items').files].sort(), [file('.editorconfig'), file('Directory.Build.props'), file('Directory.Packages.props')]);
+  assert.equal(info.projects.length, 11);
+  const core = file('src', 'Core', 'Core.csproj');
+  const wpf = file('src', 'Desktop', 'Wpf', 'Wpf.csproj');
+  const engine = file('native', 'Engine', 'Engine.vcxproj');
+  assert.equal(info.projects.find(p => p.path === wpf).folder, folder('Desktop').path);
+  assert.deepEqual(info.projects.find(p => p.path === file('src', 'Web', 'Web.csproj')).dependencies, [core]);
+  assert.deepEqual([...info.buildTypes].sort(), ['Debug', 'Release']);
+  const table = await configurationTable(sln);
+  const row = (project, configurationName, platform) => table.projects.find(p => p.path === project).rows
+    .find(r => r.solution.configurationName === configurationName && r.solution.platform === platform);
+  assert.equal(row(wpf, 'Debug', 'x64').build, true);
+  assert.equal(row(wpf, 'Release', 'x64').build, false);
+  assert.deepEqual(row(engine, 'Release', 'Any CPU').project, { configurationName: 'Release', platform: 'x64' });
+  const filtered = await parseSolution(slnf);
+  assert.deepEqual(filtered.projects.filter(p => p.filtered).map(p => path.basename(p.path)).sort(),
+    ['App.csproj', 'Common.shproj', 'Core.FSharp.fsproj', 'Core.Tests.csproj', 'Core.VisualBasic.vbproj', 'Core.csproj', 'Web.csproj']);
+
+  const items = evaluation => evaluation.files.filter(f => f.kind !== 'Folder');
+  const compiled = evaluation => items(evaluation).filter(f => f.kind === 'Compile').map(f => f.logicalPath).sort();
+  const legacy = await evaluateProject(sln, core);
+  assert.deepEqual(legacy.targetFrameworks, ['netstandard2.0', framework]);
+  assert.deepEqual(compiled(legacy), ['Calculator.cs', 'Données/Modèle.cs', 'Legacy/IsExternalInit.cs', 'Legacy/Ranges.cs',
+    'Properties/AssemblyVersion.cs', 'Strings.Designer.cs']);
+  const modern = await evaluateProject(sln, core, { frameworks: { [core]: framework } });
+  assert.deepEqual(compiled(modern), ['Calculator.cs', 'Données/Modèle.cs', 'Modern/Ranges.cs', 'Properties/AssemblyVersion.cs', 'Strings.Designer.cs']);
+  const linked = items(legacy).find(f => f.logicalPath === 'Properties/AssemblyVersion.cs');
+  assert.equal(linked.path, file('src', 'Shared', 'AssemblyVersion.cs'));
+  assert.equal(linked.link, true);
+  assert.equal(items(legacy).find(f => f.logicalPath === 'Generated/Ignored.cs').kind, 'None');
+  assert.equal(items(legacy).find(f => f.logicalPath === 'Strings.Designer.cs').metadata.DependentUpon, 'Strings.resx');
+  const app = await evaluateProject(sln, file('src', 'App', 'App.csproj'));
+  assert.ok(app.references.some(r => r.kind === 'SharedProject' && r.path === file('src', 'Common', 'Common.projitems')));
+  assert.ok(!app.files.some(f => f.path === file('src', 'Common', 'Guard.cs')), 'shared items belong to the shared project node');
+  const common = await evaluateProject(sln, file('src', 'Common', 'Common.shproj'));
+  assert.deepEqual(items(common).map(f => f.path), [file('src', 'Common', 'Guard.cs')]);
+  const fsharp = await evaluateProject(sln, file('src', 'Core.FSharp', 'Core.FSharp.fsproj'));
+  assert.deepEqual(items(fsharp).filter(f => f.kind === 'Compile').map(f => f.logicalPath), ['Types.fs', 'Statistics.fs']);
+  assert.match(fsharp.references.find(r => r.kind === 'PackageReference' && r.name === 'FSharp.Core')?.version ?? '', /^\d+\.\d+\.\d+/);
+  if (process.platform === 'win32') {
+    const debug = await evaluateProject(sln, engine, { active: { configurationName: 'Debug', platform: 'x64' } });
+    assert.deepEqual(debug.choices.map(c => `${c.configurationName}|${c.platform}`),
+      ['Debug|Win32', 'Release|Win32', 'Debug|x64', 'Release|x64', 'Debug|ARM64', 'Release|ARM64']);
+    assert.deepEqual(items(debug).map(f => f.logicalPath).sort(), ['Header Files/Public/engine.h', 'Source Files/SIMD/vector_math.cpp',
+      'Source Files/SIMD/vector_math.h', 'Source Files/engine.cpp', 'Source Files/experimental.cpp']);
+    assert.equal(debug.definitions.ClCompile.WarningLevel, 'Level4');
+    assert.equal(debug.definitions.ClCompile.LanguageStandard, 'stdcpp20');
+    assert.match(debug.definitions.ClCompile.PreprocessorDefinitions, /SHOWCASE_VERSION=3/);
+    const release = await evaluateProject(sln, engine, { active: { configurationName: 'Release', platform: 'x64' } });
+    const experimental = evaluation => items(evaluation).find(f => f.logicalPath === 'Source Files/experimental.cpp').metadata.ExcludedFromBuild;
+    assert.equal(experimental(release), 'true');
+    assert.notEqual(experimental(debug), 'true');
+    const sheets = await invoke(sln, { action: 'cppPropertySheets', project: engine });
+    assert.ok(sheets.configurations.every(c => c.sheets.some(s => s.path === file('native', 'Native.props') && s.exists)));
+  }
+
+  const runBuild = async (solution, settings) => {
+    const lines = [];
+    const code = await build(solution, undefined, 'Build', settings, line => lines.push(line), new AbortController().signal);
+    return { code, lines };
+  };
+  const cross = await runBuild(slnf, {});
+  assert.equal(cross.code, 0, cross.lines.join('\n'));
+  const env = { ...process.env, DOTNET_CLI_UI_LANGUAGE: 'en', VSLANG: '1033' };
+  const output = execFileSync('dotnet', [file('src', 'App', 'bin', 'Debug', framework, 'App.dll'), 'World'], { encoding: 'utf8', env });
+  for (const line of ['Hello, World!', 'Add: 5', 'Clamp: 10', 'Grade: A', 'Median: 2', 'Area: 6', 'Record: Seven = 7, equal: True', 'Settings: copied'])
+    assert.ok(output.includes(line), `${line}\n${output}`);
+  const tests = execFileSync('dotnet', ['test', file('tests', 'Core.Tests', 'Core.Tests.csproj'), '--no-build'], { encoding: 'utf8', env });
+  assert.match(tests, /Passed:\s+7\b/, tests);
+  if (process.platform !== 'win32') return;
+  for (const [configurationName, experimental] of [['Debug', 'yes'], ['Release', 'no']]) {
+    const { code, lines } = await runBuild(sln, { active: { configurationName, platform: 'x64' } });
+    if (code !== 0) {
+      // No Visual Studio MSBuild able to load this .NET SDK with the C++ tools: the build explains why up front.
+      const explained = lines.map(line => parseBuildLine(line, sln)).find(m => m?.code === 'MS0001');
+      assert.ok(explained, lines.join('\n'));
+      t.diagnostic(explained.message);
+      return;
+    }
+    const launcher = execFileSync(file('x64', configurationName, 'Launcher.exe'), { encoding: 'utf8' });
+    assert.match(launcher, new RegExp(`^Showcase Engine 3\\r?\\ndot = 84\\r?\\nexperimental = ${experimental}\\r?\\n$`));
+    assert.ok(fs.existsSync(file('src', 'Desktop', 'WinForms', 'bin', configurationName, `${framework}-windows`, 'WinForms.dll')));
+    assert.equal(fs.existsSync(file('src', 'Desktop', 'Wpf', 'bin', configurationName)), configurationName === 'Debug', 'Wpf is built in Debug|x64 only');
+  }
+});
+
+// Run Code Cleanup: dotnet format applies the .editorconfig to the C# files of the solution or of one project, keeping
+// their BOM and CRLF line endings; a cancelled cleanup does not run.
+test('Code Cleanup: dotnet format of a solution and a project with the .editorconfig preferences', async t => {
+  const { codeCleanup } = require('../out/core/CodeStyle');
+  const { solution, project, file, write, cleanup } = buildFixture('sln');
+  t.after(cleanup);
+  write('.editorconfig', 'root = true\r\n\r\n[*.cs]\r\nindent_style = space\r\nindent_size = 2\r\n');
+  const messy = '\uFEFFnamespace Lib{\r\npublic class Messy{\r\n        public int  Add(int a,int b){return a+b;}\r\n}\r\n}\r\n';
+  const clean = '\uFEFFnamespace Lib\r\n{\r\n  public class Messy\r\n  {\r\n    public int Add(int a, int b) { return a + b; }\r\n  }\r\n}\r\n';
+  for (const target of [solution, project]) {
+    write('Lib/Messy.cs', messy);
+    const lines = [];
+    assert.equal(await codeCleanup(target, line => lines.push(line)), 0, lines.join('\n'));
+    assert.equal(fs.readFileSync(file('Lib', 'Messy.cs'), 'utf8'), clean, `${path.basename(target)}\n${lines.join('\n')}`);
+  }
+  write('Lib/Messy.cs', messy);
+  const controller = new AbortController();
+  controller.abort();
+  assert.equal(await codeCleanup(solution, () => {}, controller.signal), -1);
+  assert.equal(fs.readFileSync(file('Lib', 'Messy.cs'), 'utf8'), messy);
+});
+
+// NuGet settings against NuGet itself: the configuration chain and effective sources computed by NuGetConfig.ts match
+// `dotnet nuget list source`, credentials written from a temporary copy keep the file valid, and the disabled source
+// and Package Source Mapping written by the edits are honored by restore (local feeds only, no network).
+test('NuGet settings: effective sources match NuGet, Package Source Mapping is honored by restore', async t => {
+  const n = require('../out/core/NuGetConfig');
+  const { check, run } = require('../out/core/Cli');
+  const { nupkg } = require('./fixture');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-nugetsettings-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const feed = path.join(root, 'feed');
+  const empty = path.join(root, 'empty');
+  const app = path.join(root, 'src', 'App');
+  for (const folder of [feed, empty, app]) fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(feed, 'contoso.base.1.0.0.nupkg'), nupkg({ id: 'Contoso.Base', version: '1.0.0', files: { 'lib/netstandard2.0/Contoso.Base.dll': 'base' } }));
+  const major = (await check('dotnet', ['--version'], root)).trim().split('.')[0];
+  fs.writeFileSync(path.join(app, 'App.csproj'), `<Project Sdk="Microsoft.NET.Sdk">\r\n  <PropertyGroup><TargetFramework>net${major}.0</TargetFramework></PropertyGroup>\r\n` +
+    '  <ItemGroup><PackageReference Include="Contoso.Base" Version="1.0.0" /></ItemGroup>\r\n</Project>\r\n');
+  // Only the local feeds; "Off" points to a missing folder, so restore fails unless it is really disabled.
+  const config = path.join(root, 'nuget.config');
+  let text = n.setClear(n.newConfig(), 'packageSources', true);
+  for (const [name, value] of [['Local Feed', feed], ['Empty', empty], ['Off', path.join(root, 'off')]]) text = n.addSource(text, { name, value });
+  fs.writeFileSync(config, n.setSourceDisabled(text, 'Off', true));
+
+  const files = await n.configFiles(app);
+  assert.equal(files[0].path, config);
+  assert.equal(files[0].level, 'folder');
+  assert.ok(files.every(f => f.level !== 'machine' || f.readOnly));
+  const effective = () => n.effectiveSources(files.map(f => ({ ...f, content: n.readConfig(fs.readFileSync(f.path, 'utf8')) }))).sources;
+  const listed = async () => (await check('dotnet', ['nuget', 'list', 'source', '--format', 'short'], app)).split(/\r?\n/)
+    .map(line => /^\s*([A-Z]+)\s+(.+?)\s*$/.exec(line)).filter(Boolean).map(m => [m[1].includes('E'), m[2]]);
+  assert.deepEqual(effective().map(s => [s.enabled, s.value]), await listed());
+  assert.deepEqual(effective().map(s => s.name), ['Local Feed', 'Empty', 'Off']);
+
+  // Credentials as NuGet writes them (encrypted for the user on Windows), inserted without rewriting the file.
+  const entries = await n.credentialEntries('Empty', empty, 'tester', 'p@ss word', process.platform !== 'win32');
+  assert.deepEqual(entries.map(e => e.key), ['Username', process.platform === 'win32' ? 'Password' : 'ClearTextPassword']);
+  assert.ok(process.platform !== 'win32' ? entries[1].value === 'p@ss word' : entries[1].value.length > 40 && !entries[1].value.includes('p@ss'));
+  const before = fs.readFileSync(config, 'utf8');
+  fs.writeFileSync(config, n.setCredentials(before, 'Empty', entries));
+  assert.ok(fs.readFileSync(config, 'utf8').startsWith(before.slice(0, before.indexOf('</packageSources>'))));
+  assert.equal(effective().find(s => s.name === 'Empty').credentials, true);
+  assert.deepEqual(effective().map(s => [s.enabled, s.value]), await listed());
+
+  // Package Source Mapping: Contoso.* from the local feed restores; mapped to the empty feed only, it is not found.
+  const restore = () => run('dotnet', ['restore', path.join(app, 'App.csproj'), '--packages', path.join(root, 'packages'), '--force'], app, 300000);
+  fs.writeFileSync(config, n.setPatternSources(n.setPatternSources(fs.readFileSync(config, 'utf8'), 'Contoso.*', ['Local Feed']), '*', ['Empty']));
+  let result = await restore();
+  assert.equal(result.code, 0, result.stdout + result.stderr);
+  assert.ok(fs.existsSync(path.join(root, 'packages', 'contoso.base', '1.0.0')));
+  fs.rmSync(path.join(root, 'packages'), { recursive: true, force: true });
+  fs.writeFileSync(config, n.setPatternSources(fs.readFileSync(config, 'utf8'), 'Contoso.*', ['Empty']));
+  result = await restore();
+  assert.notEqual(result.code, 0);
+  // NU1101: not found in Empty; NuGet's message lists "Local Feed" among the sources left out by the mapping.
+  assert.match(result.stdout + result.stderr, /NU1101.*Local Feed/);
+});
 // Pure helper modules (no core process): command-line splitting, the dotnet new template table and namespaces,
 // file nesting rules, launch plans and debug configurations, build output parsing and vcpkg manifests.
 test('Utility modules: arguments, templates, nesting, launch, diagnostics and vcpkg', () => {
@@ -705,7 +1215,7 @@ test('Utility modules: arguments, templates, nesting, launch, diagnostics and vc
   assert.equal(parseBuildLine('Génération réussie.', owner), undefined);
 
   const { addPort, removePort, readManifest, compareVersions } = require('../out/core/Packages');
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'drlove-vcpkg-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-vcpkg-'));
   try {
     const manifest = path.join(directory, 'vcpkg.json');
     addPort(manifest, 'fmt', 'My Project');
@@ -719,4 +1229,493 @@ test('Utility modules: arguments, templates, nesting, launch, diagnostics and vc
     fs.rmSync(directory, { recursive: true });
   }
   assert.deepEqual(['1.10.0', '1.2.0', '1.2.0-beta', '2.0.0'].sort(compareVersions), ['1.2.0-beta', '1.2.0', '1.10.0', '2.0.0']);
+});
+// Endpoints Explorer: minimal APIs (MapGroup prefixes through locals, fluent calls and extension methods, constants,
+// interpolations, MapMethods) and attribute routed controllers ([controller], [action], [area] tokens, ActionName, Async
+// suffix, absolute routes, inherited routes; [NonController], [NonAction] and conventional actions are not listed).
+test('Endpoints: minimal APIs and attribute routed controllers', async t => {
+  const { solution, file, cleanup } = fixture('slnx');
+  t.after(cleanup);
+  const write = (name, lines) => {
+    const target = file('Web', name);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, lines.join('\r\n'));
+    return target;
+  };
+  const program = write('Program.cs', [
+    'var builder = WebApplication.CreateBuilder(args);',
+    'var app = builder.Build();',
+    'const string Prefix = "/api";',
+    'var todos = app.MapGroup(Prefix + "/todos");',
+    'todos.MapGet("/", () => "all");',
+    'todos.MapGet("/{id:int}", GetTodo);',
+    'todos.MapPost("", (Todo todo) => todo).WithName("Create");',
+    'app.MapGroup("/admin").MapDelete($"/cache", () => "cleared");',
+    'app.MapMethods("/ping", new[] { "HEAD", "OPTIONS" }, () => "pong");',
+    'app.MapGroup("/v1").MapUsers();',
+    'app.Run();',
+    'static string GetTodo(int id) => id.ToString();',
+    'record Todo(int Id);']);
+  const users = write('UserEndpoints.cs', [
+    'static class UserEndpoints',
+    '{',
+    '    public static RouteGroupBuilder MapUsers(this IEndpointRouteBuilder routes)',
+    '    {',
+    '        var users = routes.MapGroup("/users");',
+    '        users.MapPut("/{id}", (int id) => id);',
+    '        return users;',
+    '    }',
+    '}']);
+  const controllers = write('Controllers/Controllers.cs', [
+    'using Microsoft.AspNetCore.Mvc;',
+    '[ApiController]',
+    '[Route("api/[controller]")]',
+    'public class OrdersController : ControllerBase',
+    '{',
+    '    [HttpGet]',
+    '    public string[] List() => [];',
+    '    [HttpGet("{id:int}")]',
+    '    public Task<string> GetAsync(int id) => Task.FromResult("");',
+    '    [HttpPost, ActionName("Submit")]',
+    '    [Route("[action]")]',
+    '    public void Create() { }',
+    '    [HttpDelete("/orders/{id}")]',
+    '    public void Remove(int id) { }',
+    '    public void Helper() { }',
+    '    [NonAction]',
+    '    [HttpGet("hidden")]',
+    '    public void Hidden() { }',
+    '}',
+    '[NonController]',
+    'public class LegacyController : ControllerBase',
+    '{',
+    '    [HttpGet("legacy")]',
+    '    public void Get() { }',
+    '}',
+    '[Route("[area]/[controller]")]',
+    '[Area("Shop")]',
+    'public abstract class ShopControllerBase : ControllerBase { }',
+    'public class CartController : ShopControllerBase',
+    '{',
+    '    [Route("items")]',
+    '    public void Items() { }',
+    '}']);
+
+  const endpoints = await invoke(solution, { action: 'endpoints', data: { files: [program, users, controllers, file('Web', 'Missing.cs')] } });
+  const name = { [program]: 'Program.cs', [users]: 'UserEndpoints.cs', [controllers]: 'Controllers.cs' };
+  assert.deepEqual(endpoints.map(e => `${e.method} ${e.route} ${name[e.file]}:${e.line} ${e.kind} ${e.handler}`).sort(), [
+    'ANY /Shop/Cart/items Controllers.cs:31 controller CartController.Items',
+    'DELETE /admin/cache Program.cs:7 minimal ',
+    'DELETE /orders/{id} Controllers.cs:13 controller OrdersController.Remove',
+    'GET /api/Orders Controllers.cs:6 controller OrdersController.List',
+    'GET /api/Orders/{id:int} Controllers.cs:8 controller OrdersController.GetAsync',
+    'GET /api/todos Program.cs:4 minimal ',
+    'GET /api/todos/{id:int} Program.cs:5 minimal GetTodo',
+    'HEAD /ping Program.cs:8 minimal ',
+    'OPTIONS /ping Program.cs:8 minimal ',
+    'POST /api/Orders/Submit Controllers.cs:11 controller OrdersController.Create',
+    'POST /api/todos Program.cs:6 minimal ',
+    'PUT /v1/users/{id} UserEndpoints.cs:5 minimal '
+  ]);
+  assert.deepEqual(await invoke(solution, { action: 'endpoints', data: { files: [] } }), []);
+});
+
+// .NET Aspire Orchestrator Support with the app host and service defaults of the solution (no templates): a project
+// cannot reference service defaults of a higher framework (nothing is changed); an app host of Aspire 9 to 13
+// (Projects.<name> classes) references the project, a current one (Aspire.Hosting.Dotnet) only registers its path.
+test('.NET Aspire orchestration: existing app host and service defaults', async t => {
+  const aspire = require('../out/core/Aspire');
+  const { createSolution } = require('../out/core/SolutionParser');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-aspire-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const write = (relative, lines) => {
+    const target = path.join(root, relative);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, lines.join('\r\n'));
+    return target;
+  };
+  const hostPackages = ['    <PackageReference Include="Aspire.Hosting.AppHost" Version="13.0.0" />'];
+  const appHostLines = packages => ['<Project Sdk="Microsoft.NET.Sdk">', '  <PropertyGroup>', '    <OutputType>Exe</OutputType>',
+    '    <TargetFramework>net10.0</TargetFramework>', '  </PropertyGroup>', '  <ItemGroup>', ...packages, '  </ItemGroup>', '</Project>', ''];
+  const appHost = write('Shop.AppHost/Shop.AppHost.csproj', appHostLines(hostPackages));
+  const hostCode = write('Shop.AppHost/AppHost.cs', ['var builder = DistributedApplication.CreateBuilder(args);', '', 'builder.Build().Run();', '']);
+  const defaults = write('Shop.ServiceDefaults/Shop.ServiceDefaults.csproj', ['<Project Sdk="Microsoft.NET.Sdk">', '  <PropertyGroup>',
+    '    <TargetFramework>net10.0</TargetFramework>', '    <IsAspireSharedProject>true</IsAspireSharedProject>', '  </PropertyGroup>', '</Project>', '']);
+  const web = (name, framework) => [
+    write(`${name}/${name}.csproj`, ['<Project Sdk="Microsoft.NET.Sdk.Web">', '  <PropertyGroup>', `    <TargetFramework>${framework}</TargetFramework>`, '  </PropertyGroup>', '</Project>', '']),
+    write(`${name}/Program.cs`, ['var builder = WebApplication.CreateBuilder(args);', 'var app = builder.Build();', 'app.Run();', ''])];
+  const [old, oldProgram] = web('Shop.Old', 'net8.0');
+  const [api, apiProgram] = web('Shop.Api', 'net10.0');
+  const [next, nextProgram] = web('Shop.Next', 'net11.0');
+  const solution = path.join(root, 'Shop.slnx');
+  await createSolution(solution);
+  await editSolution(solution, { action: 'addProjects', files: [appHost, defaults, old, api, next] });
+  const options = (program, framework) => ({ sources: [program], framework, install: async () => assert.fail('the templates were offered') });
+  const read = file => fs.readFileSync(file, 'utf8');
+
+  const files = [solution, appHost, hostCode, defaults, old, oldProgram];
+  const before = files.map(read);
+  await assert.rejects(aspire.addOrchestration(solution, old, options(oldProgram, 'net8.0')),
+    /^Error: Shop\.ServiceDefaults\.csproj targets net10\.0, which Shop\.Old \(net8\.0\) cannot reference\.$/);
+  assert.deepEqual(files.map(read), before);
+
+  const result = await aspire.addOrchestration(solution, api, options(apiProgram, 'net10.0'));
+  assert.deepEqual([result.appHost, result.serviceDefaults, result.created, result.edited, result.startup], [appHost, defaults, [], [hostCode, apiProgram], apiProgram]);
+  assert.match(read(appHost), /<ProjectReference Include="[^"]*Shop\.Api\.csproj" \/>/);
+  assert.match(read(api), /<ProjectReference Include="[^"]*Shop\.ServiceDefaults\.csproj" \/>/);
+  assert.match(read(hostCode), /^builder\.AddProject<Projects\.Shop_Api>\("shop-api"\);\r$/m);
+  assert.match(read(apiProgram), /builder\.AddServiceDefaults\(\);[\s\S]*app\.MapDefaultEndpoints\(\);/);
+  assert.deepEqual((await aspire.addOrchestration(solution, api, options(apiProgram, 'net10.0'))).edited, []);
+
+  fs.writeFileSync(appHost, appHostLines([...hostPackages, '    <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.2" />']).join('\r\n'));
+  const current = await aspire.addOrchestration(solution, next, options(nextProgram, 'net11.0'));
+  assert.deepEqual(current.edited, [hostCode, nextProgram]);
+  assert.doesNotMatch(read(appHost), /ProjectReference/);
+  assert.match(read(hostCode), /^builder\.AddDotnetProject\("shop-next", "\.\.\/Shop\.Next\/Shop\.Next\.csproj"\);\r$/m);
+  assert.match(read(next), /<ProjectReference Include="[^"]*Shop\.ServiceDefaults\.csproj" \/>/);
+  assert.match(read(defaults), /<TargetFramework>net10\.0<\/TargetFramework>/);
+});
+
+// Large solutions: MSBuild evaluations are kept on disk (MS_CACHE) and reused by the next helper while the files and folders
+// they depend on are unchanged: a file added to a project folder, a Directory.Build.props changed or created in a parent
+// folder, and Reload Solution (forgetEvaluations) evaluate again only the projects concerned. Results changed less than
+// two seconds before an evaluation are not kept.
+test('Evaluation cache: 200 projects reused by the next helper, invalidated by their files and folders', async t => {
+  const { temporaryFolder } = require('./fixture');
+  const { setEvaluationCache, forgetEvaluations } = require('../out/core/SolutionParser');
+  const root = temporaryFolder('ms-cache-');
+  const cache = temporaryFolder('ms-cache-store-');
+  t.after(() => {
+    setEvaluationCache(undefined);
+    shutdown();
+    for (const folder of [root, cache]) fs.rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+  });
+  const file = (...parts) => path.join(root, ...parts);
+  const write = (name, content) => {
+    fs.mkdirSync(path.dirname(file(name)), { recursive: true });
+    fs.writeFileSync(file(name), content);
+  };
+  // Everything an hour old, like files that were not just written.
+  const age = (folder = root) => {
+    const past = new Date(Date.now() - 3600000);
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true, recursive: true }))
+      fs.utimesSync(path.join(entry.parentPath, entry.name), past, past);
+    fs.utimesSync(folder, past, past);
+  };
+  const names = Array.from({ length: 200 }, (_, i) => `${i < 100 ? 'A' : 'B'}/P${String(i + 1).padStart(3, '0')}`);
+  write('Directory.Build.props', '<Project><PropertyGroup><Company>Contoso</Company></PropertyGroup></Project>');
+  for (const name of names) {
+    write(`${name}/${path.basename(name)}.csproj`, '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>');
+    write(`${name}/Class1.cs`, 'class Class1 {}');
+  }
+  const solution = file('Large.slnx');
+  write('Large.slnx', `<Solution>\n${names.map(n => `  <Project Path="${n}/${path.basename(n)}.csproj" />`).join('\n')}\n</Solution>\n`);
+  const projects = names.map(n => file(n, `${path.basename(n)}.csproj`));
+  age();
+  setEvaluationCache(cache);
+  shutdown();
+  const evaluateAll = async () => {
+    const started = Date.now();
+    const results = await Promise.all(projects.map(project => evaluateProject(solution, project)));
+    return { results, time: Date.now() - started };
+  };
+  const first = await evaluateAll();
+  assert.ok(first.results.every(e => !e.cached));
+  shutdown();
+  const second = await evaluateAll();
+  t.diagnostic(`200 projects: ${first.time} ms evaluated, ${second.time} ms from the cache of a new helper`);
+  assert.ok(second.results.every(e => e.cached), 'every evaluation comes from the cache');
+  assert.deepEqual(second.results.map(e => ({ ...e, cached: false })), first.results);
+  assert.ok(second.time < first.time / 2, `${second.time} ms from the cache, ${first.time} ms evaluated`);
+  const p7 = projects[6], p8 = projects[7], p150 = projects[149];
+  const sources = evaluation => evaluation.files.filter(f => f.kind === 'Compile').map(f => path.basename(f.path)).sort();
+
+  // A file added to a project folder: that project only; just written, the new result is not kept.
+  write('A/P007/Extra.cs', 'class Extra {}');
+  let p7Evaluation = await evaluateProject(solution, p7);
+  assert.deepEqual([p7Evaluation.cached, sources(p7Evaluation)], [false, ['Class1.cs', 'Extra.cs']]);
+  assert.equal((await evaluateProject(solution, p8)).cached, true);
+  assert.equal((await evaluateProject(solution, p7)).cached, false);
+  age(file('A', 'P007'));
+  assert.equal((await evaluateProject(solution, p7)).cached, false);
+  p7Evaluation = await evaluateProject(solution, p7);
+  assert.deepEqual([p7Evaluation.cached, sources(p7Evaluation)], [true, ['Class1.cs', 'Extra.cs']]);
+
+  // Directory.Build.props created in the parent folder of the B projects: only those see it.
+  write('B/Directory.Build.props', `<Project><Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+    <PropertyGroup><Product>Group B</Product></PropertyGroup></Project>`);
+  const b = await evaluateProject(solution, p150);
+  assert.deepEqual([b.cached, b.properties.Product, b.properties.Company], [false, 'Group B', 'Contoso']);
+  assert.equal((await evaluateProject(solution, p8)).cached, true);
+
+  // The root Directory.Build.props changed: every project.
+  write('Directory.Build.props', '<Project><PropertyGroup><Company>Fabrikam</Company></PropertyGroup></Project>');
+  for (const project of [p8, p150]) {
+    const evaluation = await evaluateProject(solution, project);
+    assert.deepEqual([evaluation.cached, evaluation.properties.Company], [false, 'Fabrikam']);
+  }
+
+  // Reload Solution: evaluated again even though nothing changed.
+  age();
+  await evaluateProject(solution, p150);
+  assert.equal((await evaluateProject(solution, p150)).cached, true);
+  assert.ok((await forgetEvaluations(solution, [p150])).count >= 1);
+  assert.equal((await evaluateProject(solution, p150)).cached, false);
+  assert.equal((await evaluateProject(solution, p150)).cached, true);
+});
+
+// Fast up-to-date check: after a build, nothing needs MSBuild; a changed source builds its project and the projects that
+// reference it; copied files, a missing output, an input changed during the last build, a failed build and
+// DisableFastUpToDateCheck are detected; Build Project Only checks the project alone.
+test('Fast up-to-date check: outputs, inputs, copied files, references and the last build', async t => {
+  const { temporaryFolder } = require('./fixture');
+  const { upToDateCheck } = require('../out/core/SolutionParser');
+  const root = temporaryFolder('ms-uptodate-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 }));
+  const file = (...parts) => path.join(root, ...parts);
+  const write = (name, content) => {
+    fs.mkdirSync(path.dirname(file(name)), { recursive: true });
+    fs.writeFileSync(file(name), content);
+  };
+  const framework = `net${require('node:child_process').execFileSync('dotnet', ['--version'], { encoding: 'utf8' }).split('.')[0]}.0`;
+  const project = (name, body = '') => write(`${name}/${name}.csproj`, `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>${framework}</TargetFramework><NuGetAudit>false</NuGetAudit></PropertyGroup>
+  ${body}
+</Project>`);
+  project('Core');
+  write('Core/Class1.cs', 'namespace Core; public class Class1 { public static string Text => "core"; }');
+  project('Lib', '<ItemGroup><ProjectReference Include="../Core/Core.csproj" /></ItemGroup>');
+  write('Lib/Class1.cs', 'namespace Lib; public class Class1 { public static string Text => Core.Class1.Text; }');
+  const appBody = `<PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Lib/Lib.csproj" /><None Update="data.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>`;
+  project('App', appBody);
+  write('App/Program.cs', 'System.Console.WriteLine(Lib.Class1.Text);');
+  write('App/data.json', '{}');
+  const solution = file('Demo.slnx');
+  write('Demo.slnx', '<Solution>\n  <Project Path="App/App.csproj" />\n  <Project Path="Lib/Lib.csproj" />\n  <Project Path="Core/Core.csproj" />\n</Solution>\n');
+  const [app, lib, core] = ['App', 'Lib', 'Core'].map(name => file(name, `${name}.csproj`));
+  const settings = {};
+  const check = (data = {}, project, projectOnly) => upToDateCheck(solution, project, settings, data, projectOnly);
+  const states = result => Object.fromEntries(result.projects.map(p => [p.name, p.status]));
+  const reason = (result, name) => result.projects.find(p => p.name === name).reason;
+  const run = async (selection) => {
+    const lines = [];
+    const code = await build(solution, undefined, 'Build', settings, line => lines.push(line), new AbortController().signal, false,
+      selection ? { projects: selection } : undefined);
+    assert.equal(code, 0, lines.join('\n'));
+  };
+  // A file changed after the last build.
+  const touch = name => {
+    const now = new Date();
+    fs.utimesSync(file(name), now, now);
+  };
+
+  let result = await check();
+  assert.deepEqual(states(result), { App: 'outOfDate', Lib: 'outOfDate', Core: 'outOfDate' });
+  assert.match(reason(result, 'Core'), /^The output .*Core\.dll does not exist\.$/);
+  await run();
+  result = await check();
+  assert.deepEqual([states(result), result.build], [{ App: 'upToDate', Lib: 'upToDate', Core: 'upToDate' }, []]);
+
+  touch('Core/Class1.cs');
+  result = await check();
+  assert.deepEqual(states(result), { App: 'dependency', Lib: 'dependency', Core: 'outOfDate' });
+  assert.match(reason(result, 'Core'), /Class1\.cs is newer than the output .*Core\.dll\.$/);
+  assert.equal(reason(result, 'Lib'), 'Core is not up to date.');
+  assert.deepEqual([...result.build].sort(), [app, core, lib]);
+  // Only the projects of the build that are not up to date are given to MSBuild.
+  await run(result.build);
+  result = await check();
+  assert.deepEqual([states(result), result.build], [{ App: 'upToDate', Lib: 'upToDate', Core: 'upToDate' }, []]);
+
+  touch('App/data.json');
+  result = await check();
+  assert.deepEqual(states(result), { App: 'outOfDate', Lib: 'upToDate', Core: 'upToDate' });
+  assert.match(reason(result, 'App'), /data\.json is newer than the output|data\.json differs from its copy/);
+  await run([app]);
+  assert.deepEqual((await check()).build, []);
+
+  // Build Project Only: the project alone.
+  result = await check({}, app, true);
+  assert.deepEqual(result.projects.map(p => p.name), ['App']);
+
+  // An input changed after the start of the last build (the output is newer): not up to date.
+  const output = file('App', 'bin', 'Debug', framework, 'App.dll');
+  const source = file('App', 'Program.cs');
+  const during = new Date(fs.statSync(output).mtimeMs - 1);
+  fs.utimesSync(source, during, during);
+  assert.deepEqual((await check()).build, []);
+  result = await check({ builtSince: { [app]: during.getTime() - 1000 } });
+  assert.match(reason(result, 'App'), /Program\.cs was modified after the last build started\.$/);
+  // Restore writes project.assets.json during the build, before compiling: it does not make the project out of date.
+  const before = new Date(during.getTime() - 60000);
+  fs.utimesSync(source, before, before);
+  fs.utimesSync(file('App', 'obj', 'project.assets.json'), during, during);
+  assert.deepEqual((await check({ builtSince: { [app]: during.getTime() - 1000 } })).build, []);
+
+  // The last build failed; DisableFastUpToDateCheck; a missing output.
+  result = await check({ failed: [lib] });
+  assert.deepEqual(states(result), { App: 'dependency', Lib: 'outOfDate', Core: 'upToDate' });
+  assert.equal(reason(result, 'Lib'), 'The last build of this project failed.');
+  const libText = fs.readFileSync(lib, 'utf8');
+  fs.writeFileSync(lib, libText.replace('<NuGetAudit>', '<DisableFastUpToDateCheck>true</DisableFastUpToDateCheck><NuGetAudit>'));
+  result = await check();
+  assert.deepEqual(states(result), { App: 'dependency', Lib: 'notChecked', Core: 'upToDate' });
+  fs.writeFileSync(lib, libText);
+  fs.rmSync(output);
+  result = await check();
+  assert.match(reason(result, 'App'), /^The output .*App\.dll does not exist\.$/);
+});
+
+// Class View and Object Browser (View > Class View, View > Object Browser): the namespaces, types and members of C# and
+// Visual Basic projects (declarations, documentation comments, base and derived types, locations), then the assemblies
+// they reference, browsed and searched by name with the documentation of the reference pack.
+test('Class View and Object Browser: project symbols, referenced assemblies and search', async t => {
+  const { solution, lib, write, file, cleanup } = fixture('slnx');
+  t.after(cleanup);
+  const shapes = [
+    'namespace Lib.Shapes',
+    '{',
+    '    /// <summary>A shape with an <see cref="Area"/>.</summary>',
+    '    public interface IShape',
+    '    {',
+    '        /// <summary>Surface of the shape.</summary>',
+    '        /// <returns>The area in square units.</returns>',
+    '        double Area();',
+    '    }',
+    '    public abstract class Shape : IShape',
+    '    {',
+    '        protected Shape() { }',
+    '        public abstract double Area();',
+    '        public string Name { get; protected set; } = "";',
+    '        public const int Sides = 0;',
+    '        public event System.EventHandler? Changed;',
+    '        public class Nested { }',
+    '    }',
+    '    public sealed class Circle(double radius) : Shape',
+    '    {',
+    '        public override double Area() => System.Math.PI * radius * radius;',
+    '        public static Circle operator +(Circle a, Circle b) => new(a.Radius + b.Radius);',
+    '        public double Radius => radius;',
+    '    }',
+    '    public record Point(int X, int Y);',
+    '    public enum Color { Red, Green = 5 }',
+    '    internal struct Size { public int Width; }',
+    '    public delegate void Handler(int value);',
+    '}',
+    'class Global : System.IEquatable<string> { public bool Equals(string? other) => false; }'];
+  write('Lib/Shapes.cs', shapes.join('\r\n'));
+  const classView = (project, refresh = false) => invoke(solution, { action: 'classView', project, data: { refresh } });
+  const view = await classView(lib, true);
+  assert.equal(view.language, 'cs');
+  assert.deepEqual(view.errors, []);
+  assert.deepEqual(view.namespaces.map(n => n.name), ['', 'Lib', 'Lib.Shapes']);
+  assert.equal(view.namespaces[0].types[0].signature, 'internal class Global : IEquatable<string>');
+  const types = view.namespaces[2].types;
+  const type = name => types.find(entry => entry.name === name);
+  assert.deepEqual(types.map(entry => `${entry.name} ${entry.kind} ${entry.access}`), ['Circle class public', 'Color enum public',
+    'Handler delegate public', 'IShape interface public', 'Point record public', 'Shape class public', 'Shape.Nested class public',
+    'Size struct internal']);
+  assert.deepEqual(types.map(entry => entry.signature), ['public sealed class Circle : Shape', 'public enum Color',
+    'public delegate void Handler(int value)', 'public interface IShape', 'public record Point : IEquatable<Point>',
+    'public abstract class Shape : IShape', 'public class Nested', 'internal struct Size']);
+  assert.deepEqual(type('Circle').baseTypes.map(link => [link.name, link.assembly, link.id]), [['Lib.Shapes.Shape', 'source', 'T:Lib.Shapes.Shape']]);
+  assert.deepEqual(type('IShape').derived.map(link => link.name), ['Lib.Shapes.Shape']);
+  assert.deepEqual(type('Shape').derived.map(link => link.name), ['Lib.Shapes.Circle']);
+  assert.deepEqual([path.basename(type('Circle').location.file), type('Circle').location.line], ['Shapes.cs', 18]);
+  assert.equal(type('IShape').summary, 'A shape with an Area.');
+  assert.deepEqual(type('Shape').members.map(m => `${m.name} ${m.kind} ${m.access} ${m.type}`), ['Shape() constructor protected null',
+    'Area() method public double', 'Name property public string', 'Sides constant public int', 'Changed event public EventHandler']);
+  assert.equal(type('Shape').members[2].signature, 'public string Name { get; protected set; }');
+  assert.deepEqual(type('Circle').members.map(m => m.name), ['Circle(double)', 'Area()', 'operator +(Circle, Circle)', 'Radius']);
+  assert.deepEqual(type('Color').members.map(m => m.signature), ['Green = 5', 'Red = 0']);
+  const area = type('IShape').members[0];
+  assert.deepEqual([area.id, area.summary, area.returns, area.location.line], ['M:Lib.Shapes.IShape.Area', 'Surface of the shape.',
+    'The area in square units.', 7]);
+
+  // Edited and added source files are read again (no design-time refresh needed).
+  write('Lib/Shapes.cs', shapes.join('\r\n').replace('public double Radius => radius;', 'public double Radius => radius;\r\n        public double Diameter => 2 * radius;'));
+  assert.ok((await classView(lib)).namespaces[2].types.find(entry => entry.name === 'Circle').members.some(m => m.name === 'Diameter'));
+  write('Lib/Square.cs', 'namespace Lib.Shapes { public class Square : Shape { public override double Area() => 1; } }');
+  assert.deepEqual((await classView(lib)).namespaces[2].types.find(entry => entry.name === 'Shape').derived.map(link => link.name),
+    ['Lib.Shapes.Circle', 'Lib.Shapes.Square']);
+
+  // Visual Basic: root namespace, modules, MustInherit and NotInheritable classes, documentation comments.
+  const framework = fs.readFileSync(lib, 'utf8').match(/<TargetFramework>([^<]+)</)[1];
+  const vb = file('Vb', 'Vb.vbproj');
+  write('Vb/Vb.vbproj', `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${framework}</TargetFramework></PropertyGroup></Project>`);
+  write('Vb/Greetings.vb', [
+    'Namespace Greetings',
+    "    ''' <summary>Says hello.</summary>",
+    '    Public Module Greeter',
+    "        ''' <summary>Greets <paramref name=\"name\"/>.</summary>",
+    "        ''' <returns>The greeting.</returns>",
+    '        Public Function Hello(name As String) As String',
+    '            Return "Hello " & name',
+    '        End Function',
+    '    End Module',
+    '    Public MustInherit Class Animal',
+    '        Implements System.IComparable',
+    '        Public MustOverride ReadOnly Property Sound As String',
+    '        Public Function CompareTo(obj As Object) As Integer Implements System.IComparable.CompareTo',
+    '            Return 0',
+    '        End Function',
+    '    End Class',
+    '    Public NotInheritable Class Dog',
+    '        Inherits Animal',
+    '        Public Overrides ReadOnly Property Sound As String',
+    '            Get',
+    '                Return "Woof"',
+    '            End Get',
+    '        End Property',
+    '    End Class',
+    '    Public Delegate Sub Barked(times As Integer)',
+    'End Namespace'].join('\r\n'));
+  await editSolution(solution, { action: 'addProject', project: vb });
+  const vbView = await classView(vb, true);
+  assert.equal(vbView.language, 'vb');
+  assert.deepEqual(vbView.namespaces.map(n => n.name), ['Vb.Greetings']);
+  assert.deepEqual(vbView.namespaces[0].types.map(entry => `${entry.kind}: ${entry.signature}`), [
+    'class: Public MustInherit Class Animal Implements IComparable', 'delegate: Public Delegate Sub Barked(times As Integer)',
+    'class: Public NotInheritable Class Dog Inherits Animal', 'module: Public Module Greeter']);
+  const greeter = vbView.namespaces[0].types[3];
+  assert.deepEqual([greeter.summary, greeter.members[0].name, greeter.members[0].summary, greeter.members[0].returns],
+    ['Says hello.', 'Hello(String)', 'Greets name.', 'The greeting.']);
+  assert.deepEqual(vbView.namespaces[0].types[0].derived.map(link => link.name), ['Vb.Greetings.Dog']);
+
+  // Object Browser: the project's assembly, then the referenced assemblies by name.
+  const browse = data => invoke(solution, { action: 'objectBrowser', project: lib, data });
+  const { assemblies, errors } = await browse({ mode: 'assemblies' });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(assemblies[0], { id: 'source', name: 'Lib', version: null, path: lib, source: true });
+  const runtime = assemblies.find(entry => entry.name === 'System.Runtime');
+  assert.equal(runtime.id, runtime.path);
+  assert.match(runtime.path, /Microsoft\.NETCore\.App\.Ref/i);
+  const names = assemblies.slice(1).map(entry => entry.name);
+  assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+  const system = (await browse({ mode: 'types', assembly: runtime.id })).namespaces.find(n => n.name === 'System');
+  const string = system.types.find(entry => entry.name === 'String');
+  assert.equal(string.members, null);
+  assert.match(string.signature, /^public sealed class String : IEnumerable<char>, .*IEquatable<string>/);
+  assert.match(string.summary, /text as a sequence of UTF-16 code units/);
+  assert.equal(system.types.find(entry => entry.name === 'Math').signature, 'public static class Math');
+  assert.ok(!system.types.some(entry => entry.access === 'internal' || entry.access === 'private'));
+  const members = (await browse({ mode: 'members', assembly: runtime.id, type: 'T:System.String' })).members;
+  const empty = members.find(m => m.id === 'M:System.String.IsNullOrEmpty(System.String)');
+  assert.deepEqual([empty.name, empty.kind, empty.static, empty.type], ['IsNullOrEmpty(string)', 'method', true, 'bool']);
+  assert.match(empty.summary, /null or an empty string/);
+  assert.match(empty.returns, /otherwise, false/);
+  assert.ok(members.every(m => m.access === 'public' || m.access === 'protected' || m.access === 'protectedInternal'));
+  await assert.rejects(browse({ mode: 'members', assembly: runtime.id, type: 'T:System.Missing' }), /System\.Missing/);
+
+  // Search: exact names first, then names starting with the text, in every assembly.
+  const builder = await browse({ mode: 'search', text: 'stringbuilder' });
+  assert.deepEqual(builder.hits.slice(0, 2).map(hit => `${hit.kind} ${hit.container}.${hit.name} ${hit.assemblyName}`),
+    ['type System.Text.StringBuilder System.Runtime', 'type System.Text.StringBuilderRuneEnumerator System.Runtime']);
+  assert.equal(builder.hits[0].type, 'T:System.Text.StringBuilder');
+  const areas = await browse({ mode: 'search', text: 'Area' });
+  assert.deepEqual(areas.hits.slice(0, 4).map(hit => `${hit.container}.${hit.name} ${hit.assembly}`), ['Lib.Shapes.Circle.Area() source',
+    'Lib.Shapes.IShape.Area() source', 'Lib.Shapes.Shape.Area() source', 'Lib.Shapes.Square.Area() source']);
+  assert.equal(areas.hits[0].member, 'M:Lib.Shapes.Circle.Area');
+  assert.deepEqual(await browse({ mode: 'search', text: ' ' }), { hits: [], more: false });
 });

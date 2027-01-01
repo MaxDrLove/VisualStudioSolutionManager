@@ -1,4 +1,7 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const test = require('node:test');
 const rc = require('../../out/core/ResourceScript');
 const manifest = require('../../out/core/AppManifest');
@@ -6,9 +9,11 @@ const resx = require('../../out/core/Resx');
 const settings = require('../../out/core/AppSettings');
 const assemblyInfo = require('../../out/core/AssemblyInfo');
 const strongName = require('../../out/core/StrongName');
+const t4 = require('../../out/core/TextTemplating');
+const { visualStudioInstallations } = require('../../out/core/BuildSystems');
 
-// Resource feature tests without VS Code: resource scripts, manifests, .resx, .settings, AssemblyInfo and strong
-// name keys. Every edit must keep the untouched text byte for byte.
+// Resource feature tests without VS Code: resource scripts, manifests, .resx, .settings, AssemblyInfo, strong
+// name keys and T4 text templates. Every edit must keep the untouched text byte for byte.
 
 const crlf = lines => lines.join('\r\n') + '\r\n';
 
@@ -444,4 +449,76 @@ test('strong name: .snk key pairs, public keys and tokens', () => {
   // Known value: the ECMA standard public key has the token b77a5c561934e089.
   assert.equal(strongName.hex(strongName.publicKeyToken(Buffer.from('00000000000000000400000000000000', 'hex'))), 'b77a5c561934e089');
   assert.throws(() => strongName.readStrongNameKey(Buffer.from('not a key at all, really')), /not a valid strong name key/);
+});
+
+test('T4: output names, tool discovery and the messages of TextTransform.exe and dotnet-t4', () => {
+  const template = path.join(os.tmpdir(), 'Gen.tt');
+  assert.equal(t4.templateOutput(template, '<#@ template language="C#" #>\n<#@ output extension=".xml" encoding="utf-8" #>', 'cs'), path.join(os.tmpdir(), 'Gen.xml'));
+  assert.equal(t4.templateOutput(template, "<#@output extension='txt'#>", 'cs'), path.join(os.tmpdir(), 'Gen.txt'));
+  // Without output directive the project's language decides (like VS); preprocessed templates always produce code.
+  assert.equal(t4.templateOutput(template, 'Hello', 'vb'), path.join(os.tmpdir(), 'Gen.vb'));
+  assert.equal(t4.templateOutput(template, '<#@ output extension=".txt" #>', 'cs', true), path.join(os.tmpdir(), 'Gen.cs'));
+
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-t4-unit-'));
+  try {
+    const tt = path.join(folder, 'Bad.tt');
+    fs.writeFileSync(tt, '<#= x #>');
+    fs.writeFileSync(path.join(folder, 'Common.ttinclude'), '');
+    const messages = t4.parseTemplateMessages([
+      `Error: ${tt}(1,101) : error CS0103: Compilation de la transformation : CS0103: Le nom 'x' n'existe pas`,
+      `C:\\Temp\\t4-abc.r2z\\Bad.tt(2,7): ERROR: Le nom 'x' n'existe pas`,
+      'C:\\Temp\\t4-abc.r2z\\Common.ttinclude(3,1): WARNING: Obsolete',
+      'Processing \'Bad.tt\' failed.',
+      'Error: Failed to resolve include text for file: Missing.ttinclude.'
+    ].join('\r\n'), tt);
+    assert.deepEqual(messages, [
+      { file: tt, line: 0, column: 100, severity: 'error', code: 'CS0103', message: "Compilation de la transformation : CS0103: Le nom 'x' n'existe pas" },
+      { file: tt, line: 1, column: 6, severity: 'error', code: undefined, message: "Le nom 'x' n'existe pas" },
+      { file: path.join(folder, 'Common.ttinclude'), line: 2, column: 0, severity: 'warning', code: undefined, message: 'Obsolete' },
+      { file: tt, line: 0, column: 0, severity: 'error', message: 'Failed to resolve include text for file: Missing.ttinclude.' }
+    ]);
+
+    // TextTransform.exe of Visual Studio first (Windows, not for preprocessing), then dotnet-t4 (global tools, PATH).
+    const vs = path.join(folder, 'VS');
+    const textTransform = path.join(vs, 'Common7', 'IDE', 'TextTransform.exe');
+    const home = path.join(folder, 'home');
+    const global = path.join(home, '.dotnet', 'tools', 't4.exe');
+    const onPath = path.join(folder, 'bin', 't4.exe');
+    for (const file of [textTransform, global, onPath]) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '');
+    }
+    const env = { DOTNET_CLI_HOME: home, PATH: path.dirname(onPath) };
+    assert.deepEqual(t4.findTemplateTool([path.join(folder, 'none'), vs], { env, platform: 'win32' }), { file: textTransform, kind: 'TextTransform' });
+    assert.deepEqual(t4.findTemplateTool([vs], { env, platform: 'win32', preprocess: true }), { file: global, kind: 'dotnet-t4' });
+    fs.rmSync(global);
+    assert.deepEqual(t4.findTemplateTool([], { env, platform: 'win32' }), { file: onPath, kind: 'dotnet-t4' });
+    assert.equal(t4.findTemplateTool([], { env: { DOTNET_CLI_HOME: home, PATH: '' }, platform: 'win32' }), undefined);
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('T4: TextTransform.exe output is returned only when the template succeeds', { skip: process.platform !== 'win32' }, async t => {
+  const tool = t4.findTemplateTool((await visualStudioInstallations()).map(v => v.path));
+  if (tool?.kind !== 'TextTransform') return t.skip('TextTransform.exe is not installed');
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-t4-run-'));
+  try {
+    const template = path.join(folder, 'Gen.tt');
+    fs.writeFileSync(template, '<#@ template language="C#" #>\r\n<#@ output extension=".cs" #>\r\npublic static class Gen { public const int Count = <#= 6 * 7 #>; }\r\n');
+    const good = await t4.transformTemplate({ tool, template });
+    assert.equal(good.success, true, good.log);
+    assert.match(good.output.toString('utf8'), /public static class Gen \{ public const int Count = 42; \}/);
+    assert.deepEqual(good.messages, []);
+    fs.writeFileSync(template, '<#@ template language="C#" #>\r\n<#= undefinedThing #>\r\n');
+    const bad = await t4.transformTemplate({ tool, template });
+    assert.equal(bad.success, false);
+    assert.equal(bad.output, undefined);
+    assert.ok(bad.messages.some(m => m.severity === 'error' && m.file === template && m.code === 'CS0103'), JSON.stringify(bad.messages));
+    // Nothing is written next to the template (TextTransform.exe writes "ErrorGeneratingOutput" into its output).
+    assert.deepEqual(fs.readdirSync(folder), ['Gen.tt']);
+    await assert.rejects(t4.transformTemplate({ tool, template, className: 'Lib.Gen' }), /dotnet-t4/);
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 });

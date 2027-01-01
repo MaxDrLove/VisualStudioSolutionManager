@@ -1,13 +1,13 @@
 // Shared runtime of the MS Solution Manager windows, loaded before each page script (media/webview/<page>.js).
 // Messages from the extension: 'state' (render), 'failure' (load error), 'result' (reply to an action), 'busy' and
-// 'command' (extension-side requests; `click` and `change` simulate user input for the integration tests).
-// Messages to the extension: 'ready', 'rendered' (with the rendered text), 'action', 'handled' and 'error'.
+// 'command' (extension-side requests; `click`, `press` and `change` simulate user input for the integration tests).
+// Messages to the extension: 'ready', 'rendered' (with the rendered text and focused element id), 'action', 'handled' and 'error'.
 // Controls: buttons, drop-downs, check boxes, text boxes, tabs, a Visual Studio style property grid, a description
 // pane and modal prompts, styled with the VS Code theme variables (window.css).
 'use strict';
 (() => {
   const api = acquireVsCodeApi();
-  const data = JSON.parse(document.getElementById('drlove-data').textContent);
+  const data = JSON.parse(document.getElementById('ms-data').textContent);
   const strings = data.strings;
   const app = document.getElementById('app');
   const status = document.getElementById('status');
@@ -88,6 +88,12 @@
     return new Promise(resolve => requests.set(id, resolve));
   }
 
+  // Rendered text and focused element id, reported to the extension after renders and test commands.
+  const snapshot = () => {
+    const active = document.activeElement;
+    return { text: app.innerText.slice(0, 50000), focused: active && active !== document.body ? active.id : '' };
+  };
+
   window.addEventListener('message', event => {
     const message = event.data;
     switch (message.type) {
@@ -98,13 +104,13 @@
           ui.state = message.state;
           try { draw(); } catch (error) { report(error); }
         }
-        api.postMessage({ type: 'rendered', version: message.version, text: app.innerText.slice(0, 50000) });
+        api.postMessage({ type: 'rendered', version: message.version, ...snapshot() });
         break;
       }
       case 'failure':
         showStatus(message.message, true);
         if (ui.state === undefined) app.replaceChildren(h('div', { class: 'empty', text: message.message }));
-        api.postMessage({ type: 'rendered', version: message.version, text: app.innerText.slice(0, 50000) });
+        api.postMessage({ type: 'rendered', version: message.version, ...snapshot() });
         break;
       case 'result': {
         const resolve = requests.get(message.id);
@@ -118,10 +124,11 @@
       case 'busy':
         busy = Math.max(0, busy + (message.value ? 1 : -1));
         document.body.classList.toggle('busy', busy > 0);
+        app.setAttribute('aria-busy', String(busy > 0));
         break;
       case 'command':
         try { command(message); } catch (error) { report(error); }
-        api.postMessage({ type: 'handled', id: message.id, text: app.innerText.slice(0, 50000) });
+        api.postMessage({ type: 'handled', id: message.id, ...snapshot() });
         break;
     }
   });
@@ -134,6 +141,11 @@
       const element = document.getElementById(message.click);
       if (!element) throw new Error(`No element #${message.click}`);
       element.click();
+    } else if (message.press) {
+      const element = document.getElementById(message.press);
+      if (!element) throw new Error(`No element #${message.press}`);
+      element.focus();
+      element.dispatchEvent(new KeyboardEvent('keydown', { key: message.key, bubbles: true, cancelable: true }));
     } else if (message.change) {
       const element = document.getElementById(message.change);
       if (!element) throw new Error(`No element #${message.change}`);
@@ -190,12 +202,43 @@
     return input;
   }
 
+  /** Tab strip: only the active tab is in the Tab order; arrow keys, Home and End select the other tabs. */
   function tabs(items, active, onSelect, id = 'tabs') {
-    return h('div', { class: 'tabs', role: 'tablist', id },
-      items.map(item => h('button', {
+    const current = Math.max(0, items.findIndex(item => item.id === active));
+    const onkeydown = event => {
+      const index = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: items.length - 1 }[event.key];
+      if (index === undefined || !items.length || event.altKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      const next = items[(index + items.length) % items.length];
+      onSelect(next.id);
+      const element = document.getElementById(`tab-${next.id}`);
+      if (element) element.focus();
+    };
+    return h('div', { class: 'tabs', role: 'tablist', id, onkeydown },
+      items.map((item, index) => h('button', {
         type: 'button', role: 'tab', id: `tab-${item.id}`, class: ['tab', item.id === active && 'active'], 'aria-selected': String(item.id === active),
-        onclick: () => onSelect(item.id)
+        tabIndex: index === current ? 0 : -1, onclick: () => onSelect(item.id)
       }, item.label, item.badge !== undefined && item.badge !== null ? h('span', { class: 'badge', text: String(item.badge) }) : null)));
+  }
+
+  /**
+   * Keyboard access for an element that is not a control but reacts to clicks (table row, list entry): it can be
+   * focused, Space runs its click (select) and Enter its double-click (open), or its click when it has none. `current`
+   * marks the selected entry for screen readers. Returns the props for h().
+   */
+  function clickable(props, current) {
+    const { onclick, ondblclick, onkeydown } = props;
+    return {
+      tabIndex: 0, ...props, 'aria-current': current ? 'true' : undefined,
+      onkeydown: event => {
+        if (onkeydown) onkeydown(event);
+        if (event.defaultPrevented || event.target !== event.currentTarget || event.altKey || event.metaKey) return;
+        const action = event.key === 'Enter' ? ondblclick || onclick : event.key === ' ' ? onclick : undefined;
+        if (!action) return;
+        event.preventDefault();
+        action(event);
+      }
+    };
   }
 
   function field(label, control, props = {}) {
@@ -292,7 +335,7 @@
   }
 
   /**
-   * Modal dialog. fields: [{ name, label, type: 'text' | 'select' | 'checkbox', value, options }].
+   * Modal dialog. fields: [{ name, label, type: 'text' | 'password' | 'select' | 'checkbox', value, options }].
    * Resolves to the field values, or undefined when cancelled. `validate(values)` returns an error message or nothing.
    */
   function prompt({ title, message, fields = [], ok = strings.ok, validate, id = 'prompt' }) {
@@ -315,7 +358,8 @@
         if (f.type === 'checkbox') return checkbox(f.label, values[f.name], value => { values[f.name] = value; }, { id: fieldId, class: 'dialog-field' });
         const control = f.type === 'select'
           ? select(f.options, values[f.name], value => { values[f.name] = value; }, { id: fieldId, label: f.label })
-          : textbox(values[f.name], null, { id: fieldId, label: f.label, placeholder: f.placeholder, onInput: value => { values[f.name] = value; }, onEnter: submit });
+          : textbox(values[f.name], null, { id: fieldId, label: f.label, placeholder: f.placeholder, type: f.type === 'password' ? 'password' : undefined,
+            onInput: value => { values[f.name] = value; }, onEnter: submit });
         return field(f.label, control, { class: 'dialog-field' });
       });
       const dialog = h('dialog', { class: 'modal', id, 'aria-label': title },
@@ -339,7 +383,7 @@
 
   const ui = window.ui = {
     strings, language: data.language, state: undefined, NULL,
-    h, run, draw, button, select, checkbox, textbox, tabs, field, toolbar, footer, description, propertyGrid, prompt, confirm,
+    h, run, draw, button, select, checkbox, textbox, tabs, clickable, field, toolbar, footer, description, propertyGrid, prompt, confirm,
     showStatus, hideStatus,
     /** Registers the page renderer (state => element or elements) and the optional extension command handler. */
     page(render, onCommand) {

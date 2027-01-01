@@ -61,7 +61,6 @@ export async function openPackageManager(explorer: SolutionExplorer, options: Pa
   let audit: { status: 'checking' | 'done'; items: Vulnerable[]; error?: string } | undefined;
   // Solution mode: packages listed by `dotnet list package`, cached until the project or its assets file changes.
   const listed = new Map<string, { stamp: string; packages: (Installed & { id: string })[] }>();
-  let window: Window | undefined;
 
   const projects = async () => {
     if (project) return [{ path: project, name: projectName(project) }];
@@ -140,7 +139,7 @@ export async function openPackageManager(explorer: SolutionExplorer, options: Pa
     listed.delete(lower(target));
   };
 
-  window = Window.open(key, project ? l10n.t('NuGet: {0}', projectName(project)) : l10n.t('NuGet - Solution'), explorer, {
+  const window = Window.open(key, project ? l10n.t('NuGet: {0}', projectName(project)) : l10n.t('NuGet - Solution'), explorer, {
     page: 'nuget',
     strings: {
       browse: l10n.t('Browse'), installed: l10n.t('Installed'), updates: l10n.t('Updates'), consolidate: l10n.t('Consolidate'),
@@ -159,7 +158,8 @@ export async function openPackageManager(explorer: SolutionExplorer, options: Pa
       noVulnerabilities: l10n.t('No known vulnerabilities.'), transitive: l10n.t('(transitive)'),
       confirmUninstall: l10n.t('Uninstall {0}?', '{0}'), selectPackage: l10n.t('Select a package to see its details.'),
       noProjectSelected: l10n.t('Select at least one project.'), multipleVersions: l10n.t('Versions: {0}', '{0}'),
-      seeOutput: l10n.t('See the {0} output for details.', 'MS — Packages'), versionsError: l10n.t('Versions could not be loaded: {0}', '{0}')
+      seeOutput: l10n.t('See the {0} output for details.', 'MS — Packages'), versionsError: l10n.t('Versions could not be loaded: {0}', '{0}'),
+      settings: l10n.t('NuGet Package Manager Settings')
     },
     load,
     actions: {
@@ -238,9 +238,13 @@ export async function openPackageManager(explorer: SolutionExplorer, options: Pa
       refresh: () => {
         listed.clear();
         explorer.refresh();
+      },
+      // Gear button, like Visual Studio's: Options > NuGet Package Manager (package sources, mapping, audit).
+      settings: async () => {
+        await vscode.commands.executeCommand('ms.nugetSettings', { solution });
       }
     },
-    free: ['search', 'versions', 'updates', 'vulnerabilities', 'refresh']
+    free: ['search', 'versions', 'updates', 'vulnerabilities', 'refresh', 'settings']
   });
   return window;
 }

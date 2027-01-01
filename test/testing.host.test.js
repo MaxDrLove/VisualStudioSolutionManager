@@ -5,7 +5,9 @@
 // the failure locations (and .NET stack), the test output and the skip reasons; Run Test at Cursor runs one test; Debug
 // Test at Cursor attaches the C# debugger to the .NET test host or the C/C++ debugger to the C++ test host, or starts a
 // CTest program under the C/C++ debugger, all stopping on a breakpoint; the exit code of CTest programs gives their
-// outcome; Run All Tests with Coverage covers the .NET and C++ tests; drlove.testExplorer "off" removes the controller.
+// outcome; Run All Tests with Coverage covers the .NET and C++ tests; a continuous run (Live Unit Testing) reruns the
+// tests after changes of the test project or of a project it references, and stops; ms.testExplorer "off" removes the
+// controller.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -60,7 +62,7 @@ const runs = [];
 let dump;
 
 async function verify() {
-  const explorer = await vscode.extensions.getExtension('drlove.drlove-solution-manager').activate();
+  const explorer = await vscode.extensions.getExtension('drlove.ms-solution-manager').activate();
   const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
   const source = path.join(root, 'Tests', 'MathTests.cs');
   const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
@@ -361,8 +363,48 @@ async function verify() {
     console.log('MS tests: Run All Tests with Coverage verified (Microsoft Code Coverage for .NET and C++, file and detailed coverage, CTest without coverage).');
   }
 
-  // ===== drlove.testExplorer =====
-  const configuration = vscode.workspace.getConfiguration('drlove');
+  // ===== Live Unit Testing: a continuous run runs the tests again when a file of the project or of a project it references changes =====
+  const profile = explorer.testExplorer.runProfile;
+  assert.ok(profile && profile.supportsContinuousRun, 'The Run profile does not support continuous runs.');
+  const live = new vscode.CancellationTokenSource();
+  const beforeLive = runs.length;
+  await profile.runHandler(new vscode.TestRunRequest([project], undefined, profile, true), live.token);
+  // Outside the test project and the projects it references (the CMake project): no run.
+  const mainText = fs.readFileSync(main, 'utf8');
+  fs.writeFileSync(main, `${mainText}\n`);
+  await sleep(3000);
+  fs.writeFileSync(main, mainText);
+  assert.equal(runs.length, beforeLive, 'A change outside the test project ran its tests.');
+  // A source file of the test project: built and run again, as a continuous run (VS Code does not open the failure peek).
+  const original = fs.readFileSync(source, 'utf8');
+  fs.writeFileSync(source, `${original}\r\n// changed by the continuous run test\r\n`);
+  const rerun = await ended(beforeLive);
+  assert.equal(rerun.request.continuous, true);
+  assert.deepEqual(states(rerun, 'Tests'), states(all, 'Tests'));
+  // A new ProjectReference (a change of the project file), then a change of the referenced project's code.
+  const projectFile = path.join(root, 'Tests', 'Tests.csproj');
+  const projectText = fs.readFileSync(projectFile, 'utf8');
+  const framework = /<TargetFramework>([^<]+)</.exec(projectText)[1];
+  const calc = path.join(root, 'Calc', 'Calc.cs');
+  fs.mkdirSync(path.dirname(calc), { recursive: true });
+  fs.writeFileSync(path.join(root, 'Calc', 'Calc.csproj'),
+    `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>${framework}</TargetFramework><NuGetAudit>false</NuGetAudit></PropertyGroup></Project>\n`);
+  fs.writeFileSync(calc, 'namespace Probe;\npublic static class Calc { public static int Two => 2; }\n');
+  fs.writeFileSync(projectFile, projectText.replace('</Project>', '  <ItemGroup>\n    <ProjectReference Include="..\\Calc\\Calc.csproj" />\n  </ItemGroup>\n</Project>'));
+  assert.deepEqual(states(await ended(beforeLive + 1), 'Tests'), states(all, 'Tests'));
+  assert.ok(fs.existsSync(path.join(path.dirname(projectFile), 'bin', 'Debug', framework, 'Calc.dll')), 'The run did not build the referenced project.');
+  fs.writeFileSync(calc, 'namespace Probe;\npublic static class Calc { public static int Two => 1 + 1; }\n');
+  assert.deepEqual(states(await ended(beforeLive + 2), 'Tests'), states(all, 'Tests'));
+  live.cancel();
+  fs.writeFileSync(source, original);
+  fs.writeFileSync(projectFile, projectText);
+  fs.rmSync(path.dirname(calc), { recursive: true, force: true, maxRetries: 5 });
+  await sleep(4000);
+  assert.equal(runs.length, beforeLive + 3, 'A stopped continuous run ran again.');
+  console.log('MS tests: a continuous run (Live Unit Testing) built and ran the tests after changes of the project and of a referenced project, and stopped.');
+
+  // ===== ms.testExplorer =====
+  const configuration = vscode.workspace.getConfiguration('ms');
   await configuration.update('testExplorer', 'off', vscode.ConfigurationTarget.Global);
   await until(() => !explorer.testExplorer.controller, 'The Test Explorer is still on.', 10000);
   await configuration.update('testExplorer', undefined, vscode.ConfigurationTarget.Global);

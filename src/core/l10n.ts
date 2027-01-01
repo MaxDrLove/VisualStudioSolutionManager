@@ -1,7 +1,7 @@
 // Localization shared by the extension and the vscode-free modules of src/core (also loaded by plain Node tests).
-// Messages are written in English and are the keys of l10n/bundle.l10n.json; VS Code picks the translated bundle
-// (l10n/bundle.l10n.<language>.json) from its display language. Outside VS Code, the English text is returned.
-// Run `npm run l10n` after adding or changing a message to refresh the English bundle and check the translations.
+// Messages are written in English and are the keys of i18n/bundle.l10n.json; VS Code picks the translated bundle
+// (i18n/bundle.l10n.<language>.json) from its display language. Outside VS Code, the English text is returned.
+// Run `npm run i18n` after adding or changing a message to refresh the English bundle and check the translations.
 import type * as vscodeApi from 'vscode';
 
 export type L10nArg = string | number | boolean | undefined | null;
@@ -12,6 +12,7 @@ let loaded: { bundle: Record<string, string>; file?: string } | undefined;
 function load(): { bundle: Record<string, string>; file?: string } {
   if (!loaded) {
     try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- plain Node tests load this module without the vscode module.
       const api = (require('vscode') as typeof vscodeApi).l10n;
       loaded = { bundle: api.bundle ?? {}, file: api.uri?.fsPath };
     } catch {

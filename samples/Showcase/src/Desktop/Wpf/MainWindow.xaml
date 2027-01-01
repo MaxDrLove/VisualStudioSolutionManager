@@ -1,0 +1,12 @@
+<Window x:Class="Contoso.Showcase.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Showcase" Width="360" Height="100">
+    <StackPanel Margin="12" Orientation="Horizontal" VerticalAlignment="Top">
+        <TextBox x:Name="LeftOperand" Width="60" Text="2" />
+        <TextBlock Margin="8,0" VerticalAlignment="Center" Text="+" />
+        <TextBox x:Name="RightOperand" Width="60" Text="3" />
+        <Button Content="=" IsDefault="True" Click="OnAdd" />
+        <TextBlock x:Name="Sum" VerticalAlignment="Center" />
+    </StackPanel>
+</Window>

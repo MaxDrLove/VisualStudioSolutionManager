@@ -10,6 +10,7 @@ import {
 } from '../core/BuildSystems';
 import { scanFolderProjects } from '../core/ProjectTypes';
 import { l10n } from '../core/l10n';
+import { setting } from '../renamed';
 
 export type FolderNodeKind = 'folderProject' | 'folderTarget' | 'folderFile' | 'folderInfo';
 
@@ -54,7 +55,7 @@ export class FolderProjects implements vscode.TreeDataProvider<FolderNode> {
       if (folder.uri.scheme !== 'file') continue;
       for (const project of await scanFolderProjects(folder.uri.fsPath)) found.push({ ...project, directory: path.dirname(project.file) });
     }
-    await vscode.commands.executeCommand('setContext', 'drlove.folderProjects', found.length > 0);
+    await vscode.commands.executeCommand('setContext', 'ms.folderProjects', found.length > 0);
     return found;
   }
 
@@ -73,10 +74,10 @@ export class FolderProjects implements vscode.TreeDataProvider<FolderNode> {
     this.changed.fire(undefined);
   }
 
-  /** Configuration, preset and generator chosen for a project; drlove.cmakeGenerator applies to new CMake build folders. */
+  /** Configuration, preset and generator chosen for a project; ms.cmakeGenerator applies to new CMake build folders. */
   settings(project: FolderProject): FolderSettings {
     const stored = this.state.get<FolderSettings>(`folder:${key(project.directory)}`, {});
-    const generator = vscode.workspace.getConfiguration('drlove').get<string>('cmakeGenerator', '').trim();
+    const generator = setting<string>('cmakeGenerator', '').trim();
     return { ...generator ? { generator } : {}, ...stored };
   }
 
@@ -138,7 +139,7 @@ export class FolderProjects implements vscode.TreeDataProvider<FolderNode> {
     }
     const nodes = list.targets.map(target => this.targetNode(node.project, target));
     if (list.problem) nodes.unshift(this.infoNode(node.project, list.problem, 'warning'));
-    if (!list.configured) nodes.unshift(this.infoNode(node.project, l10n.t('Not configured yet: Configure or Build lists the targets.'), 'info', 'drlove.folderConfigure'));
+    if (!list.configured) nodes.unshift(this.infoNode(node.project, l10n.t('Not configured yet: Configure or Build lists the targets.'), 'info', 'ms.folderConfigure'));
     else if (!list.targets.length && !list.problem) nodes.push(this.infoNode(node.project, l10n.t('No targets'), 'info'));
     return nodes;
   }

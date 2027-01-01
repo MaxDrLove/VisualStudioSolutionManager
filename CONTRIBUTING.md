@@ -4,7 +4,7 @@ Thanks for helping! Bug reports, test solutions that break the explorer and pull
 
 ## Development setup
 
-Requirements: Windows, macOS or Linux with **Node.js 22+**, the **.NET SDK 8+** (`dotnet` on the `PATH`) and VS Code.
+Requirements: Windows, macOS or Linux with **Node.js 22.13+**, the **.NET SDK 8+** (`dotnet` on the `PATH`) and VS Code.
 C++ features need Windows with Visual Studio 2019, 2022 or 2026 (or the Build Tools) and the C++ workload.
 
 ```powershell
@@ -39,9 +39,11 @@ re-evaluates the project with MSBuild and restores the original files if the res
    text through `l10n.t` in `strings`.
 2. Page script in `media/webview/<page>.js` (and an optional `<page>.css`): `ui.page(render)` renders the state with the
    controls of `media/webview/window.js` (property grid, drop-downs, tabs, prompts…) and calls `ui.run(action, args)`.
-   Give interactive elements stable ids and use only `--vscode-*` theme colors.
+   Give interactive elements stable ids and use only `--vscode-*` theme colors. Wrap the props of a row or list entry
+   that reacts to clicks in `ui.clickable(props, selected)` so that the keyboard reaches it (Tab, Space, Enter).
 3. Open it from the command when `useWindows()` is true, keeping the quick pick version as the fallback.
-4. Add a module in `test/windows/` that drives the page with `click` / `change` and checks the files written.
+4. Add a module in `test/windows/` that drives the page with `click` / `change` / `press` (keys) and checks the files
+   written.
 
 ### Feature areas
 
@@ -68,17 +70,18 @@ Each area owns one file per layer, so areas evolve independently:
 ## Tests
 
 ```powershell
-npm test                                  # menus, l10n, network, core, native, legacy, vstest and unit tests (Node test runner)
-node --test test/menus.test.js test/l10n.test.js "test/unit/*.test.js"   # the fast subset run by CI on every OS
+npm run lint                              # ESLint (eslint.config.mjs), also run by CI
+npm test                                  # menus, i18n, network, core, native, legacy, vstest and unit tests (Node test runner)
+node --test test/menus.test.js test/i18n.test.js "test/unit/*.test.js"   # the fast subset run by CI on every OS
 $env:VSCODE_EXECUTABLE_PATH = "<path to Code.exe>"   # optional: reuse an installed VS Code
-npm run test:vscode                       # host suites: main, ui, debug, l10n, windows, folders, intellisense, legacy, testing, git
-npm run test:vscode -- windows            # a single suite ($env:DRLOVE_WINDOWS = 'properties' for one window)
+npm run test:vscode                       # host suites: main, ui, debug, i18n, windows, folders, intellisense, legacy, testing, git, csharp
+npm run test:vscode -- windows            # a single suite ($env:MS_WINDOWS = 'properties' for one window)
 ```
 
 - `test/core.test.js` builds real temporary solutions with the .NET CLI (SDK 10+ for `dotnet new sln --format`).
 - `test/network.test.js` needs Internet access (nuget.org, dotnet new, vcpkg).
 - `test/native.test.js` and the `folders` suite build with the installed CMake, Ninja and NMake/make; cases whose tools are missing are skipped.
-- The `debug`, `intellisense` and `testing` suites install the C# and C/C++ extensions into `.vscode-test/extensions` when they are missing.
+- The `debug`, `intellisense`, `testing` and `csharp` suites install the C# and C/C++ extensions into `.vscode-test/extensions` when they are missing.
 - Each `test/windows/*.js` module must leave the fixture as it found it (restore the project files it changes), because the modules run one after the other in the same workspace.
 - Unit tests must pass on Windows, Linux and macOS: build expected paths with `path` (`path.join(path.resolve('/src'), 'Lib')`) rather than writing `C:\\...` literals, unless the function under test takes the platform as a parameter.
 
@@ -86,7 +89,7 @@ GitHub Actions run the tests:
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `ci.yml` | Every push to `main` and pull request | Windows, Linux and macOS: compile, generated manifest up to date, unit / menu / translation tests; the `.vsix` (Windows) as an artifact |
+| `ci.yml` | Every push to `main` and pull request | Windows, Linux and macOS: ESLint (Linux), compile, generated manifest up to date, unit / menu / translation tests; the `.vsix` (Windows) as an artifact |
 | `integration.yml` | Nightly and on demand | `core`, `vstest`, `legacy`, `native` and `network` tests on the three systems; each VS Code host suite on Windows (the runner has Visual Studio with the C++ workload) |
 | `publish.yml` | A GitHub release is published | See [Releasing](#releasing) |
 
@@ -103,16 +106,16 @@ Italian (`it`) and Japanese (`ja`) are translated.
 - **C# (.NET helper):** `L.T("English text with {0}", value)` from `core/Localization.cs`, with a plain string literal.
 - **Manifest:** texts in `scripts/generate-manifest.js` go through `nls(key, text)`; `npm run manifest` writes
   `package.nls.json`.
-- Run `npm run l10n` to refresh `l10n/bundle.l10n.json` and list missing or obsolete translations in
-  `l10n/bundle.l10n.<lang>.json` and `package.nls.<lang>.json`, then translate them with the terminology of the
-  localized Visual Studio. `test/l10n.test.js` fails while a translation is missing.
-- **Adding a language:** create `l10n/bundle.l10n.<lang>.json` and `package.nls.<lang>.json` (same keys as the
-  English files, VS Code locale id such as `es` or `zh-cn`) and add the locale to `languages` in `scripts/l10n.js`.
+- Run `npm run i18n` to refresh `i18n/bundle.l10n.json` and list missing or obsolete translations in
+  `i18n/bundle.l10n.<lang>.json` and `package.nls.<lang>.json`, then translate them with the terminology of the
+  localized Visual Studio. `test/i18n.test.js` fails while a translation is missing.
+- **Adding a language:** create `i18n/bundle.l10n.<lang>.json` and `package.nls.<lang>.json` (same keys as the
+  English files, VS Code locale id such as `es` or `zh-cn`) and add the locale to `languages` in `scripts/i18n.js`.
 
 ## Packaging
 
 ```powershell
-npm run package   # creates drlove-solution-manager-<version>.vsix
+npm run package   # creates ms-solution-manager-<version>.vsix
 ```
 
 ## Releasing
@@ -122,10 +125,10 @@ npm run package   # creates drlove-solution-manager-<version>.vsix
 2. Publish a GitHub release tagged `v<version>` (marked as a pre-release for a pre-release version). The `publish.yml`
    workflow checks that the tag matches `package.json`, packages the `.vsix`, attaches it to the release and publishes it:
    - to the **Visual Studio Marketplace** when the `VSCE_PAT` repository secret is set: create the publisher named in
-     `package.json` (`drlove`) at <https://marketplace.visualstudio.com/manage>, then an Azure DevOps personal access
+     `package.json` (`ms`) at <https://marketplace.visualstudio.com/manage>, then an Azure DevOps personal access
      token for *All accessible organizations* with the **Marketplace › Manage** scope;
    - to **Open VSX** when the `OVSX_PAT` secret is set: sign in at <https://open-vsx.org>, accept the publisher
-     agreement, create an access token, then the namespace once with `npx ovsx create-namespace drlove -p <token>`.
+     agreement, create an access token, then the namespace once with `npx ovsx create-namespace ms -p <token>`.
 3. **Actions › Publish › Run workflow** packages the `.vsix` without publishing anything, to check a release beforehand.
 
 > [!WARNING]

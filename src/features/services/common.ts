@@ -27,6 +27,8 @@ export interface ServiceChange {
   files?: { path: string; text?: string; from?: string }[];
   /** Files or folders to delete. */
   deletes?: string[];
+  /** Properties to set (null removes them) in other MSBuild files of the project, such as publish profiles. */
+  fileProperties?: { path: string; properties: Record<string, string | null> }[];
 }
 
 export const projectName = (project: string) => path.basename(project, path.extname(project));
@@ -40,7 +42,7 @@ export function serviceItems(solution: string, project: string, types: string[])
 /** Applies one transaction of property, item and file changes (undone as a whole on failure), then refreshes the tree. */
 export async function applyChange(explorer: SolutionExplorer, solution: string, project: string, change: ServiceChange,
   title = l10n.t('Updating project...')): Promise<void> {
-  const files = [project, ...(change.files ?? []).map(f => f.path), ...change.deletes ?? []];
+  const files = [project, ...(change.files ?? []).map(f => f.path), ...change.deletes ?? [], ...(change.fileProperties ?? []).map(f => f.path)];
   if (!await explorer.approve(project)) throw new Error(l10n.t('Operation cancelled.'));
   checkSaved(files);
   await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title },

@@ -2,22 +2,29 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 
 // .NET helper actions of the "services" feature area (src/features/services.ts). See core/Features.cs.
 // - serviceItems: service and container items declared in a project (OpenApiReference, Protobuf, ContainerPort...) and its SDK;
-// - serviceApply: one transaction of project properties, items and files (create, replace, copy, delete), undone on failure;
-// - certificateInfo: subject, validity and names of a certificate file (.pfx, .p12, .cer, .crt, .pem).
+// - serviceApply: one transaction of project properties, items, files (create, replace, copy, delete) and properties of
+//   other MSBuild files (publish profiles), undone on failure;
+// - certificateInfo: subject, validity and names of a certificate file (.pfx, .p12, .cer, .crt, .pem);
+// - publishProfiles: the publish profiles (*.pubxml) of a folder with their unconditional properties;
+// - endpoints: the HTTP endpoints declared in data.files, the C# files of an ASP.NET Core project (Endpoints Explorer).
 class ServiceFeatures : Feature
 {
-    public override IReadOnlySet<string> Actions { get; } = new HashSet<string> { "serviceItems", "serviceApply", "certificateInfo" };
-    public override IReadOnlySet<string> Reads { get; } = new HashSet<string> { "serviceItems", "certificateInfo" };
-    public override IReadOnlySet<string> Global { get; } = new HashSet<string> { "certificateInfo" };
+    public override IReadOnlySet<string> Actions { get; } = new HashSet<string> { "serviceItems", "serviceApply", "certificateInfo", "publishProfiles", "endpoints" };
+    public override IReadOnlySet<string> Reads { get; } = new HashSet<string> { "serviceItems", "certificateInfo", "publishProfiles", "endpoints" };
+    public override IReadOnlySet<string> Global { get; } = new HashSet<string> { "certificateInfo", "publishProfiles", "endpoints" };
 
     public override async Task<object> Handle(Solution? solution, Request request) => request.Action switch
     {
         "serviceItems" => Items(solution!, request),
         "serviceApply" => await Apply(solution!, request),
         "certificateInfo" => Certificate(request),
+        "publishProfiles" => PublishProfiles(request),
+        "endpoints" => await Endpoints.Find(request.Field<string[]>("files") ?? []),
         _ => throw new NotSupportedException(request.Action)
     };
 
@@ -31,6 +38,7 @@ class ServiceFeatures : Feature
 
     record ItemEdit(string Type, string Include, Dictionary<string, string?>? Metadata, bool Remove);
     record FileEdit(string Path, string? Text, string? From);
+    record FilePropertiesEdit(string Path, Dictionary<string, string?> Properties);
 
     static readonly Regex PropertyName = new(@"^[A-Za-z_][A-Za-z0-9_\-]*$");
 
@@ -63,6 +71,7 @@ class ServiceFeatures : Feature
         var items = request.Field<ItemEdit[]>("items") ?? [];
         var files = request.Field<FileEdit[]>("files") ?? [];
         var deletes = request.Field<string[]>("deletes") ?? [];
+        var fileProperties = request.Field<FilePropertiesEdit[]>("fileProperties") ?? [];
         var changes = new Changes();
         if (properties.Count > 0 || items.Length > 0)
         {
@@ -101,6 +110,21 @@ class ServiceFeatures : Feature
                 changes.Create(path, content);
             }
         }
+        // Properties of other MSBuild files (publish profiles), edited in place like the project's.
+        foreach (var edit in fileProperties)
+        {
+            var path = Inside(solution, file, edit.Path);
+            if (Solution.Paths.Equals(path, target) || Solution.Paths.Equals(path, file))
+                throw new InvalidOperationException(L.T("The project file cannot be replaced."));
+            if (!File.Exists(path)) throw new FileNotFoundException(L.T("The file \"{0}\" was not found.", path));
+            var xml = new ProjectXml(path);
+            foreach (var (name, value) in edit.Properties)
+            {
+                if (!PropertyName.IsMatch(name)) throw new ArgumentException(L.T("Invalid property name \"{0}\".", name));
+                xml.SetProperty(name, value, null);
+            }
+            xml.Save(changes);
+        }
         // Deleted files and folders are moved aside so that a failure can put them back, then removed after the commit.
         var trash = new List<string>();
         foreach (var entry in deletes)
@@ -125,6 +149,35 @@ class ServiceFeatures : Feature
             catch (UnauthorizedAccessException) { }
         }
         return new { success = true };
+    }
+
+    // Publish profiles of a folder (<AppDesignerFolder>\PublishProfiles): unconditional properties of their unconditional
+    // property groups, the last value of each like MSBuild. A file that cannot be read is listed with the reason.
+    static object PublishProfiles(Request request)
+    {
+        var folder = Path.GetFullPath(request.Text("folder"));
+        if (!Directory.Exists(folder)) return Array.Empty<object>();
+        return Directory.EnumerateFiles(folder, "*.pubxml")
+            .Where(path => path.EndsWith(".pubxml", StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .Select(path =>
+            {
+                var name = Path.GetFileNameWithoutExtension(path);
+                var user = File.Exists(path + ".user");
+                var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    var root = XDocument.Load(path).Root!;
+                    foreach (var group in root.Elements(root.Name.Namespace + "PropertyGroup").Where(g => g.Attribute("Condition") == null))
+                    foreach (var element in group.Elements().Where(e => e.Attribute("Condition") == null))
+                        properties[element.Name.LocalName] = element.Value;
+                    return (object)new { name, file = path, properties, user };
+                }
+                catch (Exception error) when (error is XmlException or IOException or UnauthorizedAccessException)
+                {
+                    return new { name, file = path, properties, user, error = error.Message };
+                }
+            }).ToList();
     }
 
     static object Certificate(Request request)

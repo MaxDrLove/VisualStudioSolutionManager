@@ -1,0 +1,13 @@
+/* Dump Summary (theme colors only). */
+.dump-summary .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dump-summary .toolbar { display: flex; flex-wrap: wrap; gap: 4px; }
+.dump-summary .tabs { padding: 0 14px; }
+.dump-summary .mono { font-family: var(--vscode-editor-font-family); word-break: break-all; }
+.dump-summary .table { width: 100%; }
+.dump-summary .fields th { text-align: left; white-space: nowrap; width: 1%; padding-right: 16px; vertical-align: top; }
+.dump-summary .modules td, .dump-summary .threads td { vertical-align: top; }
+.dump-summary .threads tr.faulting td { color: var(--vscode-errorForeground); }
+.dump-summary .hint.warning { color: var(--vscode-editorWarning-foreground); }
+.dump-summary #module-filter { min-width: 260px; margin-bottom: 8px; }
+.dump-summary .output { font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); white-space: pre-wrap;
+  background: var(--vscode-textCodeBlock-background); padding: 8px; overflow: auto; max-height: 70vh; }

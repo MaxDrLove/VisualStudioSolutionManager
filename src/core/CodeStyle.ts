@@ -1,7 +1,21 @@
 // Catalog of the EditorConfig options shown by the EditorConfig designer (Whitespace and Code Style tabs), with their
 // values and Visual Studio defaults, and the templates of "Add > New EditorConfig" (empty, or .NET like Visual Studio's
-// "EditorConfig File (.NET)" which lists every option with its default value).
+// "EditorConfig File (.NET)" which lists every option with its default value). Code Cleanup applies these preferences.
+import * as path from 'node:path';
+import { stream } from './Cli';
 import { l10n } from './l10n';
+
+/**
+ * Code Cleanup (Analyze and Code Cleanup > Run Code Cleanup): `dotnet format` of a solution, solution filter or C# /
+ * Visual Basic project, which applies the formatting, code style and analyzer preferences of the .editorconfig files to
+ * the files on disk, keeping their encodings and line endings. Resolves with the exit code (-1 when cancelled); rejects
+ * when dotnet cannot be started.
+ */
+export function codeCleanup(target: string, onLine: (line: string) => void, signal?: AbortSignal): Promise<number> {
+  return stream('dotnet', ['format', target, '--verbosity', 'normal'], {
+    cwd: path.dirname(target), signal, onLine, env: { ...process.env, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1' }
+  });
+}
 
 /** Languages an option applies to: every file, .NET (C# and Visual Basic), C# or Visual Basic. */
 export type OptionLanguage = 'all' | 'dotnet' | 'cs' | 'vb';

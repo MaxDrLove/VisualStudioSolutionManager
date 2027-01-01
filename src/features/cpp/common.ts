@@ -67,7 +67,7 @@ let collection: vscode.DiagnosticCollection | undefined;
 
 /** "MS PCH" and "MS C++ modules" diagnostics in the Problems view, replaced per source (pch, modules) and project. */
 export function initDiagnostics(context: vscode.ExtensionContext): void {
-  collection = vscode.languages.createDiagnosticCollection('drlove-cpp');
+  collection = vscode.languages.createDiagnosticCollection('ms-cpp');
   context.subscriptions.push(collection);
 }
 

@@ -54,10 +54,10 @@
       h('span', { class: 'hint', text: ` (${ui.format(s.ruleCount, ui.number(list.length))}${configured ? ` · ${ui.format(s.configuredCount, ui.number(configured))}` : ''})` })))));
       if (closed) return;
       for (const rule of list) {
-        rows.push(h('tr', {
+        rows.push(h('tr', ui.clickable({
           id: `rule-${rule.id}`, class: [selectedRule === rule.id && 'selected', rule.action !== null && 'modified'],
           onclick: () => { if (selectedRule !== rule.id) { selectedRule = rule.id; ui.draw(); } }
-        },
+        }, selectedRule === rule.id),
         h('td', { class: 'rule-id', text: rule.id }), h('td', { class: 'wrap', text: rule.title }), h('td', { text: rule.category }),
         h('td', { text: rule.defaultSeverity }),
         h('td', {}, ui.select(options, rule.action, action => ui.run('action', { analyzerId: group.analyzerId, ruleNamespace: group.ruleNamespace, id: rule.id, action }),

@@ -1,0 +1,17 @@
+/* Launch Profiles (theme colors only). */
+.launch-profiles .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.launch-profiles .body { flex: 1; min-height: 0; }
+.launch-profiles .list-pane { display: flex; flex-direction: column; min-width: 220px; }
+.launch-profiles .list-pane .toolbar { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; }
+.launch-profiles .list-pane .dropdown { min-width: 140px; }
+.launch-profiles .profile-header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.launch-profiles .badge.active { padding: 1px 6px; border-radius: 3px; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+.launch-profiles .fields .field { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.launch-profiles .fields .option { margin-bottom: 6px; }
+.launch-profiles .with-button { display: flex; gap: 4px; align-items: center; }
+.launch-profiles .with-button .textbox { flex: 1; min-width: 260px; }
+.launch-profiles .mono { font-family: var(--vscode-editor-font-family); word-break: break-all; }
+.launch-profiles .table { width: 100%; }
+.launch-profiles .table td.actions { white-space: nowrap; text-align: right; width: 1%; }
+.launch-profiles .table td.actions .button { margin-left: 4px; }
+.launch-profiles .table td .textbox { width: 100%; }

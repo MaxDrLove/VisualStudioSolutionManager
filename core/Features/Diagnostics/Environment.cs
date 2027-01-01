@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace DrLoveDiagnostics;
+namespace MsDiagnostics;
 
 // Machine facts shared by the diagnostics windows: installed .NET SDKs, global.json, .NET Framework targeting packs,
 // MSBuild command lines whose exit code is reported instead of thrown, and NuGet.Frameworks (loaded from the SDK).

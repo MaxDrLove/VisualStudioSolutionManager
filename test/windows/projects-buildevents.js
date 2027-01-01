@@ -171,7 +171,8 @@ module.exports = async ({ assert, explorer, file, read, project, open, click, ch
     console.log('windows: C++ build events (PreBuildEvent Command/Message per configuration) verified');
   } finally {
     if (added) await applyEdit(explorer, solution, { action: 'removeProject', project: native });
-    fs.rmSync(path.dirname(native), { recursive: true, force: true });
+    // A background evaluation of the project may still be running in its folder for a moment.
+    fs.rmSync(path.dirname(native), { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
     explorer.refresh();
   }
 };

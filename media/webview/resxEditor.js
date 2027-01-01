@@ -113,10 +113,10 @@
       h('table', { class: 'table resx-strings' },
         h('thead', {}, h('tr', {}, h('th', { text: s.name }), h('th', { text: s.value }), h('th', { text: s.comment }))),
         h('tbody', {},
-          list.map(e => h('tr', {
+          list.map(e => h('tr', ui.clickable({
             class: [selected.has(e.name) && 'selected'], id: `row-${e.name}`, 'data-name': e.name,
             onclick: event => choose(event, e.name)
-          },
+          }),
           h('td', {}, h('div', { class: 'resx-name' },
             ui.textbox(e.name, value => rename(state, e, value), { id: `name-${e.name}`, label: s.name }),
             e.warning ? h('span', { class: 'tag warning', title: e.warning, text: '!' }) : null)),
@@ -151,11 +151,12 @@
     const current = list.find(e => selected.has(e.name));
     return h('div', { class: 'split' },
       h('div', { class: 'list', id: 'resources', role: 'listbox' },
-        list.length ? list.map(e => h('div', {
-          class: ['list-item', 'resx-item', selected.has(e.name) && 'selected'], id: `item-${e.name}`, 'data-name': e.name, tabIndex: 0, role: 'option',
+        list.length ? list.map(e => h('div', ui.clickable({
+          class: ['list-item', 'resx-item', selected.has(e.name) && 'selected'], id: `item-${e.name}`, 'data-name': e.name, role: 'option',
+          'aria-selected': String(selected.has(e.name)),
           onclick: event => choose(event, e.name),
           ondblclick: () => e.path !== undefined && ui.run('open', { name: e.name })
-        },
+        }),
         h('div', { class: 'resx-thumb' }, e.preview ? h('img', { src: e.preview, alt: '' }) : h('span', { class: 'resx-glyph', text: e.category === 'audio' ? '♪' : '▤' })),
         h('div', { class: 'resx-item-text' },
           ui.textbox(e.name, value => rename(state, e, value), { id: `name-${e.name}`, label: s.name }),

@@ -10,8 +10,8 @@ import { same, SolutionExplorer, SolutionNode } from '../../views/SolutionExplor
 import { l10n } from '../../core/l10n';
 import { registerFeature } from '../registry';
 
-const stateKey = 'drlove.views';
-export const viewId = (slot: number) => `drloveSolutionExplorer${slot}`;
+const stateKey = 'ms.views';
+export const viewId = (slot: number) => `msSolutionExplorer${slot}`;
 
 /** Scope of a new view opened on a node, or undefined when the node cannot be the root of a view. */
 export function scopeOf(node: SolutionNode): ViewScope | undefined {
@@ -170,8 +170,8 @@ export class SolutionExplorerViews implements vscode.Disposable {
       view.tree.title = scope.name;
       view.tree.description = path.basename(scope.solution);
     }
-    await vscode.commands.executeCommand('setContext', `drlove.view${view.slot}`, !!scope);
-    await vscode.commands.executeCommand('setContext', `drlove.view${view.slot}ShowAll`, !!scope?.showAll);
+    await vscode.commands.executeCommand('setContext', `ms.view${view.slot}`, !!scope);
+    await vscode.commands.executeCommand('setContext', `ms.view${view.slot}ShowAll`, !!scope?.showAll);
     view.refresh();
   }
 
@@ -211,16 +211,16 @@ export function registerViews(context: vscode.ExtensionContext, explorer: Soluti
       if (view.scope) await views.set(view, { ...view.scope, showAll: value });
     };
     context.subscriptions.push(
-      vscode.commands.registerCommand(`drlove.showAllFilesView${slot}`, showAll(true)),
-      vscode.commands.registerCommand(`drlove.hideAllFilesView${slot}`, showAll(false)),
-      vscode.commands.registerCommand(`drlove.closeView${slot}`, () => views.set(view, undefined)));
+      vscode.commands.registerCommand(`ms.showAllFilesView${slot}`, showAll(true)),
+      vscode.commands.registerCommand(`ms.hideAllFilesView${slot}`, showAll(false)),
+      vscode.commands.registerCommand(`ms.closeView${slot}`, () => views.set(view, undefined)));
   }
 
   // Keyboard shortcuts of a secondary view: the command acts on that view's selection.
-  context.subscriptions.push(vscode.commands.registerCommand('drlove.inView', async (args?: { view?: number; command?: string }) => {
+  context.subscriptions.push(vscode.commands.registerCommand('ms.inView', async (args?: { view?: number; command?: string }) => {
     const view = args?.view ? views.view(args.view) : undefined;
     if (!view?.scope || !args?.command || !/^[A-Za-z]+$/.test(args.command)) return undefined;
-    return explorer.within(view.tree, () => vscode.commands.executeCommand(`drlove.${args.command}`));
+    return explorer.within(view.tree, () => vscode.commands.executeCommand(`ms.${args.command}`));
   }));
   return views;
 }

@@ -48,7 +48,7 @@ static class Host
     public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
     static readonly SemaphoreSlim writes = new(1, 1);
     // Read-only actions run concurrently; every other action is serialized so edits never interleave.
-    static readonly HashSet<string> Reads = ["read", "evaluate", "choices", "configurations", "buildOrder", "tools", "comLibraries", "toolsets"];
+    static readonly HashSet<string> Reads = ["read", "evaluate", "choices", "configurations", "buildOrder", "dependencyGraph", "tools", "comLibraries", "toolsets", "upToDate"];
 
     // User-facing text of an exception, flattening aggregate exceptions.
     public static string Message(Exception error) => error switch
@@ -75,6 +75,8 @@ static class Host
                 case "comLibraries": return Tools.ComLibraries();
                 case "toolsets": return await Tools.CppToolsets();
                 case "createCppProject": return await Templates.CreateCppProject(request);
+                // Reload Solution: the next evaluations of these projects run MSBuild again (EvaluationCache).
+                case "forgetEvaluations": return new { count = EvaluationCache.Forget(request.Projects ?? []) };
             }
             var solution = await Solution.Open(request.Solution, request.Settings);
             return request.Action switch
@@ -82,9 +84,12 @@ static class Host
                 "read" => solution.Describe(),
                 "evaluate" => await Evaluation.Read(solution, solution.Project(request.Project), showAll: request.Flag == true,
                     extra: request.Property, configuration: request.Scope),
-                "choices" => await Evaluation.Read(solution, solution.Project(request.Project), ignoreFramework: true),
+                "choices" => request.Projects is { } many ? await Evaluation.ReadLight(solution, many)
+                    : await Evaluation.Read(solution, solution.Project(request.Project), ignoreFramework: true, light: true),
                 "configurations" => solution.Table(),
                 "buildOrder" => await Editor.BuildOrder(solution),
+                "dependencyGraph" => await Editor.DependencyGraph(solution),
+                "upToDate" => await UpToDate.Run(solution, request),
                 _ => await Editor.Apply(solution, request)
             };
         }
@@ -160,6 +165,24 @@ class Solution(string path, byte[] source, SolutionModel model, Settings? settin
     public static string Resolve(string directory, string relative) =>
         Path.GetFullPath(relative.Replace('\\', Path.DirectorySeparatorChar), directory);
 
+    // Opens a file for reading without preventing other programs from writing it meanwhile (an editor saving the solution
+    // or a project while the tree is evaluated): the file watcher reads it again after the write.
+    public static FileStream OpenShared(string file) => new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+    public static async Task<byte[]> ReadShared(string file)
+    {
+        await using var stream = OpenShared(file);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        return buffer.ToArray();
+    }
+
+    public static string ReadSharedText(string file)
+    {
+        using var reader = new StreamReader(OpenShared(file));
+        return reader.ReadToEnd();
+    }
+
     public string FullPath(SolutionProjectModel project) => Resolve(Directory, project.FilePath);
 
     // Updates the solution items located at, or under, a renamed file or folder.
@@ -230,7 +253,7 @@ class Solution(string path, byte[] source, SolutionModel model, Settings? settin
         if (file.EndsWith(".slnf", StringComparison.OrdinalIgnoreCase))
         {
             filterPath = file;
-            filterBytes = await File.ReadAllBytesAsync(file);
+            filterBytes = await ReadShared(file);
             var root = JsonNode.Parse(filterBytes, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })
                 ?["solution"] ?? throw new InvalidDataException(L.T("Invalid solution filter: the \"{0}\" property is missing.", "solution"));
             file = Resolve(Path.GetDirectoryName(filterPath)!, root["path"]?.GetValue<string>()
@@ -238,7 +261,7 @@ class Solution(string path, byte[] source, SolutionModel model, Settings? settin
             filter = (root["projects"]?.AsArray() ?? []).Select(p => Resolve(Path.GetDirectoryName(file)!, p!.GetValue<string>()))
                 .ToHashSet(Paths);
         }
-        var bytes = await File.ReadAllBytesAsync(file);
+        var bytes = await ReadShared(file);
         var solution = new Solution(file, bytes, await Parse(file, bytes), settings, filterPath, filterBytes, filter);
         if (settings?.Active is { } active && (!solution.Model.BuildTypes.Contains(active.ConfigurationName) ||
             !solution.Model.Platforms.Contains(active.Platform)))

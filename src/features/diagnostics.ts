@@ -25,7 +25,7 @@ function needSolution(target: Target | undefined): Target {
 export function registerDiagnosticsFeatures(context: vscode.ExtensionContext, explorer: SolutionExplorer, view: vscode.TreeView<SolutionNode>): void {
   void view;
   context.subscriptions.push(compatibilityDiagnostics());
-  registerReadonlyEditor(context, explorer, 'drlove.binlog', uri => binaryLogSpec(explorer, uri));
+  registerReadonlyEditor(context, explorer, 'ms.binlog', uri => binaryLogSpec(explorer, uri));
 
   // The windows open without taking the explorer lock: their own actions take it when they change something.
   registerFeature(context, explorer, 'projectLoadDiagnostics', async target => {
@@ -54,7 +54,7 @@ export function registerDiagnosticsFeatures(context: vscode.ExtensionContext, ex
     } catch (error) {
       failure = error;
     }
-    if (fs.existsSync(log)) await openWithDesigner(log, 'drlove.binlog');
+    if (fs.existsSync(log)) await openWithDesigner(log, 'ms.binlog');
     if (failure) throw failure;
     return log;
   });
@@ -69,7 +69,7 @@ export function registerDiagnosticsFeatures(context: vscode.ExtensionContext, ex
       });
       file = chosen?.[0]?.fsPath;
     }
-    if (file) await openWithDesigner(file, 'drlove.binlog');
+    if (file) await openWithDesigner(file, 'ms.binlog');
     return file;
   }, false);
 

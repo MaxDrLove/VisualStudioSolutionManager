@@ -1,5 +1,5 @@
 // Native build systems of folder projects (CMake, Meson, Ninja, GNU Make and NMake), next to the dotnet and MSBuild
-// builds of solutions: tool discovery (drlove.<tool>Path settings, PATH, the CMake and Ninja bundled with Visual
+// builds of solutions: tool discovery (ms.<tool>Path settings, PATH, the CMake and Ninja bundled with Visual
 // Studio, standard install folders), the Visual Studio developer environment for MSVC builds outside MSBuild, CMake
 // presets, cache and File API, command plans for Configure / Build / Rebuild / Clean / Test, target lists and
 // guidance when a tool is missing. Pure module (no vscode import).
@@ -17,7 +17,7 @@ export type Tool = 'cmake' | 'ctest' | 'ninja' | 'make' | 'nmake' | 'meson';
 export interface ToolInfo {
   tool: Tool;
   path: string;
-  /** Where it was found: a drlove.<tool>Path setting, PATH, the copy bundled with Visual Studio or a standard folder. */
+  /** Where it was found: a ms.<tool>Path setting, PATH, the copy bundled with Visual Studio or a standard folder. */
   source: 'setting' | 'path' | 'visual-studio' | 'standard';
   version?: string;
 }
@@ -45,7 +45,7 @@ const readText = (file: string) => {
 // ---- Tool discovery ---------------------------------------------------------------------------------------------
 
 export interface DiscoveryOptions {
-  /** Paths set by the user (drlove.cmakePath...): used as is, never replaced by another copy. */
+  /** Paths set by the user (ms.cmakePath...): used as is, never replaced by another copy. */
   overrides?: Partial<Record<Tool, string>>;
   env?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
@@ -59,7 +59,7 @@ const executableNames: Record<Tool, string[]> = {
 };
 
 /** Setting that overrides the path of a tool (ctest comes with cmake). */
-export const toolSetting = (tool: Tool) => `drlove.${tool === 'ctest' ? 'cmake' : tool}Path`;
+export const toolSetting = (tool: Tool) => `ms.${tool === 'ctest' ? 'cmake' : tool}Path`;
 
 const variable = (env: NodeJS.ProcessEnv, name: string) =>
   env[name] ?? Object.entries(env).find(([key]) => key.toUpperCase() === name.toUpperCase())?.[1];
@@ -130,7 +130,7 @@ export async function discoverTools(options: DiscoveryOptions = {}): Promise<Too
   return tools;
 }
 
-/** How to install a missing tool, or that its drlove.<tool>Path setting points to a missing file. */
+/** How to install a missing tool, or that its ms.<tool>Path setting points to a missing file. */
 export function missingToolMessage(tool: Tool, platform: NodeJS.Platform = process.platform, override?: string): string {
   if (override?.trim()) return l10n.t('{0} points to a file that does not exist: {1}', toolSetting(tool), override.trim());
   const setting = toolSetting(tool);
@@ -255,6 +255,48 @@ export function vcvarsArchitecture(target: string = os.arch(), host: string = os
   return from === to ? to : `${from}_${to}`;
 }
 
+/** Terminal running a Developer Command Prompt or Developer PowerShell of a Visual Studio installation. */
+export interface DeveloperShell {
+  name: string;
+  shellPath: string;
+  /** A string is a Windows command line, given as is (cmd.exe has its own quoting rules). */
+  shellArgs: string | string[];
+  env: Record<string, string>;
+}
+
+/**
+ * Developer Command Prompt (VsDevCmd.bat) or Developer PowerShell (Enter-VsDevShell) of `installation`, staying in the
+ * terminal's working directory, with the tools building for `platform` (a solution platform: x86/Win32, x64, ARM64;
+ * the processor's architecture for Any CPU and the others) on `host` (the processor's architecture).
+ */
+export function developerShell(kind: 'cmd' | 'powershell', installation: Pick<VisualStudio, 'path' | 'name' | 'version'>,
+  platform?: string, host: string = os.arch(), system = process.env.SystemRoot ?? 'C:\\Windows'): DeveloperShell {
+  let hostArch = architectures[host.toLowerCase()] ?? 'x64';
+  // Native ARM64 tools are in Visual Studio 2022 17.4 and later; older versions run their x64 tools under emulation.
+  if (hostArch === 'arm64' && compareVersions(installation.version, '17.4') < 0) hostArch = 'x64';
+  const arch = architectures[(platform ?? '').toLowerCase()] ?? architectures[host.toLowerCase()] ?? 'x64';
+  const options = `-arch=${arch} -host_arch=${hostArch}`;
+  const tools = path.join(installation.path, 'Common7', 'Tools');
+  if (kind === 'cmd') {
+    return {
+      name: `Developer Command Prompt - ${installation.name}`,
+      shellPath: path.join(system, 'System32', 'cmd.exe'),
+      // With /s, cmd.exe only removes the outer quotes: paths with spaces, '&' or parentheses work.
+      shellArgs: `/s /k ""${path.join(tools, 'VsDevCmd.bat')}" ${options}"`,
+      // Without VSCMD_START_DIR, VsDevCmd.bat moves to %USERPROFILE%\source when that folder exists.
+      env: { VSCMD_START_DIR: '.' }
+    };
+  }
+  const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
+  return {
+    name: `Developer PowerShell - ${installation.name}`,
+    shellPath: path.join(system, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    shellArgs: ['-NoExit', '-Command', `& { Import-Module ${quote(path.join(tools, 'Microsoft.VisualStudio.DevShell.dll'))}; ` +
+      `Enter-VsDevShell -VsInstallPath ${quote(installation.path)} -SkipAutomaticLocation -DevCmdArguments ${quote(options)} }`],
+    env: {}
+  };
+}
+
 /** Variables printed by `set` (NAME=value lines). */
 export function parseEnvironment(text: string): Record<string, string> {
   const environment: Record<string, string> = {};
@@ -266,7 +308,7 @@ export function parseEnvironment(text: string): Record<string, string> {
 }
 
 const environments = new Map<string, Promise<Record<string, string>>>();
-const marker = '__DRLOVE_ENVIRONMENT__';
+const marker = '__MS_ENVIRONMENT__';
 
 /**
  * Environment of a Visual Studio developer command prompt (vcvarsall.bat <architecture>): what MSVC needs (PATH,
@@ -301,8 +343,8 @@ export function developerEnvironment(vcvars: string, architecture: string): Prom
 
 // ---- CMake ------------------------------------------------------------------------------------------------------
 
-/** Client name of the CMake File API queries written by the extension (<build>/.cmake/api/v1/query/client-drlove). */
-export const fileApiClient = 'client-drlove';
+/** Client name of the CMake File API queries written by the extension (<build>/.cmake/api/v1/query/client-ms). */
+export const fileApiClient = 'client-ms';
 
 /** Query file that makes CMake describe the project (targets, sources, compile settings, compilers) when configuring. */
 export function fileApiQuery(buildDirectory: string): { file: string; content: string } {
@@ -386,10 +428,11 @@ export function readCMakePresets(directory: string, options: { platform?: NodeJS
     const raw = presets.get(name);
     if (!raw || seen.includes(name)) return undefined;
     const parents = ([] as string[]).concat(raw.inherits ?? []).map(parent => resolve(parent, [...seen, name])).filter((p): p is RawPreset => !!p);
-    // The first preset of "inherits" wins over the next ones; the preset's own fields win over all of them.
+    // The first preset of "inherits" wins over the next ones; the preset's own fields win over all of them. Every field
+    // is inherited except name, hidden, inherits, description and displayName (cmake-presets(7)), the condition too.
     const first = <K extends keyof RawPreset>(field: K) => raw[field] ?? parents.find(parent => parent[field] !== undefined)?.[field];
     const merged: RawPreset = {
-      ...raw, generator: first('generator'), binaryDir: first('binaryDir'), architecture: first('architecture'),
+      ...raw, generator: first('generator'), binaryDir: first('binaryDir'), architecture: first('architecture'), condition: first('condition'),
       cacheVariables: Object.assign({}, ...[...parents].reverse().map(parent => parent.cacheVariables), raw.cacheVariables),
       environment: Object.assign({}, ...[...parents].reverse().map(parent => parent.environment), raw.environment)
     };

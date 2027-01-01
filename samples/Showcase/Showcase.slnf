@@ -1,0 +1,14 @@
+{
+  "solution": {
+    "path": "Showcase.sln",
+    "projects": [
+      "src\\Core\\Core.csproj",
+      "src\\Core.VisualBasic\\Core.VisualBasic.vbproj",
+      "src\\Core.FSharp\\Core.FSharp.fsproj",
+      "src\\Common\\Common.shproj",
+      "src\\App\\App.csproj",
+      "src\\Web\\Web.csproj",
+      "tests\\Core.Tests\\Core.Tests.csproj"
+    ]
+  }
+}

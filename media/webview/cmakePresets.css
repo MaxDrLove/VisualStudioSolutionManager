@@ -1,0 +1,24 @@
+/* CMake Presets editor (theme colors only). */
+.cmake-presets .header-actions { display: flex; align-items: center; gap: 8px; }
+.cmake-presets .header-actions .field { display: flex; align-items: center; gap: 6px; }
+.cmake-presets .header-actions .dropdown { min-width: 70px; }
+.cmake-presets .body { flex: 1; min-height: 0; }
+.cmake-presets .list-pane { display: flex; flex-direction: column; min-width: 220px; max-width: 320px; flex: 1; border-right: 1px solid var(--border); overflow: auto; }
+.cmake-presets .list-pane .toolbar { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; }
+.cmake-presets .list-item.external .name { font-weight: normal; font-style: italic; }
+.cmake-presets .details { flex: 3; }
+.cmake-presets .details .grid { flex: none; overflow: visible; max-width: 900px; }
+.cmake-presets .preset-header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.cmake-presets .problems { display: flex; flex-direction: column; gap: 2px; padding: 4px 14px; }
+.cmake-presets .details .problems { padding: 0; }
+.cmake-presets .problem::before { display: inline-block; width: 1.4em; }
+.cmake-presets .problem.error::before { content: '✖'; color: var(--vscode-errorForeground); }
+.cmake-presets .problem.warning::before { content: '⚠'; color: var(--vscode-editorWarning-foreground, var(--vscode-foreground)); }
+.cmake-presets .table { width: 100%; max-width: 900px; }
+.cmake-presets .table td.actions { white-space: nowrap; text-align: right; width: 1%; }
+.cmake-presets .table td.actions .button { margin-left: 4px; }
+.cmake-presets .table td .textbox { width: 100%; }
+.cmake-presets .table td.number { width: 1%; color: var(--muted); }
+.cmake-presets .table td.source { color: var(--muted); white-space: nowrap; }
+.cmake-presets .table tr.inherited td { color: var(--muted); }
+.cmake-presets .mono { font-family: var(--vscode-editor-font-family); word-break: break-all; }

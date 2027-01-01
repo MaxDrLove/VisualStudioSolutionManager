@@ -5,3 +5,8 @@ core/obj/
 .vscode-test/
 *.vsix
 .net install tool/
+samples/**/bin/
+samples/**/obj/
+samples/**/.vs/
+samples/**/x64/
+samples/**/TestResults/

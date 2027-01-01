@@ -15,7 +15,7 @@ const itemBody = (xml, include) => new RegExp(`<ClCompile Include="${include.rep
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
 
 module.exports = async helpers => {
-  const { assert, explorer, solution, open, click, change, until, check, project: projectNode } = helpers;
+  const { assert, open, click, change, press, until, check, project: projectNode } = helpers;
   await withCppProject(helpers, 'CppModules', async (project, node) => {
     const directory = path.dirname(project);
     const main = path.join(directory, 'main.cpp');
@@ -69,7 +69,7 @@ module.exports = async helpers => {
     check('new module from the window');
 
     // New Module Interface Unit from the command: the partition math:ops (math-ops.ixx).
-    await vscode.commands.executeCommand('drlove.cppNewModule', await projectNode('CppModules'));
+    await vscode.commands.executeCommand('ms.cppNewModule', await projectNode('CppModules'));
     await change(modules, 'new-module-dialog-name', 'math:ops');
     await click(modules, 'new-module-dialog-ok');
     await until(() => fs.existsSync(ops) && projectText(project).includes('<ClCompile Include="math-ops.ixx" />'), 'math-ops.ixx not created');
@@ -113,6 +113,9 @@ module.exports = async helpers => {
     const index = modules.state.configurations[0].sources.filter(s => s.type === 'ClCompile').findIndex(s => same(s.path, geometry));
     assert.ok(index >= 0, 'geometry.cppm row');
     await until(() => modules.text.includes('Interface') && modules.text.includes('geometry.cppm'), `sources not shown: ${modules.text}`);
+    // Keyboard: Enter on a source row opens the file, as a double-click does.
+    await press(modules, `source-${index}`, 'Enter');
+    await until(() => same(vscode.window.activeTextEditor?.document.uri.fsPath, geometry), 'Enter did not open geometry.cppm');
     await change(modules, `compile-as-${index}`, null);
     await until(() => !itemBody(projectText(project), 'geometry.cppm').includes('CompileAs'), 'Compile As not removed').catch(error => {
       throw new Error(`${error.message}: ${itemBody(projectText(project), 'geometry.cppm')}\n${modules.text}\n${helpers.errors.join('\n')}`);

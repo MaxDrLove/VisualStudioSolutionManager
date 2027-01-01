@@ -1,17 +1,21 @@
 // Open in Visual Studio (Windows): the solution, or the selected files with devenv /Edit, in an installed Visual Studio
 // 2026, 2022 or 2019 IDE. When several are installed, a quick pick lists them with the one used last first.
+// Also the Developer Command Prompt and Developer PowerShell of an installation, in the folder of the selected item.
 import { spawn } from 'node:child_process';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { devenvArguments, opensSlnx, VisualStudio, visualStudioInstallations } from '../../core/BuildSystems';
+import { developerShell, devenvArguments, opensSlnx, VisualStudio, visualStudioInstallations } from '../../core/BuildSystems';
 import { l10n } from '../../core/l10n';
+import { nodeDirectory } from '../../ui';
 import { SolutionExplorer } from '../../views/SolutionExplorer';
-import { registerFeature } from '../registry';
+import { registerFeature, Target } from '../registry';
 
-const lastUsed = 'drlove.visualStudioInstance';
+const lastUsed = 'ms.visualStudioInstance';
+const lastShell = 'ms.developerShellInstance';
 
 // Tree items opened as files (devenv /Edit); any other item opens its solution.
-const fileKinds = ['file', 'solutionFile', 'extraFile'];
+const fileKinds = ['file', 'solutionFile', 'extraFile', 'fsFile'];
 
 /** Starts devenv.exe detached from the extension host: Visual Studio keeps running when VS Code closes. */
 function launch(devenv: string, args: string[], cwd: string): Promise<void> {
@@ -64,4 +68,40 @@ export function registerVisualStudio(context: vscode.ExtensionContext, explorer:
     if (!target) throw new Error(l10n.t('No solution found. Open or create a solution.'));
     await open([], target.solution);
   }, false);
+
+  // Developer Command Prompt / Developer PowerShell in the folder of the selected item (the solution's folder from the
+  // Command Palette), with the build tools of the active solution platform, like Visual Studio's Tools > Command Line.
+  // Build Tools installations count too; the installation used last in this workspace is proposed first.
+  const developer = async (kind: 'cmd' | 'powershell', target: Target | undefined) => {
+    if (process.platform !== 'win32') throw new Error(l10n.t('Developer command prompts are available on Windows only.'));
+    if (!target) throw new Error(l10n.t('No solution found. Open or create a solution.'));
+    const all = await visualStudioInstallations();
+    const required = kind === 'cmd' ? 'VsDevCmd.bat' : 'Microsoft.VisualStudio.DevShell.dll';
+    const installations = all.filter(vs => fs.existsSync(path.join(vs.path, 'Common7', 'Tools', required)));
+    if (!installations.length) throw new Error(kind === 'cmd'
+      ? l10n.t('Visual Studio or the Visual Studio Build Tools were not found.')
+      : l10n.t('The Developer PowerShell needs Visual Studio 2019 or later, or its Build Tools.'));
+    const last = context.workspaceState.get<string>(lastShell);
+    let vs = installations.length === 1 ? installations[0] : undefined;
+    if (!vs) {
+      const ordered = [...installations].sort((a, b) => Number(b.path === last) - Number(a.path === last));
+      const picked = await vscode.window.showQuickPick(ordered.map(item => ({ label: item.name, description: item.version, detail: item.path, vs: item })),
+        { title: kind === 'cmd' ? l10n.t('Developer Command Prompt') : l10n.t('Developer PowerShell') });
+      if (!picked) return;
+      vs = picked.vs;
+      await context.workspaceState.update(lastShell, vs.path);
+    }
+    let platform: string | undefined;
+    try {
+      platform = (explorer.settings(target.solution).active ?? (await explorer.info(target.solution)).active)?.platform;
+    } catch { /* the processor's architecture */ }
+    const shell = developerShell(kind, vs, platform);
+    const cwd = target.node ? nodeDirectory(target.node) : path.dirname(target.solution);
+    vscode.window.createTerminal({
+      name: shell.name, shellPath: shell.shellPath, shellArgs: shell.shellArgs, env: shell.env, cwd,
+      iconPath: new vscode.ThemeIcon(kind === 'cmd' ? 'terminal-cmd' : 'terminal-powershell')
+    }).show();
+  };
+  registerFeature(context, explorer, 'openDeveloperCommandPrompt', target => developer('cmd', target), false);
+  registerFeature(context, explorer, 'openDeveloperPowerShell', target => developer('powershell', target), false);
 }

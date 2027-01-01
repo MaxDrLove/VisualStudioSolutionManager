@@ -14,7 +14,7 @@ import { same, SolutionExplorer } from '../../views/SolutionExplorer';
 import { WindowSpec } from '../../windows/Window';
 import { editFile, eolOf, Owner, ownerOf, relativeFolder, setDocumentText, setItems, writeGenerated } from './common';
 
-export const settingsViewType = 'drlove.settingsEditor';
+export const settingsViewType = 'ms.settingsEditor';
 
 const generators = { internal: 'SettingsSingleFileGenerator', public: 'PublicSettingsSingleFileGenerator' };
 

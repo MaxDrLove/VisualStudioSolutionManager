@@ -21,7 +21,7 @@ module.exports = async ({ assert, vscode, explorer, file, read, designer, click,
   fs.writeFileSync(image, png);
   try {
     explorer.refresh();
-    const editor = await designer(resx, 'drlove.resxEditor');
+    const editor = await designer(resx, 'ms.resxEditor');
     const document = vscode.workspace.textDocuments.find(d => d.uri.fsPath.toLowerCase() === resx.toLowerCase());
     assert.ok(document, 'the .resx document is open');
     assert.equal(editor.state.access, 'none', 'no code generator yet');

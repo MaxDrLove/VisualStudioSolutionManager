@@ -210,6 +210,72 @@ function findLast<T>(list: T[], test: (entry: T) => boolean): number {
   return -1;
 }
 
+/** Returns `text` with `value` appended to the array at `path`, formatted like its last item; a missing array is created. */
+export function appendJsonItem(text: string, path: JsonPath, value: unknown): string {
+  const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const body = bom ? text.slice(1) : text;
+  const eol = eolOf(body);
+  const unit = unitOf(body);
+  let node = new Parser(body).parse();
+  for (const key of path) {
+    const next: Node | undefined = !node ? undefined : node.type === 'array' && typeof key === 'number' ? node.items[key]
+      : node.type === 'object' ? node.members[findLast(node.members, m => m.key === String(key))]?.value : undefined;
+    if (!next) return setJsonValue(text, path, [value]);
+    node = next;
+  }
+  if (!node || node.type !== 'array') throw new Error(`${path.join('.')} is not a JSON array.`);
+  const replace = (start: number, end: number, insert: string) => bom + body.slice(0, start) + insert + body.slice(end);
+  const items = node.items;
+  if (!items.length) {
+    const indent = lineIndent(body, node.start);
+    const inner = body.slice(node.start + 1, node.end - 1);
+    const entry = format(value, indent + unit, unit, eol);
+    if (!inner.trim()) return replace(node.start + 1, node.end - 1, `${eol}${indent}${unit}${entry}${eol}${indent}`);
+    return replace(node.start + 1, node.start + 1, `${eol}${indent}${unit}${entry}`);
+  }
+  const last = items[items.length - 1];
+  const indent = lineIndent(body, last.start);
+  const entry = format(value, indent, unit, eol);
+  let after = last.end;
+  while (/[ \t]/.test(body[after] ?? '')) after++;
+  const hasComma = body[after] === ',';
+  // Items on one line (["a", "b"]) stay on one line; otherwise the new item gets its own line after the last one.
+  if (lineStart(body, last.start) === last.start) return replace(last.end, hasComma ? after + 1 : last.end, `, ${entry}${hasComma ? ',' : ''}`);
+  let end = hasComma ? after + 1 : last.end;
+  const lineEnd = body.indexOf('\n', end);
+  const rest = body.slice(end, lineEnd < 0 ? body.length : lineEnd).replace(/\r$/, '');
+  if (/^\s*(\/\/.*)?$/.test(rest)) end += rest.length;
+  return replace(last.end, end, `${hasComma ? '' : ','}${body.slice(last.end, end)}${eol}${indent}${entry}${hasComma ? ',' : ''}`);
+}
+
+/** Returns `text` with the member at `path` renamed (its value, position and comments kept); throws when it is missing. */
+export function renameJsonKey(text: string, path: JsonPath, name: string): string {
+  if (!path.length) throw new Error('An empty JSON path cannot be renamed.');
+  const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const body = bom ? text.slice(1) : text;
+  let node = new Parser(body).parse();
+  for (let i = 0; node && i < path.length; i++) {
+    const key = path[i];
+    if (node.type === 'array' && typeof key === 'number') {
+      node = node.items[key];
+      continue;
+    }
+    if (node.type !== 'object') break;
+    const index = findLast(node.members, m => m.key === String(key));
+    if (index < 0) break;
+    const member = node.members[index];
+    if (i < path.length - 1) {
+      node = member.value;
+      continue;
+    }
+    if (node.members.some(m => m !== member && m.key === name)) throw new Error(`"${name}" already exists.`);
+    let end = member.start + 1;
+    while (end < body.length && body[end] !== '"') end += body[end] === '\\' ? 2 : 1;
+    return bom + body.slice(0, member.start) + JSON.stringify(name) + body.slice(end + 1);
+  }
+  throw new Error(`No member ${path.join('.')} in the JSON document.`);
+}
+
 function insertMember(body: string, node: Node, key: string, value: unknown, unit: string, eol: string,
   replace: (start: number, end: number, insert: string) => string): string {
   const members = node.members;

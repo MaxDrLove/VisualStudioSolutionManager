@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Multi-targeting: one build per framework. netstandard2.0 compiles Legacy\ (polyfills), the modern framework
+       compiles Modern\ (newer APIs): two files with the same name, each in one build only. -->
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;$(ShowcaseFramework)</TargetFrameworks>
+    <RootNamespace>Contoso.Showcase</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Legacy\**;Modern\**" />
+    <Compile Include="Legacy\**\*.cs" Condition="'$(TargetFramework)' == 'netstandard2.0'" />
+    <Compile Include="Modern\**\*.cs" Condition="'$(TargetFramework)' != 'netstandard2.0'" />
+    <!-- Generated sources kept in the project but never compiled (they would not build). -->
+    <Compile Remove="Generated\**" />
+    <None Include="Generated\**" />
+    <!-- A file of another folder, shown as Properties\AssemblyVersion.cs (also linked by App). -->
+    <Compile Include="..\Shared\AssemblyVersion.cs" Link="Properties\AssemblyVersion.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Strings.resx" Generator="ResXFileCodeGenerator" LastGenOutput="Strings.Designer.cs" />
+    <Compile Update="Strings.Designer.cs" DesignTime="True" AutoGen="True" DependentUpon="Strings.resx" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Core.Tests" />
+  </ItemGroup>
+</Project>

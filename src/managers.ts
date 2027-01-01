@@ -1,6 +1,6 @@
 // Interactive managers: Configuration Manager, project dependencies and build order, project/file property pages
 // (.NET and C++), assembly/framework/COM references, NuGet, vcpkg, dotnet new templates, the detected tools report
-// and the solution reference analysis. With drlove.dialogStyle = "window" (default), the dialogs that Visual Studio
+// and the solution reference analysis. With ms.dialogStyle = "window" (default), the dialogs that Visual Studio
 // shows as windows open as graphical windows (src/windows); the quick pick versions below remain the fallback.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -17,9 +17,9 @@ import {
 } from './core/SolutionParser';
 import { identifier, installedTemplatePackages, installTemplatePackage, uninstallTemplatePackage } from './core/Templates';
 import { packagesConfigFile } from './core/ProjectTypes';
-import { configurationLabel, isUnloaded, same, SolutionExplorer, SolutionNode } from './views/SolutionExplorer';
+import { configurationLabel, isUnloaded, same, SolutionExplorer } from './views/SolutionExplorer';
 import { folderToolOverrides } from './folders';
-import { offerMigration } from './legacy';
+import { migrateToCentralPackages, offerMigration } from './legacy';
 import { applyEdit, askName, checkSaved, confirm, currentSolution, errorText, need, register } from './ui';
 import { copyLabels, cppProperties, dotnetProperties, itemTypes, PropertyDefinition } from './properties';
 import { openConfigurationManager } from './windows/ConfigurationManager';
@@ -92,7 +92,7 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
   const r = (name: string, handler: Parameters<typeof register>[3], exclusive = true) => register(context, explorer, name, handler, exclusive);
   const channel = 'MS — Packages';
   const output = vscode.window.createOutputChannel(channel);
-  const analysis = vscode.languages.createDiagnosticCollection('drlove-analysis');
+  const analysis = vscode.languages.createDiagnosticCollection('ms-analysis');
   context.subscriptions.push(output, analysis);
 
   // Runs a dotnet CLI package operation on a trusted project and logs its output to the Packages channel.
@@ -341,7 +341,7 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
   r('fileProperties', async node => {
     const target = need(node, 'file');
     if (useWindows()) {
-      await vscode.commands.executeCommand('drlove.showProperties', target);
+      await vscode.commands.executeCommand('ms.showProperties', target);
       return;
     }
     const solution = target.solution;
@@ -579,7 +579,9 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
         { label: `$(arrow-up) ${l10n.t('Updates...')}`, action: 'updates' },
         { label: `$(merge) ${l10n.t('Consolidate versions...')}`, action: 'consolidate' },
         { label: `$(shield) ${l10n.t('Vulnerabilities...')}`, action: 'vulnerable' },
-        { label: `$(list-tree) ${l10n.t('Package sources')}`, action: 'sources' }
+        { label: `$(list-tree) ${l10n.t('Package sources')}`, action: 'sources' },
+        { label: `$(settings-gear) ${l10n.t('NuGet Package Manager Settings...')}`, action: 'settings' },
+        { label: `$(package) ${l10n.t('Migrate to Central Package Management...')}`, action: 'central' }
       ], { title: l10n.t('NuGet for Solution — {0}', path.basename(solution)) });
       if (!choice) return;
       try {
@@ -635,6 +637,11 @@ export function registerManagers(context: vscode.ExtensionContext, explorer: Sol
         } else if (choice.action === 'sources') {
           output.appendLine(await check('dotnet', ['nuget', 'list', 'source'], cwd, 60000));
           output.show(true);
+        } else if (choice.action === 'settings') {
+          await vscode.commands.executeCommand('ms.nugetSettings', { solution });
+          return;
+        } else if (choice.action === 'central') {
+          if (await migrateToCentralPackages(explorer, solution)) return;
         }
       } catch (error) {
         void vscode.window.showErrorMessage(`MS: ${errorText(error)}`);

@@ -45,10 +45,10 @@
         const key = `${index}:${rule.id}`;
         const id = ids.has(rule.id) ? `severity-${rule.id}-${index}` : `severity-${rule.id}`;
         ids.add(rule.id);
-        rows.push(h('tr', {
+        rows.push(h('tr', ui.clickable({
           class: ['rule-row', selectedRule === key && 'selected'], id: `rule-${rule.id}-${index}`,
           onclick: () => { if (selectedRule !== key) { selectedRule = key; ui.draw(); } }
-        },
+        }, selectedRule === key),
         h('td', { class: 'rule-id', text: rule.id }),
         h('td', { class: 'wrap', text: rule.title }),
         h('td', { text: rule.category }),
@@ -122,10 +122,10 @@
           h('thead', {}, h('tr', {},
             h('th', { text: s.name }), h('th', { text: s.version }), h('th', { text: s.origin }), h('th', { class: 'center', text: s.analyzersCount }),
             h('th', { class: 'center', text: s.generatorsCount }), h('th', { class: 'center', text: s.rulesCount }), h('th', { text: s.file }))),
-          h('tbody', {}, state.assemblies.map((assembly, index) => h('tr', {
-            class: selectedAssembly === assembly.path && 'selected', id: `assembly-${index}`, tabIndex: 0,
+          h('tbody', {}, state.assemblies.map((assembly, index) => h('tr', ui.clickable({
+            class: selectedAssembly === assembly.path && 'selected', id: `assembly-${index}`,
             onclick: () => { selectedAssembly = assembly.path; ui.draw(); }
-          },
+          }, selectedAssembly === assembly.path),
           h('td', {}, assembly.name, assembly.errors.length ? h('span', { class: 'tag warning', title: assembly.errors.join('\n'), text: '!' }) : null),
           h('td', { text: assembly.version || '' }), h('td', { text: originText(assembly) }),
           h('td', { class: 'center', text: ui.number(assembly.analyzers) }), h('td', { class: 'center', text: ui.number(assembly.generators) }),

@@ -1,6 +1,6 @@
 // Graphical windows (webviews). Each module in test/windows/ exports `async helpers => {}`: it opens a window with its
 // command (or a designer with helpers.designer), drives the page like a user (simulated clicks and edits through
-// Window.send) or calls its actions, then checks the files written. DRLOVE_WINDOWS=name1,name2 runs a subset of the
+// Window.send) or calls its actions, then checks the files written. MS_WINDOWS=name1,name2 runs a subset of the
 // modules; feature areas name theirs "<area>-<feature>.js".
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -24,9 +24,9 @@ async function until(check, message, timeout = 60000) {
 }
 
 exports.run = async () => {
-  const extension = vscode.extensions.getExtension('drlove.drlove-solution-manager');
+  const extension = vscode.extensions.getExtension('drlove.ms-solution-manager');
   const explorer = await extension.activate();
-  const root = vscode.Uri.file(process.env.DRLOVE_TEST_ROOT).fsPath;
+  const root = vscode.Uri.file(process.env.MS_TEST_ROOT).fsPath;
   const file = (...parts) => path.join(root, ...parts);
   const read = (...parts) => fs.readFileSync(file(...parts), 'utf8');
 
@@ -69,7 +69,7 @@ exports.run = async () => {
 
   // Runs a command and returns the window it opened (or revealed), once rendered.
   const open = async (command, key, ...args) => {
-    await vscode.commands.executeCommand(`drlove.${command}`, ...args);
+    await vscode.commands.executeCommand(`ms.${command}`, ...args);
     check(command);
     let window;
     await until(() => (window = Window.all.get(key)), `${command} did not open window ${key}; open: ${[...Window.all.keys()].join(', ')}`);
@@ -98,6 +98,17 @@ exports.run = async () => {
     await window.idle();
     check(`change #${id} in ${window.key}`);
   };
+  // Focuses the element and sends it a key, as a keyboard user would (Enter, ' ', ArrowRight...). A window hidden
+  // behind an editor is shown first: hidden elements cannot take the focus.
+  const press = async (window, id, key) => {
+    if (window.panel && !window.panel.visible) {
+      window.panel.reveal(undefined, true);
+      await until(() => window.panel.visible, `${window.key} not shown`);
+    }
+    await window.send({ press: id, key });
+    await window.idle();
+    check(`press ${key} on #${id} in ${window.key}`);
+  };
   // Fails on error toasts and page/action errors collected since the last check.
   const check = what => {
     const failures = errors.splice(0);
@@ -108,11 +119,11 @@ exports.run = async () => {
 
   const helpers = {
     assert, vscode, explorer, Window, root, file, read, errors, infos, until, sleep, labelText, children, child,
-    solutionNode, project, item, open, designer, click, change, check, evaluate, solution: file('Demo.slnx')
+    solutionNode, project, item, open, designer, click, change, press, check, evaluate, solution: file('Demo.slnx')
   };
 
   const directory = path.join(__dirname, 'windows');
-  const wanted = process.env.DRLOVE_WINDOWS?.split(',').map(s => s.trim()).filter(Boolean);
+  const wanted = process.env.MS_WINDOWS?.split(',').map(s => s.trim()).filter(Boolean);
   const modules = fs.readdirSync(directory).filter(name => name.endsWith('.js')).map(name => name.slice(0, -3))
     .filter(name => !wanted || wanted.includes(name)).sort();
   assert.ok(modules.length, 'no window test selected');

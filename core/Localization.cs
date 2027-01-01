@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 
 /// <summary>
 /// Translates the user-facing messages of the helper. Messages are written in English and are also the keys of the
-/// extension's l10n/bundle.l10n.json; the extension passes the bundle VS Code selected for its display language in
-/// the DRLOVE_L10N environment variable. Without it (English, tests), messages are returned unchanged.
+/// extension's i18n/bundle.l10n.json; the extension passes the bundle VS Code selected for its display language in
+/// the MS_I18N environment variable. Without it (English, tests), messages are returned unchanged.
 /// </summary>
 static class L
 {
@@ -13,7 +13,7 @@ static class L
 
     static Dictionary<string, string> Load()
     {
-        var file = Environment.GetEnvironmentVariable("DRLOVE_L10N");
+        var file = Environment.GetEnvironmentVariable("MS_I18N");
         if (string.IsNullOrEmpty(file) || !File.Exists(file)) return new();
         try
         {
@@ -28,7 +28,7 @@ static class L
     }
 
     /// <summary>
-    /// Translates <paramref name="message"/> (a literal English string, so that `npm run l10n` can extract it)
+    /// Translates <paramref name="message"/> (a literal English string, so that `npm run i18n` can extract it)
     /// and replaces {0}, {1}... with the arguments, which are not translated.
     /// </summary>
     public static string T(string message, params object?[] args)

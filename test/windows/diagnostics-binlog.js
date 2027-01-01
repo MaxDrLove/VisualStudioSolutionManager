@@ -1,21 +1,21 @@
 // MSBuild Structured Log Viewer and "Build with Binary Log": builds Lib with -bl into Lib/obj, opens the log in the
 // designer, expands the tree, searches the Csc task, reveals a result, checks the project evaluation (global
 // properties, properties, items) and navigates to the source; the generated log is deleted at the end.
-module.exports = async ({ assert, vscode, Window, file, click, change, solution, until, check }) => {
+module.exports = async ({ assert, vscode, Window, file, click, change, press, solution, until, check }) => {
   const fs = require('node:fs');
   const path = require('node:path');
   const lib = file('Lib', 'Lib.csproj');
   // Earlier modules may have built Lib already: a newer source makes the build compile again (Csc runs).
   const now = new Date();
   fs.utimesSync(file('Lib', 'Class1.cs'), now, now);
-  const log = await vscode.commands.executeCommand('drlove.buildWithBinaryLog', { solution, project: lib });
+  const log = await vscode.commands.executeCommand('ms.buildWithBinaryLog', { solution, project: lib });
   check('Build with Binary Log');
   try {
     assert.ok(log && fs.existsSync(log), `binary log written: ${log}`);
     assert.equal(path.dirname(log).toLowerCase(), file('Lib', 'obj').toLowerCase());
     assert.match(path.basename(log), /^Lib-\d{8}-\d{6}\.binlog$/);
     // The log opens in the designer once the build is done.
-    const key = `editor:drlove.binlog:${log.toLowerCase()}`;
+    const key = `editor:ms.binlog:${log.toLowerCase()}`;
     let window;
     await until(() => (window = Window.all.get(key)), `binlog designer not opened; open: ${[...Window.all.keys()].join(', ')}`);
     await until(async () => { await window.idle(); return window.state?.summary; }, 'log summary', 120000);
@@ -56,7 +56,8 @@ module.exports = async ({ assert, vscode, Window, file, click, change, solution,
     assert.ok(search && search.total > 0, JSON.stringify(search));
     const csc = search.results.findIndex(r => r.kind === 'task' && r.text === 'Csc');
     assert.ok(csc >= 0, search.results.map(r => `${r.kind}:${r.text}`).join());
-    await click(window, `result-${csc}`);
+    // Enter on a search result (keyboard) selects it like a click.
+    await press(window, `result-${csc}`, 'Enter');
     const task = window.state.details;
     assert.equal(window.state.selected, search.results[csc].id);
     assert.deepEqual(task.path.map(p => p.kind).slice(-3), ['project', 'target', 'task']);
@@ -72,7 +73,7 @@ module.exports = async ({ assert, vscode, Window, file, click, change, solution,
     assert.equal(window.state.details.node.text, 'CoreCompile');
 
     // "Open Binary Log" with a file reveals the same designer; Reload reads the log again.
-    assert.equal(await vscode.commands.executeCommand('drlove.openBinaryLog', { solution, file: log }), log);
+    assert.equal(await vscode.commands.executeCommand('ms.openBinaryLog', { solution, file: log }), log);
     check('Open Binary Log');
     await click(window, 'reload');
     assert.ok(window.state.summary && !window.state.search && window.state.selected === null, 'reloaded');

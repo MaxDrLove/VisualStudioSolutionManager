@@ -72,10 +72,10 @@ module.exports = async ({ assert, vscode, Window, file, read, project, open, cli
     await click(window, 'enable');
     assert.match(read('Lib', 'Lib.csproj'), /<EnableSdkContainerSupport>true<\/EnableSdkContainerSupport>/);
     assert.equal(window.state.enabled, true);
-    await change(window, 'grid-edit-ContainerRepository', 'drlove-test');
+    await change(window, 'grid-edit-ContainerRepository', 'ms-test');
     await change(window, 'grid-edit-ContainerImageTag', 'v1');
-    assert.match(read('Lib', 'Lib.csproj'), /<ContainerRepository>drlove-test<\/ContainerRepository>/);
-    assert.equal(window.state.image, 'drlove-test:v1');
+    assert.match(read('Lib', 'Lib.csproj'), /<ContainerRepository>ms-test<\/ContainerRepository>/);
+    assert.equal(window.state.image, 'ms-test:v1');
     await change(window, 'new-port', '8080');
     await click(window, 'add-port');
     await change(window, 'new-variable-name', 'APP_MODE');
@@ -93,7 +93,7 @@ module.exports = async ({ assert, vscode, Window, file, read, project, open, cli
     assert.doesNotMatch(read('Lib', 'Lib.csproj'), /ContainerImageTag/);
 
     // Publish Container Image opens the same window on its Publish tab; the tar archive needs no Docker.
-    await vscode.commands.executeCommand('drlove.publishContainer', await project('Lib'));
+    await vscode.commands.executeCommand('ms.publishContainer', await project('Lib'));
     await until(() => window.state.tab === 'publish', 'Publish tab not shown');
     await window.idle();
     check('publishContainer');
@@ -107,10 +107,10 @@ module.exports = async ({ assert, vscode, Window, file, read, project, open, cli
     check('publish');
     const publish = window.state.publish;
     assert.equal(publish.code, 0, publish.log.slice(-30).join('\n'));
-    assert.equal(publish.archive, path.join(images, 'drlove-test.tar.gz'));
+    assert.equal(publish.archive, path.join(images, 'ms-test.tar.gz'));
     assert.ok(fs.statSync(publish.archive).size > 1000000, 'image archive written');
     assert.ok(window.text.includes('The image was published.'));
-    assert.ok(publish.log.some(line => /drlove-test/.test(line)), 'publish output streamed');
+    assert.ok(publish.log.some(line => /ms-test/.test(line)), 'publish output streamed');
     const docker = window.state.docker.available ? 'present' : 'absent';
     window.close();
     console.log(`windows: services-containers (Dockerfile, compose, container settings, publish to tar archive; docker ${docker}) verified`);

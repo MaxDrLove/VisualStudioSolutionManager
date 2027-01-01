@@ -32,8 +32,8 @@ export interface XmlElement {
   children: XmlElement[];
 }
 
-const tagPattern = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<!DOCTYPE[^>]*>|<(\/?)([\w:.\-]+)((?:\s+[\w:.\-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
-const attributePattern = /([\w:.\-]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
+const tagPattern = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<!DOCTYPE[^>]*>|<(\/?)([\w:.-]+)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
+const attributePattern = /([\w:.-]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
 
 export function unescapeXml(value: string): string {
   return value.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi, (match, entity: string) => {

@@ -71,7 +71,7 @@ module.exports = async ({ assert, vscode, file, read, project, open, click, chan
     assert.deepEqual(window.state.secrets.map(e => e.key), ['Flat']);
 
     // A second open reveals the same window and keeps the id.
-    assert.equal(await vscode.commands.executeCommand('drlove.manageUserSecrets', { solution: file('Demo.slnx'), project: libFile }), undefined);
+    assert.equal(await vscode.commands.executeCommand('ms.manageUserSecrets', { solution: file('Demo.slnx'), project: libFile }), undefined);
     assert.equal((read('Lib', 'Lib.csproj').match(/<UserSecretsId>/g) || []).length, 1);
 
     await click(window, 'open-file');

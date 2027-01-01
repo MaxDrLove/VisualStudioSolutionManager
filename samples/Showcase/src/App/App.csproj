@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(ShowcaseFramework)</TargetFramework>
+    <RootNamespace>Contoso.Showcase.App</RootNamespace>
+  </PropertyGroup>
+
+  <!-- The shared project: its files are compiled into this assembly. -->
+  <Import Project="..\Common\Common.projitems" Label="Shared" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Core.csproj" />
+    <ProjectReference Include="..\Core.VisualBasic\Core.VisualBasic.vbproj" />
+    <ProjectReference Include="..\Core.FSharp\Core.FSharp.fsproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\AssemblyVersion.cs" Link="Properties\AssemblyVersion.cs" />
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" DependentUpon="appsettings.json" />
+  </ItemGroup>
+</Project>

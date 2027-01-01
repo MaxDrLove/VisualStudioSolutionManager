@@ -3,7 +3,7 @@
 // active configuration, and Close. Every change is applied immediately through the core editor, like the quick pick
 // version in managers.ts.
 import * as path from 'node:path';
-import { Configuration, configurationTable, projectChoices } from '../core/SolutionParser';
+import { Configuration, configurationTable, projectChoicesBatch } from '../core/SolutionParser';
 import { applyEdit } from '../ui';
 import { configurationLabel, isUnloaded, SolutionExplorer } from '../views/SolutionExplorer';
 import { CLOSE, Window } from './Window';
@@ -38,14 +38,21 @@ export async function openConfigurationManager(explorer: SolutionExplorer, solut
     const table = await configurationTable(solution, settings);
     const active = settings.active ?? info.active;
     const key = configurationLabel(active);
-    const projects = await Promise.all(table.projects.map(async project => {
+    const rows = await Promise.all(table.projects.map(async project => {
       const entry = info.projects.find(p => p.path.toLowerCase() === project.path.toLowerCase());
       const row = project.rows.find(r => configurationLabel(r.solution) === key);
       // Only loaded projects that exist can be evaluated for their configurations.
       const editable = !!entry && entry.exists && entry.supported && !isUnloaded(settings, entry) && await explorer.approve(project.path);
-      const choices = editable ? (await projectChoices(solution, project.path, settings).catch(() => undefined))?.choices ?? [] : [];
-      return { name: project.name, path: project.path, editable: editable && !!row, row: row ?? null, choices };
+      return { project, row, editable };
     }));
+    // The configurations of all these projects are evaluated by one request, which shares MSBuild caches between them.
+    const paths = rows.filter(r => r.editable).map(r => r.project.path);
+    const evaluated = paths.length ? await projectChoicesBatch(solution, paths, settings).catch(() => []) : [];
+    let next = 0;
+    const projects = rows.map(({ project, row, editable }) => {
+      const choices = editable ? evaluated[next++]?.choices ?? [] : [];
+      return { name: project.name, path: project.path, editable: editable && !!row, row: row ?? null, choices };
+    });
     return {
       name: path.basename(solution), active, buildTypes: info.buildTypes, platforms: info.platforms,
       known: knownPlatforms.filter(p => !info.platforms.some(e => e.toLowerCase() === p.toLowerCase())),

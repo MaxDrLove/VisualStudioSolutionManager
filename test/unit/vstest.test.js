@@ -181,7 +181,7 @@ test('run settings: defaults with an escaped results folder, or the project .run
   const settings = runSettings({ resultsDirectory: 'C:\\MS.Solution & <tests>\\TestResults' });
   assert.equal(settings, '<RunSettings><RunConfiguration><DesignMode>true</DesignMode><CollectSourceInformation>true</CollectSourceInformation>' +
     '<ResultsDirectory>C:\\MS.Solution &amp; &lt;tests&gt;\\TestResults</ResultsDirectory></RunConfiguration></RunSettings>');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drlove-runsettings-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-runsettings-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const file = path.join(root, 'test.runsettings');
   fs.writeFileSync(file, '\uFEFF<RunSettings><RunConfiguration><MaxCpuCount>1</MaxCpuCount></RunConfiguration></RunSettings>');
@@ -237,7 +237,7 @@ test('C++ tests: CppUnitTest, Google Test and Boost.Test names, grouping, framew
 });
 
 test('Visual Studio test platform: newest installation with the C++ test adapter, its Google Test and Boost.Test adapters', t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drlove-vstest-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-vstest-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const extensions = edition => path.join(root, edition, 'Common7', 'IDE', 'Extensions');
   const touch = (...parts) => {

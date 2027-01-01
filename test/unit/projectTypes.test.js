@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { detectProjectFile, detectFolder, scanFolderProjects, projectSdk, isMsBuildProject, propertyValues, projectTypeGuids, includesCppTestFramework } = require('../../out/core/ProjectTypes');
 
-const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'drlove-types-'));
+const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ms-types-'));
 const detect = (name, content, options = {}) => detectProjectFile(path.join(os.tmpdir(), 'none', name), { content, ...options });
 const vcxproj = body => `<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
@@ -41,6 +41,10 @@ test('SDK-style .NET projects: language, SDK, traits and build system', () => {
   assert.equal(projectSdk('<Project><Sdk Name="Microsoft.NET.Sdk.Worker" /><PropertyGroup /></Project>'), 'Microsoft.NET.Sdk.Worker');
   assert.equal(projectSdk('<Project><Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" /></Project>'), 'Microsoft.NET.Sdk');
   assert.equal(projectSdk('<Project Sdk="Aspire.AppHost.Sdk/9.0.0"></Project>'), 'Aspire.AppHost.Sdk');
+  // Aspire app hosts: the Aspire.AppHost.Sdk of Aspire 9 to 12, the Aspire.Hosting.AppHost package of the current template.
+  assert.ok(detect('Shop.AppHost.csproj', '<Project Sdk="Microsoft.NET.Sdk"><Sdk Name="Aspire.AppHost.Sdk" Version="9.5.0" /></Project>').traits.includes('aspire'));
+  assert.ok(detect('Shop.AppHost.csproj', '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.2" /></ItemGroup></Project>').traits.includes('aspire'));
+  assert.ok(!detect('Shop.Web.csproj', '<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><PackageReference Include="Aspire.Hosting.Testing" Version="17.0.2" /></ItemGroup></Project>').traits.includes('aspire'));
   // COM references are resolved by Visual Studio MSBuild only (MSB4803 under dotnet build).
   const com = detect('Com.csproj', '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><COMReference Include="Scripting" /></ItemGroup></Project>');
   assert.equal(com.buildSystem, 'msbuild');
@@ -204,7 +208,7 @@ test('Unsupported and unreadable project files are explained, never thrown', () 
   assert.match(foreign.reason, /Report\.rptproj/);
   assert.ok(!isMsBuildProject('<VisualStudioProject ProjectType="Visual C++" />'));
   assert.ok(isMsBuildProject('\uFEFF<?xml version="1.0"?>\r\n<!-- comment -->\r\n<Project><PropertyGroup /></Project>'));
-  const missing = detectProjectFile(path.join(os.tmpdir(), 'drlove-missing', 'Gone.csproj'));
+  const missing = detectProjectFile(path.join(os.tmpdir(), 'ms-missing', 'Gone.csproj'));
   assert.deepEqual([missing.id, missing.support], ['unknown', 'none']);
   assert.match(missing.reason, /cannot be read/);
   // Property helpers ignore duplicates (case-insensitive) and empty values.
@@ -243,4 +247,51 @@ test('Folder projects: CMake, Meson, Ninja and Make detection and workspace scan
   assert.deepEqual(found, [['engine', 'cmake'], ['legacy', 'make'], ['meson', 'meson'], ['tools/gen', 'ninja']]);
   assert.deepEqual((await scanFolderProjects(root, { depth: 1 })).map(p => p.id).sort(), ['cmake', 'make', 'meson'], 'depth limit');
   assert.deepEqual(await scanFolderProjects(path.join(root, 'missing')), []);
+});
+
+// .NET Aspire Orchestrator Support: the resource and generated class names of a project, its registration in the app
+// host code and the service defaults added to its startup code (web apps and generic hosts), idempotent and keeping
+// the line endings.
+test('.NET Aspire orchestration: app host registration and service defaults code', t => {
+  const aspire = require('../../out/core/Aspire');
+  assert.deepEqual(['Shop.Api', 'My_Web App', '2Fast', '--'].map(aspire.resourceName), ['shop-api', 'my-web-app', 'project-2fast', 'project']);
+  assert.deepEqual(['Shop.Api', 'My-Web App', '2Fast', 'Café'].map(aspire.projectClassName), ['Shop_Api', 'My_Web_App', '_2Fast', 'Café']);
+
+  const host = 'var builder = DistributedApplication.CreateBuilder(args);\r\n\r\nbuilder.Build().Run();\r\n';
+  const registered = aspire.addProjectToAppHost(host, 'Shop.Api');
+  assert.equal(registered, 'var builder = DistributedApplication.CreateBuilder(args);\r\n\r\nbuilder.AddProject<Projects.Shop_Api>("shop-api");\r\n\r\nbuilder.Build().Run();\r\n');
+  assert.equal(aspire.addProjectToAppHost(registered, 'Shop.Api'), registered);
+  assert.equal(aspire.addProjectToAppHost('var b = DistributedApplication.CreateBuilder(args);\n    await b.Build().RunAsync();\n', 'Worker'),
+    'var b = DistributedApplication.CreateBuilder(args);\n    b.AddProject<Projects.Worker>("worker");\n\n    await b.Build().RunAsync();\n');
+  assert.throws(() => aspire.addProjectToAppHost('var app = Build();', 'Api'), /builder\.AddProject<Projects\.Api>\("api"\);/);
+  // App hosts using Aspire.Hosting.Dotnet (current templates) register the project with its path.
+  const byPath = aspire.addProjectToAppHost(host, 'Shop.Api', '../Shop.Api/Shop.Api.csproj');
+  assert.equal(byPath, 'var builder = DistributedApplication.CreateBuilder(args);\r\n\r\nbuilder.AddDotnetProject("shop-api", "../Shop.Api/Shop.Api.csproj");\r\n\r\nbuilder.Build().Run();\r\n');
+  assert.equal(aspire.addProjectToAppHost(byPath, 'Shop.Api', '../Shop.Api/Shop.Api.csproj'), byPath);
+
+  const web = 'var builder = WebApplication.CreateBuilder(args);\nbuilder.Services.AddOpenApi();\nvar app = builder.Build();\napp.MapGet("/", () => "hi");\napp.Run();\n';
+  const withDefaults = aspire.addServiceDefaults(web);
+  assert.deepEqual(withDefaults, { endpoints: true, text: 'var builder = WebApplication.CreateBuilder(args);\n\nbuilder.AddServiceDefaults();\nbuilder.Services.AddOpenApi();\n' +
+    'var app = builder.Build();\n\napp.MapDefaultEndpoints();\napp.MapGet("/", () => "hi");\napp.Run();\n' });
+  assert.deepEqual(aspire.addServiceDefaults(withDefaults.text), withDefaults);
+  assert.deepEqual(aspire.addServiceDefaults('HostApplicationBuilder host = Host.CreateApplicationBuilder(args);\r\nhost.Build().Run();\r\n'),
+    { endpoints: false, text: 'HostApplicationBuilder host = Host.CreateApplicationBuilder(args);\r\n\r\nhost.AddServiceDefaults();\r\nhost.Build().Run();\r\n' });
+  assert.equal(aspire.addServiceDefaults('Console.WriteLine("no host");'), undefined);
+
+  const dir = temp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const files = ['Startup.cs', 'Program.cs', 'Other.cs'].map(name => path.join(dir, name));
+  fs.writeFileSync(files[0], web);
+  fs.writeFileSync(files[1], 'Console.WriteLine();');
+  fs.writeFileSync(files[2], 'class Other { }');
+  assert.equal(aspire.startupCode(files), files[0]);
+  fs.writeFileSync(files[1], web);
+  assert.equal(aspire.startupCode(files), files[1]);
+  assert.equal(aspire.startupCode([files[2], path.join(dir, 'Missing.cs')]), undefined);
+
+  // The created projects target the lowest .NET target of the project, without its platform; .NET 8 is required.
+  assert.equal(aspire.orchestrationFramework(['net11.0']), 'net11.0');
+  assert.equal(aspire.orchestrationFramework(['net10.0-windows10.0.19041.0', 'net9.0', 'net8.0-android']), 'net8.0');
+  for (const frameworks of [['net7.0'], ['net48'], ['net8.0', 'net48'], ['netcoreapp3.1'], ['netstandard2.0'], []])
+    assert.throws(() => aspire.orchestrationFramework(frameworks), /requires a project that targets \.NET 8 or later/, frameworks.join(';'));
 });

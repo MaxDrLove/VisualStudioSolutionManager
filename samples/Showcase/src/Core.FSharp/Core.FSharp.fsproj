@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(ShowcaseFramework)</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- F# compiles the files in this order: Statistics.fs uses the types of Types.fs. -->
+    <Compile Include="Types.fs" />
+    <Compile Include="Statistics.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Explicit with Central Package Management (Directory.Packages.props sets the version). -->
+    <PackageReference Include="FSharp.Core" />
+  </ItemGroup>
+</Project>

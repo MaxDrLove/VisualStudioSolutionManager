@@ -4,10 +4,11 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { configurationLabel, same, SolutionExplorer } from './views/SolutionExplorer';
 import { l10n } from './core/l10n';
+import { setting, affects } from './renamed';
 
 export function registerStatusBar(context: vscode.ExtensionContext, explorer: SolutionExplorer): void {
   const item = (id: string, name: string, priority: number) => {
-    const entry = vscode.window.createStatusBarItem(`drlove.${id}`, vscode.StatusBarAlignment.Left, priority);
+    const entry = vscode.window.createStatusBarItem(`ms.${id}`, vscode.StatusBarAlignment.Left, priority);
     entry.name = name;
     context.subscriptions.push(entry);
     return entry;
@@ -17,8 +18,8 @@ export function registerStatusBar(context: vscode.ExtensionContext, explorer: So
   const run = item('run', l10n.t('MS: Start Without Debugging'), 58);
   const build = item('buildSolution', l10n.t('MS: Build Solution'), 57);
   const all = [configuration, start, run, build];
-  configuration.command = 'drlove.selectConfiguration';
-  run.command = 'drlove.runStartup';
+  configuration.command = 'ms.selectConfiguration';
+  run.command = 'ms.runStartup';
   run.text = '$(run)';
   run.tooltip = l10n.t('Start Without Debugging (Ctrl+F5)');
 
@@ -27,7 +28,7 @@ export function registerStatusBar(context: vscode.ExtensionContext, explorer: So
   const update = async () => {
     const ticket = ++version;
     const solution = explorer.current;
-    if (!solution || !vscode.workspace.getConfiguration('drlove').get<boolean>('statusBar', true)) {
+    if (!solution || !setting<boolean>('statusBar', true)) {
       all.forEach(entry => entry.hide());
       return;
     }
@@ -47,22 +48,22 @@ export function registerStatusBar(context: vscode.ExtensionContext, explorer: So
     if (names.length) {
       start.text = `$(debug-start) ${names.length > 1 ? l10n.t('Multiple Startup Projects') : names[0]}`;
       start.tooltip = l10n.t('Start Debugging (F5): {0}', names.join(', '));
-      start.command = 'drlove.debugStartup';
+      start.command = 'ms.debugStartup';
       run.show();
     } else {
       start.text = `$(debug-start) ${l10n.t('Select Startup Item...')}`;
       start.tooltip = l10n.t('Choose the project started by F5');
-      start.command = 'drlove.chooseStartup';
+      start.command = 'ms.chooseStartup';
       run.hide();
     }
     if (explorer.building) {
       build.text = `$(loading~spin) ${l10n.t('Building...')} $(debug-stop)`;
       build.tooltip = l10n.t('Cancel Build (Ctrl+Break)');
-      build.command = 'drlove.cancelBuild';
+      build.command = 'ms.cancelBuild';
     } else {
       build.text = `$(tools) ${l10n.t('Build')}`;
       build.tooltip = l10n.t('Build Solution (Ctrl+Shift+B)');
-      build.command = 'drlove.buildSolution';
+      build.command = 'ms.buildSolution';
     }
     configuration.show();
     start.show();
@@ -71,7 +72,7 @@ export function registerStatusBar(context: vscode.ExtensionContext, explorer: So
   explorer.onDidChangeState(() => void update(), undefined, context.subscriptions);
   explorer.onDidChangeTreeData(() => void update(), undefined, context.subscriptions);
   context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
-    if (event.affectsConfiguration('drlove.statusBar')) void update();
+    if (affects(event, 'statusBar')) void update();
   }));
   void update();
 }

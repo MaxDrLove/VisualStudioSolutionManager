@@ -13,6 +13,10 @@ class RawEvaluation
 {
     public Dictionary<string, string> Properties { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<RawItem> Items { get; } = [];
+    // The project file and the files it imports (full paths), when the engine reports them.
+    public List<string> Imports { get; } = [];
+    // Served by the evaluation cache (EvaluationCache) without running MSBuild.
+    public bool Cached { get; init; }
 }
 
 class Evaluation
@@ -39,6 +43,8 @@ class Evaluation
     public List<string> VcpkgDependencies { get; set; } = [];
     // Custom item types declared by the project (<AvailableItemName Include="X" />): extra Build Actions.
     public string[] ItemTypes { get; set; } = [];
+    // MSBuild was not run: the evaluation cache still held a valid result (large solutions, later sessions).
+    public bool Cached { get; set; }
 
     public static readonly string[] FileTypes = [
         "Compile", "Content", "None", "EmbeddedResource", "Resource", "Page", "ApplicationDefinition",
@@ -53,7 +59,7 @@ class Evaluation
         "Link", "DependentUpon", "Visible", "CopyToOutputDirectory", "CopyToPublishDirectory", "ExcludedFromBuild",
         "HintPath", "Version", "VersionOverride", "IsImplicitlyDefined", "Private", "EmbedInteropTypes", "Guid",
         "VersionMajor", "VersionMinor", "WrapperTool", "Generator", "SubType", "LastGenOutput", "ReferenceOutputAssembly",
-        "PrivateAssets", "IncludeAssets", "ExcludeAssets", "Aliases", "DeploymentContent", "FileType"
+        "PrivateAssets", "IncludeAssets", "ExcludeAssets", "Aliases", "DeploymentContent", "FileType", "CustomToolNamespace"
     ];
     public static readonly string[] DotnetProperties = [
         "AssemblyName", "RootNamespace", "OutputType", "Nullable", "ImplicitUsings", "LangVersion", "Version",
@@ -83,7 +89,7 @@ class Evaluation
             "EnableCOMDATFolding", "OptimizeReferences", "AdditionalOptions"],
         ["Lib"] = ["AdditionalDependencies", "AdditionalLibraryDirectories", "AdditionalOptions"]
     };
-    const string Probe = "__drlove_definition__";
+    const string Probe = "__ms_definition__";
 
     public static string LanguageOf(string file) => Path.GetExtension(file).ToLowerInvariant() switch
     {
@@ -94,7 +100,8 @@ class Evaluation
     {
         try
         {
-            var root = XDocument.Load(file).Root;
+            using var stream = Solution.OpenShared(file);
+            var root = XDocument.Load(stream).Root;
             return root?.Attribute("Sdk") != null || root?.Elements().Any(e => e.Name.LocalName == "Sdk" ||
                 e.Name.LocalName == "Import" && e.Attribute("Sdk") != null) == true;
         }
@@ -178,7 +185,7 @@ class Evaluation
 
     public static bool HasComReferences(string file)
     {
-        try { return File.ReadAllText(file).Contains("<COMReference", StringComparison.OrdinalIgnoreCase); }
+        try { return Solution.ReadSharedText(file).Contains("<COMReference", StringComparison.OrdinalIgnoreCase); }
         catch (IOException) { return false; }
     }
 
@@ -202,7 +209,7 @@ class Evaluation
     {
         try
         {
-            return XDocument.Load(file).Descendants().Where(e => e.Name.LocalName == "PlatformToolset")
+            return LoadXml(file).Descendants().Where(e => e.Name.LocalName == "PlatformToolset")
                 .Select(e => e.Value.Trim()).Where(v => v.Length > 0 && !v.Contains("$(")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         }
         catch (Exception) { return []; }
@@ -261,8 +268,10 @@ class Evaluation
     }
 
     // Command line running `command` (build, clean, publish...) on one project with the solution's global properties,
-    // through dotnet or, for projects the .NET SDK cannot build, Visual Studio MSBuild.
-    public static async Task<ProcessStartInfo> ProjectCommand(Solution solution, SolutionProjectModel project, string command)
+    // through dotnet or, for projects the .NET SDK cannot build, Visual Studio MSBuild. `configuration` replaces the
+    // project configuration of the active solution configuration (publish profiles).
+    public static async Task<ProcessStartInfo> ProjectCommand(Solution solution, SolutionProjectModel project, string command,
+        ConfigurationPair? configuration = null)
     {
         var file = solution.FullPath(project);
         if (!Solution.Supported(file) || !File.Exists(file))
@@ -276,7 +285,7 @@ class Evaluation
         start.ArgumentList.Add(file);
         start.ArgumentList.Add("-nologo");
         start.ArgumentList.Add("-noAutoResponse");
-        foreach (var (name, value) in Globals(solution, project)) start.Property(name, value);
+        foreach (var (name, value) in Globals(solution, project, null, configuration)) start.Property(name, value);
         return start;
     }
 
@@ -285,8 +294,9 @@ class Evaluation
 
     // Out-of-process evaluation with -getProperty/-getItem. For C++ projects, probe.targets is imported after
     // Microsoft.Cpp.targets to expose the item definitions (compiler and linker settings) as items.
+    // `imports` also lists the imported files, read from the preprocessed project (-preprocess) written by the same run.
     internal static async Task<RawEvaluation> Cli(string file, Dictionary<string, string> globals, bool nativeEngine,
-        string[] properties, string[] items)
+        string[] properties, string[] items, bool imports = false)
     {
         var start = new ProcessStartInfo(nativeEngine ? await NativeMsBuildFor(file) : Environment.ProcessPath!)
         {
@@ -300,15 +310,17 @@ class Evaluation
         foreach (var (name, value) in globals) start.Property(name, value);
         var probe = Path.Combine(AppContext.BaseDirectory, "probe.targets");
         if (LanguageOf(file) == "cpp" && File.Exists(probe) &&
-            !File.ReadAllText(file).Contains("ForceImportAfterCppTargets", StringComparison.OrdinalIgnoreCase))
+            !Solution.ReadSharedText(file).Contains("ForceImportAfterCppTargets", StringComparison.OrdinalIgnoreCase))
             start.Property("ForceImportAfterCppTargets", probe);
         args.Add("-getProperty:" + string.Join(",", properties));
         args.Add("-getItem:" + string.Join(",", items.Distinct()));
         // Keep structured results separate from localized MSBuild diagnostics.
         var output = Path.GetTempFileName();
+        var preprocessed = imports ? Path.GetTempFileName() : null;
         try
         {
             args.Add("-getResultOutputFile:" + output);
+            if (preprocessed != null) args.Add("-preprocess:" + preprocessed);
             await Run(start);
             using var document = JsonDocument.Parse(await File.ReadAllBytesAsync(output));
             var result = new RawEvaluation();
@@ -325,23 +337,65 @@ class Evaluation
                         metadata[entry.Name] = text;
                 result.Items.Add(new(group.Name, metadata.GetValueOrDefault("Identity") ?? "", metadata));
             }
+            if (preprocessed != null) result.Imports.AddRange(PreprocessedImports(file, preprocessed));
             return result;
         }
-        finally { File.Delete(output); }
+        finally
+        {
+            File.Delete(output);
+            if (preprocessed != null) File.Delete(preprocessed);
+        }
+    }
+
+    // Files listed by a preprocessed project: MSBuild writes the full path of each import on its own line, in the comment
+    // that opens and closes the imported content.
+    static IEnumerable<string> PreprocessedImports(string file, string preprocessed)
+    {
+        var found = new HashSet<string>(Solution.Paths) { Path.GetFullPath(file) };
+        foreach (var line in File.ReadLines(preprocessed))
+        {
+            var text = line.Trim();
+            if (text.Length > 3 && !text.Contains('<') && !text.Contains('"') && Path.IsPathFullyQualified(text) && File.Exists(text))
+                found.Add(Path.GetFullPath(text));
+        }
+        return found;
     }
 
     // Evaluates in process when the MSBuild locator is ready, otherwise with `dotnet msbuild`. C++ projects, and legacy
     // projects that fail to load in process, use Visual Studio MSBuild. Returns the engine name ("msbuild" or "native").
-    static async Task<(RawEvaluation, string)> Raw(string file, Dictionary<string, string> globals, string[] properties, string[] items)
+    // Results are reused from the evaluation cache while the files they depend on are unchanged (see EvaluationCache).
+    internal static async Task<(RawEvaluation, string)> Raw(string file, Dictionary<string, string> globals, string[] properties, string[] items,
+        string[]? metadata = null)
+    {
+        metadata ??= MetadataNames;
+        var key = EvaluationCache.Enabled ? EvaluationCache.Key(file, globals, properties, items, metadata) : null;
+        if (key != null && await EvaluationCache.Get(key, file) is { } hit) return hit;
+        var generation = EvaluationCache.Generation;
+        var started = DateTime.UtcNow;
+        string[] requested = key == null ? properties : [.. properties, .. EvaluationCache.Properties.Except(properties, StringComparer.OrdinalIgnoreCase)];
+        var result = await Evaluate(file, globals, requested, items, metadata, key != null);
+        if (key != null) await EvaluationCache.Put(key, file, result.Item1, result.Item2, started, generation);
+        return result;
+    }
+
+    static async Task<(RawEvaluation, string)> Evaluate(string file, Dictionary<string, string> globals, string[] properties, string[] items,
+        string[] metadata, bool imports)
     {
         var nativeEngine = LanguageOf(file) == "cpp";
         if (!nativeEngine && Locator.Ready())
         {
             var fallback = !IsSdkStyle(file) && await FindNativeMsBuild() != null;
-            try { return (await InProc.Evaluate(file, globals, properties, items, MetadataNames), "msbuild"); }
+            try { return (await InProc.Evaluate(file, globals, properties, items, metadata), "msbuild"); }
             catch (Exception) when (fallback) { nativeEngine = true; }
         }
-        return (await Cli(file, globals, nativeEngine, properties, items), nativeEngine ? "native" : "msbuild");
+        var engine = nativeEngine ? "native" : "msbuild";
+        if (imports)
+        {
+            // Without the list of imports (an MSBuild refusing -preprocess here), the result is not cached.
+            try { return (await Cli(file, globals, nativeEngine, properties, items, imports: true), engine); }
+            catch (Exception) { }
+        }
+        return (await Cli(file, globals, nativeEngine, properties, items), engine);
     }
 
     static readonly HashSet<string> Skipped = new(StringComparer.OrdinalIgnoreCase) { "bin", "obj", ".vs", ".git", "node_modules", "packages" };
@@ -414,7 +468,7 @@ class Evaluation
     // .projitems file imported by a shared project (.shproj); it holds the shared items.
     static string Shared(string file)
     {
-        var import = XDocument.Load(file).Descendants().FirstOrDefault(e => e.Name.LocalName == "Import" &&
+        var import = LoadXml(file).Descendants().FirstOrDefault(e => e.Name.LocalName == "Import" &&
             e.Attribute("Project")?.Value.EndsWith(".projitems", StringComparison.OrdinalIgnoreCase) == true);
         var value = import?.Attribute("Project")?.Value.Replace("$(MSBuildThisFileDirectory)", "")
             ?? throw new InvalidDataException(L.T("No .projitems file was found in the shared project."));
@@ -426,11 +480,16 @@ class Evaluation
         LanguageOf(project) == "shared" ? Shared(project) : project;
 
     // Project XML read while the helper replaces the file (Changes.Write) can be locked for a moment: retried like writes.
+    // Opened shared, so that an editor saving it meanwhile does not fail the read either.
     static XDocument LoadXml(string file)
     {
         for (var attempt = 1; ; attempt++)
         {
-            try { return XDocument.Load(file); }
+            try
+            {
+                using var stream = Solution.OpenShared(file);
+                return XDocument.Load(stream);
+            }
             catch (IOException error) when (attempt < 30 && (error.HResult & 0xFFFF) is 32 or 33) { Thread.Sleep(100); }
         }
     }
@@ -457,8 +516,11 @@ class Evaluation
     // Evaluates a project for the active (or given) configuration and target framework: files with their logical
     // location (link, C++ filter), references, packages, properties, C++ item definitions and issues.
     // showAll adds the files on disk that are not part of the project (Show All Files).
+    // light only reads the properties, configurations and references, for operations on every project of a solution
+    // (dependency graph, configuration choices): the default item globs (Compile, None...) are not expanded, and files,
+    // C++ item definitions, packages and issues are left empty.
     public static async Task<Evaluation> Read(Solution solution, SolutionProjectModel project, bool ignoreFramework = false, bool showAll = false,
-        string? extra = null, ConfigurationPair? configuration = null)
+        string? extra = null, ConfigurationPair? configuration = null, bool light = false)
     {
         var file = solution.FullPath(project);
         if (!Path.Exists(file)) throw new FileNotFoundException(L.T("The project \"{0}\" cannot be found.", file));
@@ -471,8 +533,12 @@ class Evaluation
             .. extra == null ? [] : extra.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
         properties = properties.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var declared = DeclaredItemTypes(target);
-        string[] items = [.. FileTypes, .. ReferenceTypes, .. declared, .. language == "cpp" ? DefinitionMetadata.Keys.ToArray() : []];
+        // Central Package Management: package references without a version get the one of their PackageVersion item.
+        string[] items = light ? [.. ReferenceTypes, "PackageVersion"]
+            : [.. FileTypes, .. ReferenceTypes, "PackageVersion", .. declared, .. language == "cpp" ? DefinitionMetadata.Keys.ToArray() : []];
         var globals = Evaluation.Globals(solution, project, configuration: configuration);
+        // The .NET SDK globs of the project folder take most of the evaluation time; references do not depend on them.
+        if (light) globals["EnableDefaultItems"] = "false";
         RawEvaluation raw;
         string engine;
         try
@@ -501,7 +567,7 @@ class Evaluation
             SdkStyle = language != "shared" && IsSdkStyle(file),
             Executable = language == "cpp" ? Value("ConfigurationType") == "Application"
                 : Value("OutputType").ToLowerInvariant() is "exe" or "winexe",
-            ItemTypes = declared
+            ItemTypes = declared, Cached = raw.Cached
         };
         foreach (var name in properties) evaluation.Properties[name] = Value(name);
         var choices = new List<ConfigurationPair>();
@@ -520,7 +586,7 @@ class Evaluation
         }
         evaluation.Choices = choices.Where(c => c.ConfigurationName.Length > 0).Distinct().ToArray();
         var filters = new Dictionary<string, string>(Solution.Paths);
-        if (language == "cpp" && File.Exists(file + ".filters"))
+        if (!light && language == "cpp" && File.Exists(file + ".filters"))
         {
             foreach (var element in LoadXml(file + ".filters").Descendants())
             {
@@ -532,9 +598,15 @@ class Evaluation
         }
         var included = new HashSet<string>(Solution.Paths) { file, file + ".filters", file + ".user" };
         var root = Path.GetDirectoryName(target)!;
+        var central = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in raw.Items)
         {
             string? Metadata(string key) => item.Metadata.GetValueOrDefault(key);
+            if (item.Type == "PackageVersion")
+            {
+                if (Metadata("Version") is { Length: > 0 } version) central[item.Identity] = version;
+                continue;
+            }
             var full = Metadata("FullPath") ?? Solution.Resolve(root, item.Identity);
             if (item.Identity.Contains(Probe))
             {
@@ -564,12 +636,16 @@ class Evaluation
             evaluation.Files.Add(new(full, logical.Replace('\\', '/'), item.Type, Path.Exists(full),
                 outside || Metadata("Link") is { Length: > 0 }, metadata));
         }
-        foreach (var import in XDocument.Load(file).Descendants().Where(e => e.Name.LocalName == "Import" &&
+        for (var i = 0; i < evaluation.References.Count; i++)
+            if (evaluation.References[i] is { Kind: "PackageReference", Version: null } reference && central.TryGetValue(reference.Name, out var version))
+                evaluation.References[i] = reference with { Version = version };
+        foreach (var import in LoadXml(file).Descendants().Where(e => e.Name.LocalName == "Import" &&
             e.Attribute("Label")?.Value == "Shared"))
         {
             var path = Solution.Resolve(directory, import.Attribute("Project")!.Value.Replace("$(MSBuildThisFileDirectory)", ""));
             evaluation.References.Add(new("SharedProject", Path.GetFileNameWithoutExtension(path), path, null, File.Exists(path), false));
         }
+        if (light) return evaluation;
         ReadPackages(evaluation, Value("ProjectAssetsFile"));
         if (language == "cpp") ReadVcpkg(evaluation, directory, solution.Directory);
         Check(solution, evaluation, file);
@@ -580,6 +656,20 @@ class Evaluation
                     evaluation.Extra.Add(Path.GetRelativePath(root, path).Replace('\\', '/'));
         }
         return evaluation;
+    }
+
+    // Light evaluations of several projects in one batch (Configuration Manager), in the same order; null for a project
+    // that cannot be evaluated.
+    public static async Task<Evaluation?[]> ReadLight(Solution solution, string[] projects)
+    {
+        using var batch = InProc.Batch();
+        var results = new Evaluation?[projects.Length];
+        for (var i = 0; i < projects.Length; i++)
+        {
+            try { results[i] = await Read(solution, solution.Project(projects[i]), ignoreFramework: true, light: true); }
+            catch (Exception) { }
+        }
+        return results;
     }
 
     // Resolved packages (selected target framework) and restore diagnostics from project.assets.json.

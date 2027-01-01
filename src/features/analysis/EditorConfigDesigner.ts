@@ -20,10 +20,10 @@ import { Target } from '../registry';
 import { l10n } from '../../core/l10n';
 import { cachedCatalog, catalogRules, defaultEol, FolderProject, projectsFor, readCatalog, severityLabels, writeTextFile } from './catalog';
 
-export const editorConfigViewType = 'drlove.editorConfig';
+export const editorConfigViewType = 'ms.editorConfig';
 
 const preambleKeys = ['root', 'is_global', 'global_level'];
-const keyPattern = /^[\w.\-]+$/;
+const keyPattern = /^[\w.-]+$/;
 const sectionPattern = /^[^\r\n\]]+$/;
 
 /** Whether a key is shown on a dedicated tab (the others are listed on the Other tab). */
@@ -243,7 +243,7 @@ export function editorConfigDesigner(explorer: SolutionExplorer, document: vscod
         }
       },
       severity: async ({ id, severity }: { id: string; severity: string | null }) => {
-        if (!/^[\w.\-]+$/.test(id ?? '')) throw new Error(l10n.t('Invalid diagnostic ID: {0}', id));
+        if (!/^[\w.-]+$/.test(id ?? '')) throw new Error(l10n.t('Invalid diagnostic ID: {0}', id));
         if (severity !== null && !severities.includes(severity)) throw new Error(l10n.t('Unknown severity: {0}', severity));
         await edit(setConfigValue(text(), section(), severityKey(id), severity));
       },

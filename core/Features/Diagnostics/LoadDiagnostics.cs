@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 
-namespace DrLoveDiagnostics;
+namespace MsDiagnostics;
 
 // Project Load Diagnostics: how one project of the solution loads (evaluation status and time, SDK resolution, MSBuild and
 // toolset, import chain, evaluation errors) and its restore state. The suggested fixes are computed by the window.

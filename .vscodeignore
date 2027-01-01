@@ -11,8 +11,14 @@ media/icon.svg
 *.ts
 *.vsix
 tsconfig.json
+eslint.config.mjs
 .gitignore
 .gitattributes
 CONTRIBUTING.md
 !out/**
 .net install tool/**
+samples/**/bin/**
+samples/**/obj/**
+samples/**/.vs/**
+samples/**/x64/**
+samples/**/TestResults/**

@@ -303,7 +303,8 @@
           else ui.draw();
         }, { id: 'prerelease' }),
         h('span', { class: 'spacer' }),
-        ui.button(s.vulnerabilities, () => ui.run('vulnerabilities'), { id: 'vulnerabilities', icon: '⛨' })),
+        ui.button(s.vulnerabilities, () => ui.run('vulnerabilities'), { id: 'vulnerabilities', icon: '⛨' }),
+        ui.button('', () => ui.run('settings'), { id: 'settings', icon: '⚙', title: s.settings, class: 'small' })),
       auditLine(state),
       h('div', { class: 'split' },
         h('div', { class: 'list', id: 'packages', role: 'listbox' },

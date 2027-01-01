@@ -37,7 +37,7 @@
     }
   }
 
-  async function apply(state) {
+  async function apply() {
     const result = await ui.run('apply', { frameworks: selected });
     if (result) ui.showStatus(s.applied, false);
     return result;
@@ -149,7 +149,7 @@
       h('div', { class: 'body' }, h('div', { class: 'split' }, frameworkList(state), details(state))),
       ui.footer(h('span', { class: 'hint', id: 'summary', text: changed ? '' : s.unchanged }),
         ui.button(s.reset, () => { selected = [...state.current]; ui.draw(); }, { id: 'reset', disabled: !changed }),
-        ui.button(s.apply, () => apply(state), { id: 'apply', primary: true, disabled: !changed || !selected.length }),
+        ui.button(s.apply, () => apply(), { id: 'apply', primary: true, disabled: !changed || !selected.length }),
         ui.button(s.close, () => ui.run('close'), { id: 'close' })));
   }
 

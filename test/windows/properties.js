@@ -62,21 +62,21 @@ async function verify({ assert, vscode, explorer, Window, file, read, project, i
   await click(again, 'cancel');
   assert.ok(again.closed, 'Cancel closes the window');
 
-  // The quick pick versions stay available with drlove.dialogStyle = "quickPick".
-  await vscode.workspace.getConfiguration('drlove').update('dialogStyle', 'quickPick', vscode.ConfigurationTarget.Global);
+  // The quick pick versions stay available with ms.dialogStyle = "quickPick".
+  await vscode.workspace.getConfiguration('ms').update('dialogStyle', 'quickPick', vscode.ConfigurationTarget.Global);
   try {
     const shown = vscode.window.showQuickPick;
     let title;
     vscode.window.showQuickPick = async (items, options) => { title = options?.title; return undefined; };
     try {
-      await vscode.commands.executeCommand('drlove.projectProperties', await project('Lib'));
+      await vscode.commands.executeCommand('ms.projectProperties', await project('Lib'));
     } finally {
       vscode.window.showQuickPick = shown;
     }
     assert.equal(title, 'Properties — Lib');
     assert.ok(!Window.all.has(`propertyPages:${libFile.toLowerCase()}`), 'no window in quick pick mode');
   } finally {
-    await vscode.workspace.getConfiguration('drlove').update('dialogStyle', undefined, vscode.ConfigurationTarget.Global);
+    await vscode.workspace.getConfiguration('ms').update('dialogStyle', undefined, vscode.ConfigurationTarget.Global);
   }
   check('quick pick fallback');
 

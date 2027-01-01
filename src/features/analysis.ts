@@ -2,7 +2,9 @@
 // - Source Generators explorer and Analyzers manager windows per C# / Visual Basic project (Analyze and Code Cleanup
 //   submenu, Dependencies node, Property Pages tools);
 // - EditorConfig designer (.editorconfig, *.globalconfig; "Open With") and Add > New EditorConfig;
-// - Code Analysis rule set designer (*.ruleset) and Migrate to .globalconfig.
+// - Code Analysis rule set designer (*.ruleset) and Migrate to .globalconfig;
+// - Remove Unused References... of C# / Visual Basic SDK-style projects (project and Dependencies node menus);
+// - Class View (tree view) and Object Browser (window) of C# / Visual Basic projects and the assemblies they reference.
 // The .NET helper actions are in core/Features/AnalysisFeatures.cs (Roslyn loaded from the installed SDK).
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -14,7 +16,9 @@ import { openWithDesigner, registerTextEditor } from '../windows/editors';
 import { l10n } from '../core/l10n';
 import { needProject, registerFeature, registerProjectTool, Target } from './registry';
 import { openAnalyzers } from './analysis/Analyzers';
+import { registerClassView } from './analysis/ClassView';
 import { openSourceGenerators, registerGeneratedContent } from './analysis/Generators';
+import { openUnusedReferences } from './analysis/UnusedReferences';
 import { editorConfigDesigner, editorConfigViewType, newEditorConfig } from './analysis/EditorConfigDesigner';
 import { migrateRuleSet, ruleSetDesigner, ruleSetViewType } from './analysis/RuleSetDesigner';
 
@@ -28,6 +32,7 @@ function managedProject(target: Target | undefined): Target & { project: string 
 export function registerAnalysisFeatures(context: vscode.ExtensionContext, explorer: SolutionExplorer, view: vscode.TreeView<SolutionNode>): void {
   void view;
   registerGeneratedContent(context);
+  registerClassView(context, explorer);
 
   registerFeature(context, explorer, 'manageAnalyzers', async target => {
     const { solution, project } = managedProject(target);
@@ -36,6 +41,10 @@ export function registerAnalysisFeatures(context: vscode.ExtensionContext, explo
   registerFeature(context, explorer, 'sourceGenerators', async target => {
     const { solution, project } = managedProject(target);
     await openSourceGenerators(explorer, solution, project);
+  });
+  registerFeature(context, explorer, 'removeUnusedReferences', async target => {
+    const { solution, project } = managedProject(target);
+    await openUnusedReferences(explorer, solution, project);
   });
   // Add Analyzer... (an analyzer assembly as an <Analyzer> item). A plain target can name the DLL in `file`.
   registerFeature(context, explorer, 'addAnalyzer', async target => {

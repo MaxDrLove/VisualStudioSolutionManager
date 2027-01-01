@@ -7,10 +7,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const bs = require('../../out/core/BuildSystems');
-const { parseBuildLine, CMakeMessages, trackMakeDirectory, createdPackage } = require('../../out/core/BuildOutput');
+const { parseBuildLine, CMakeMessages, trackMakeDirectory, createdPackage, stripAnsi, terminalLine } = require('../../out/core/BuildOutput');
 
 const temp = t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drlove-build-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-build-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   return root;
 };
@@ -33,7 +33,7 @@ test('Tool discovery: settings, PATH, tools bundled with Visual Studio, standard
   assert.equal(bs.findTool('ctest', windows).path, `${vs}\\CMake\\bin\\ctest.exe`);
   assert.deepEqual(bs.findTool('make', windows), { tool: 'make', path: 'C:\\msys64\\usr\\bin\\make.exe', source: 'standard' });
   assert.equal(bs.findTool('meson', windows).path, 'C:\\Program Files\\Meson\\meson.exe');
-  // A drlove.<tool>Path setting wins, and is never replaced by another copy when its file is missing.
+  // A ms.<tool>Path setting wins, and is never replaced by another copy when its file is missing.
   const custom = { ...windows, overrides: { cmake: 'D:\\custom\\cmake.exe' } };
   assert.deepEqual(bs.findTool('cmake', custom), { tool: 'cmake', path: 'D:\\custom\\cmake.exe', source: 'setting' });
   assert.equal(bs.findTool('ctest', custom).path, 'D:\\custom\\ctest.exe', 'ctest comes with the configured cmake');
@@ -43,18 +43,18 @@ test('Tool discovery: settings, PATH, tools bundled with Visual Studio, standard
   assert.equal(bs.findTool('make', linux).path, '/opt/bin/gmake');
   assert.deepEqual(bs.findTool('cmake', linux), { tool: 'cmake', path: '/usr/local/bin/cmake', source: 'standard' });
   assert.equal(bs.findTool('ninja', linux), undefined);
-  assert.equal(bs.toolSetting('ctest'), 'drlove.cmakePath');
+  assert.equal(bs.toolSetting('ctest'), 'ms.cmakePath');
 });
 
 test('Missing tools: install guidance per platform and the setting to use', t => {
-  assert.match(bs.missingToolMessage('cmake', 'win32'), /winget install Kitware\.CMake.*C\+\+ CMake tools for Windows.*drlove\.cmakePath/);
-  assert.match(bs.missingToolMessage('ninja', 'win32'), /Ninja-build\.Ninja.*drlove\.ninjaPath/);
-  assert.match(bs.missingToolMessage('make', 'linux'), /build-essential.*drlove\.makePath/);
+  assert.match(bs.missingToolMessage('cmake', 'win32'), /winget install Kitware\.CMake.*C\+\+ CMake tools for Windows.*ms\.cmakePath/);
+  assert.match(bs.missingToolMessage('ninja', 'win32'), /Ninja-build\.Ninja.*ms\.ninjaPath/);
+  assert.match(bs.missingToolMessage('make', 'linux'), /build-essential.*ms\.makePath/);
   assert.match(bs.missingToolMessage('make', 'darwin'), /xcode-select --install/);
   assert.match(bs.missingToolMessage('make', 'win32'), /ezwinports\.make.*pacman -S make/);
-  assert.match(bs.missingToolMessage('meson', 'linux'), /pip install meson.*drlove\.mesonPath/);
+  assert.match(bs.missingToolMessage('meson', 'linux'), /pip install meson.*ms\.mesonPath/);
   assert.match(bs.missingToolMessage('nmake', 'win32'), /Desktop development with C\+\+/);
-  assert.equal(bs.missingToolMessage('cmake', 'win32', 'D:\\x\\cmake.exe'), 'drlove.cmakePath points to a file that does not exist: D:\\x\\cmake.exe');
+  assert.equal(bs.missingToolMessage('cmake', 'win32', 'D:\\x\\cmake.exe'), 'ms.cmakePath points to a file that does not exist: D:\\x\\cmake.exe');
   const root = temp(t);
   write(root, 'CMakeLists.txt', 'project(x)');
   const project = bs.folderProject(root);
@@ -69,6 +69,24 @@ test('Visual Studio developer environment helpers', () => {
   assert.equal(bs.vcvarsArchitecture('x64', 'arm64'), 'arm64_x64');
   assert.equal(bs.vcvarsArchitecture('amd64', 'x64'), 'x64');
   assert.deepEqual(bs.parseEnvironment('Path=C:\\a;C:\\b\r\nINCLUDE=C:\\inc\r\n=C:=C:\\\r\nnoise\r\nEMPTY=\r\n'), { Path: 'C:\\a;C:\\b', INCLUDE: 'C:\\inc', EMPTY: '' });
+});
+
+// Developer Command Prompt and Developer PowerShell terminals: the tools of the solution platform (the processor's for
+// Any CPU), cmd.exe quoting that survives '&' and parentheses in paths, and the terminal's folder kept.
+test('Developer Command Prompt and Developer PowerShell', () => {
+  const vs = { path: 'C:\\VS (R&D)\\18', name: 'Visual Studio Community 2026', version: '18.0.11222.15' };
+  const cmd = bs.developerShell('cmd', vs, 'Win32', 'x64', 'C:\\Windows');
+  assert.equal(cmd.shellPath, path.join('C:\\Windows', 'System32', 'cmd.exe'));
+  assert.equal(cmd.shellArgs, `/s /k ""${path.join(vs.path, 'Common7', 'Tools', 'VsDevCmd.bat')}" -arch=x86 -host_arch=x64"`);
+  assert.deepEqual(cmd.env, { VSCMD_START_DIR: '.' });
+  assert.equal(cmd.name, 'Developer Command Prompt - Visual Studio Community 2026');
+  const ps = bs.developerShell('powershell', { ...vs, path: "C:\\O'Brien\\VS" }, 'Any CPU', 'arm64', 'C:\\Windows');
+  assert.equal(ps.shellPath, path.join('C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'));
+  assert.deepEqual(ps.shellArgs.slice(0, 2), ['-NoExit', '-Command']);
+  assert.match(ps.shellArgs[2], /Import-Module '.*O''Brien.*Microsoft\.VisualStudio\.DevShell\.dll'; Enter-VsDevShell -VsInstallPath 'C:\\O''Brien\\VS' -SkipAutomaticLocation -DevCmdArguments '-arch=arm64 -host_arch=arm64' \}$/);
+  // Before Visual Studio 2022 17.4, ARM64 machines run the x64 tools.
+  assert.match(bs.developerShell('cmd', { ...vs, version: '16.11.5' }, 'ARM64', 'arm64').shellArgs, /-arch=arm64 -host_arch=x64"$/);
+  assert.match(bs.developerShell('cmd', vs, 'x64', 'x64').shellArgs, /-arch=x64 -host_arch=x64"$/);
 });
 
 test('CMake presets: inheritance, macros, conditions, hidden presets, include and user presets', t => {
@@ -109,6 +127,59 @@ test('CMake presets: inheritance, macros, conditions, hidden presets, include an
   assert.deepEqual(bs.readCMakePresets(path.join(root, 'cmake')), []);
 });
 
+// TypeScript Project template (.esproj): the files, the npm package name and the JavaScript SDK; the project starts with
+// its StartupCommand through the shell (npm start when unset) and is debugged by VS Code's JavaScript debugger.
+test('TypeScript Project template: files, npm name, start and debug plans', () => {
+  const { typescriptProject, npmPackageName, javaScriptSdkVersion } = require('../../out/core/Templates');
+  const { launchPlan, debugConfiguration, debuggerExtension } = require('../../out/core/Launch');
+  const files = typescriptProject('My Web.App');
+  assert.deepEqual(Object.keys(files).sort(), ['.gitignore', 'My Web.App.esproj', 'package.json', 'src/greeting.test.ts', 'src/greeting.ts', 'src/index.ts',
+    'tsconfig.json']);
+  assert.ok(files['My Web.App.esproj'].startsWith(`<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/${javaScriptSdkVersion}">\n`));
+  assert.match(files['My Web.App.esproj'], /<StartupCommand>npm start<\/StartupCommand>/);
+  const manifest = JSON.parse(files['package.json']);
+  assert.deepEqual([manifest.name, manifest.scripts.build, manifest.scripts.start], ['my-web.app', 'tsc', 'node dist/index.js']);
+  assert.equal(JSON.parse(files['tsconfig.json']).compilerOptions.outDir, 'dist');
+  assert.match(files['src/index.ts'], /greeting\(process\.argv\[2\] \?\? "My Web\.App"\)/);
+  assert.deepEqual(['Café Bar', '..x', 'A--', '***'].map(npmPackageName), ['caf-bar', 'x', 'a', 'app']);
+
+  const root = path.join(os.tmpdir(), 'ms-esproj');
+  const project = path.join(root, 'Web.esproj');
+  const evaluation = { language: 'other', targetPath: path.join(root, 'dist'), properties: { StartupCommand: 'npm run dev -- --port 5173' } };
+  assert.deepEqual(launchPlan(project, evaluation), { command: 'npm run dev -- --port 5173', args: [], cwd: root, env: {}, extra: [], shell: true });
+  assert.equal(launchPlan(project, { ...evaluation, properties: {} }).command, 'npm start');
+  assert.deepEqual(debugConfiguration(project, evaluation), { type: 'node-terminal', request: 'launch', name: 'MS: Web', command: 'npm run dev -- --port 5173', cwd: root });
+  assert.equal(debuggerExtension('other', project).id, 'ms-vscode.js-debug');
+  assert.equal(debuggerExtension('cs').id, 'ms-dotnettools.csharp');
+});
+
+test('CMake Project template: files, names, presets listed per platform and their configure plan', t => {
+  const { cmakeProject } = require('../../out/core/Templates');
+  const root = temp(t);
+  const files = cmakeProject('My App+');
+  assert.deepEqual(Object.keys(files).sort(), ['.gitignore', 'CMakeLists.txt', 'CMakePresets.json', 'src/CMakeLists.txt', 'src/core.cpp', 'src/core.h',
+    'src/main.cpp', 'tests/CMakeLists.txt', 'tests/core_tests.cpp']);
+  assert.match(files['CMakeLists.txt'], /^project\("My App\+" VERSION 1\.0 LANGUAGES CXX\)$/m);
+  assert.match(files['src/CMakeLists.txt'], /^add_executable\(My_App\+ main\.cpp\)$/m);
+  assert.match(files['src/core.h'], /^namespace My_App_$/m);
+  assert.match(files['tests/CMakeLists.txt'], /^add_test\(NAME My_App\+_tests COMMAND My_App\+_tests\)$/m);
+  assert.match(cmakeProject('test')['src/CMakeLists.txt'], /^add_executable\(test_app main\.cpp\)$/m, 'CMake reserves the "test" target');
+  assert.match(cmakeProject('2D "Plot"')['CMakeLists.txt'], /^project\("2D \\"Plot\\"" VERSION/m);
+  assert.match(cmakeProject('2D "Plot"')['src/core.h'], /^namespace _2D__Plot_$/m);
+  for (const [relative, content] of Object.entries(files)) write(root, relative, content);
+  const windows = bs.readCMakePresets(root, { platform: 'win32', env: {} });
+  assert.deepEqual(windows.map(p => p.name), ['x64-debug', 'x64-release', 'x86-debug', 'x86-release']);
+  const release = windows.find(p => p.name === 'x64-release');
+  assert.deepEqual([release.generator, release.binaryDir, release.architecture, release.cacheVariables],
+    ['Ninja', path.join(root, 'out', 'build', 'x64-release'), { value: 'x64', strategy: 'external' },
+      { CMAKE_C_COMPILER: 'cl.exe', CMAKE_CXX_COMPILER: 'cl.exe', CMAKE_BUILD_TYPE: 'Release' }]);
+  assert.deepEqual(bs.readCMakePresets(root, { platform: 'linux', env: {} }).map(p => p.name), ['linux-debug']);
+  assert.deepEqual(bs.readCMakePresets(root, { platform: 'darwin', env: {} }).map(p => p.name), ['macos-debug']);
+  // x86 presets configure in the x86 developer environment of MSVC, in the preset's own build folder.
+  const plan = bs.planFolderAction(bs.folderProject(root), 'configure', { tools, platform: 'win32', presets: windows, settings: { preset: 'x86-debug' } });
+  assert.deepEqual([plan[0].args, plan[0].developer], [['--preset', 'x86-debug'], bs.vcvarsArchitecture('x86')]);
+});
+
 test('CMake plans: generators, configurations, developer environment, presets, clean and test', t => {
   const root = temp(t);
   write(root, 'app/CMakeLists.txt', 'project(App)');
@@ -118,7 +189,7 @@ test('CMake plans: generators, configurations, developer environment, presets, c
   let steps = bs.planFolderAction(project, 'build', { tools, platform: 'win32', jobs: 4 });
   assert.deepEqual(steps.map(s => s.args), [['-S', project.directory, '-B', build], ['--build', build, '--config', 'Debug', '--parallel', '4']]);
   assert.equal(steps[0].developer, undefined);
-  assert.equal(steps[0].writes[0].file, path.join(build, '.cmake', 'api', 'v1', 'query', 'client-drlove', 'query.json'));
+  assert.equal(steps[0].writes[0].file, path.join(build, '.cmake', 'api', 'v1', 'query', 'client-ms', 'query.json'));
   assert.deepEqual(JSON.parse(steps[0].writes[0].content).requests.map(r => r.kind), ['codemodel', 'toolchains']);
   assert.deepEqual(bs.planFolderAction(project, 'clean', { tools, platform: 'win32' }), [], 'nothing to clean before configuring');
   // Single-configuration generators get the configuration when configuring.
@@ -242,7 +313,7 @@ test('CMake File API reply: targets per configuration, artifacts, sources, compi
   const reply = path.join(build, '.cmake', 'api', 'v1', 'reply');
   const source = root.replace(/\\/g, '/');
   write(reply, 'index-2025-01-01T00-00-00-0000.json', JSON.stringify({ cmake: { version: { string: '4.4.4' }, generator: { name: 'Visual Studio 18 2026', multiConfig: true } },
-    objects: [], reply: { 'client-drlove': { 'query.json': { responses: [{ kind: 'codemodel', version: { major: 2, minor: 7 }, jsonFile: 'codemodel-v2-1.json' },
+    objects: [], reply: { 'client-ms': { 'query.json': { responses: [{ kind: 'codemodel', version: { major: 2, minor: 7 }, jsonFile: 'codemodel-v2-1.json' },
       { kind: 'toolchains', version: { major: 1, minor: 0 }, jsonFile: 'toolchains-v1-1.json' }] } } } }));
   write(reply, 'index-2024-01-01T00-00-00-0000.json', '{}');
   write(reply, 'codemodel-v2-1.json', JSON.stringify({ paths: { source, build: `${source}/build` }, configurations: [
@@ -324,9 +395,202 @@ test('Build output: GCC/Clang diagnostics, MSVC lines, CMake messages and make d
   assert.ok(!trackMakeDirectory(stack, 'gcc -c main.c'));
 });
 
+// Build terminal (ms.buildOutput = "terminal"): lines printed by MSBuild with ForceConsoleColor (the reset of a colored
+// line starts the next one).
+test('Build terminal: MSBuild colors kept and ignored by the problem parser, uncolored problems and MS lines colored', () => {
+  const error = "\x1b[31;1mC:\\w\\Program.cs(1,38): error CS0103: The name 'missing' does not exist in the current context [C:\\w\\Probe.csproj]";
+  const warning = "\x1b[m\x1b[33;1mC:\\w\\Program.cs(1,5): warning CS0168: The variable 'unused' is declared but never used [C:\\w\\Probe.csproj]";
+  assert.equal(stripAnsi(error), error.slice('\x1b[31;1m'.length));
+  assert.equal(stripAnsi(warning), warning.slice('\x1b[m\x1b[33;1m'.length));
+  assert.equal(stripAnsi('\x1b]9;4;3;\x1b\\  Restored \x1b[1mApp\x1b[22m\x1b7\x1b(B'), '  Restored App');
+  assert.deepEqual([parseBuildLine(error, 'C:\\w\\Probe.csproj')?.code, parseBuildLine(warning, 'C:\\w\\Probe.csproj')?.severity], ['CS0103', 'warning']);
+  assert.equal(terminalLine(error), error);
+  const gcc = "src/main.c:12:5: warning: unused variable 'y' [-Wunused-variable]";
+  assert.equal(terminalLine(gcc), `\x1b[33m${gcc}\x1b[0m`);
+  assert.equal(terminalLine('main.cpp(4,5): error C2065: undeclared identifier'), '\x1b[31mmain.cpp(4,5): error C2065: undeclared identifier\x1b[0m');
+  assert.equal(terminalLine('  Lib -> C:\\w\\bin\\Debug\\Lib.dll'), '  Lib -> C:\\w\\bin\\Debug\\Lib.dll');
+  assert.deepEqual(['title', 'success', 'failure', 'cancelled'].map(tone => terminalLine('==========', tone)),
+    ['\x1b[0;1m==========\x1b[0m', '\x1b[0;32m==========\x1b[0m', '\x1b[0;31m==========\x1b[0m', '\x1b[0;33m==========\x1b[0m']);
+});
+
 test('Pack output: created packages and symbol packages are found, other lines are ignored', () => {
   assert.equal(createdPackage("  Successfully created package 'C:\\w\\Lib\\bin\\Release\\Lib.1.2.0.nupkg'."), 'C:\\w\\Lib\\bin\\Release\\Lib.1.2.0.nupkg');
   assert.equal(createdPackage("Successfully created package '/w/bin/Debug/My Lib.1.0.0-beta.snupkg'."), '/w/bin/Debug/My Lib.1.0.0-beta.snupkg');
   for (const line of ['  Lib -> C:\\w\\Lib\\bin\\Debug\\net8.0\\Lib.dll', "Successfully created package 'C:\\w\\a.zip'.", ''])
     assert.equal(createdPackage(line), undefined, line);
+});
+
+// Run MSBuild Target...: typed target lists and Name=Value global properties (values keep '=' and may be empty).
+test('Run MSBuild Target: target names and global properties', () => {
+  const { parseTargets, parseProperties } = require('../../out/core/SolutionParser');
+  assert.deepEqual(parseTargets(' Restore ; Build;'), ['Restore', 'Build']);
+  assert.deepEqual(parseTargets('_GenerateRestoreGraph'), ['_GenerateRestoreGraph']);
+  for (const text of ['', ' ; ', 'Build;Not a target', 'Build Release', '1Build']) assert.equal(parseTargets(text), undefined, text);
+  assert.deepEqual(parseProperties(''), {});
+  assert.deepEqual(parseProperties(' Configuration = Release ; DefineConstants=A=1;Empty=; '),
+    { Configuration: 'Release', DefineConstants: 'A=1', Empty: '' });
+  for (const text of ['Configuration', 'Bad Name=1', '=Release', 'Configuration=Release;2x=1'])
+    assert.throws(() => parseProperties(text), /Invalid property/, text);
+});
+
+// CMake Presets editor (src/core/CMakePresets.ts, src/core/JsonEdit.ts appendJsonItem).
+test('appendJsonItem: own-line items, one-line arrays, end-of-line comments, trailing commas, empty and missing arrays', () => {
+  const { appendJsonItem } = require('../../out/core/JsonEdit');
+  const text = '{\r\n    "items": [\r\n        {\r\n            "a": 1\r\n        } // first\r\n    ]\r\n}\r\n';
+  assert.equal(appendJsonItem(text, ['items'], { b: 2 }),
+    '{\r\n    "items": [\r\n        {\r\n            "a": 1\r\n        }, // first\r\n        {\r\n            "b": 2\r\n        }\r\n    ]\r\n}\r\n');
+  assert.equal(appendJsonItem('{ "list": ["a", "b"] }', ['list'], 'c'), '{ "list": ["a", "b", "c"] }');
+  assert.equal(appendJsonItem('{\n  "list": [\n    1,\n  ]\n}', ['list'], 2), '{\n  "list": [\n    1,\n    2,\n  ]\n}');
+  assert.equal(appendJsonItem('{\n  "list": []\n}', ['list'], 3), '{\n  "list": [\n    3\n  ]\n}');
+  assert.equal(appendJsonItem('{\n  "a": 1\n}', ['list'], 4), '{\n  "a": 1,\n  "list": [\n    4\n  ]\n}');
+  assert.throws(() => appendJsonItem('{ "a": 1 }', ['a'], 2), /not a JSON array/);
+});
+
+test('CMake presets: inheritance, include files, user presets and validation like CMake', t => {
+  const presets = require('../../out/core/CMakePresets');
+  const root = temp(t);
+  const main = write(root, 'CMakePresets.json', JSON.stringify({
+    version: 6,
+    include: ['presets/base.json'],
+    configurePresets: [
+      { name: 'windows-base', hidden: true, inherits: 'common', architecture: { value: 'x64', strategy: 'external' },
+        cacheVariables: { CMAKE_BUILD_TYPE: 'Debug', USE_X: { type: 'BOOL', value: true } } },
+      { name: 'x64-debug', inherits: ['windows-base'], displayName: 'x64 Debug', cacheVariables: { CMAKE_BUILD_TYPE: 'Debug' } },
+      { name: 'x64-release', inherits: 'x64-debug', cacheVariables: { CMAKE_BUILD_TYPE: 'Release', USE_X: null } }
+    ],
+    buildPresets: [{ name: 'build-debug', configurePreset: 'x64-debug', jobs: 4 }, { name: 'orphan' }],
+    workflowPresets: [{ name: 'ci', steps: [{ type: 'configure', name: 'x64-debug' }, { type: 'build', name: 'missing' }] }]
+  }, null, 4));
+  const base = write(root, 'presets/base.json', JSON.stringify({ version: 6, configurePresets: [
+    { name: 'common', hidden: true, generator: 'Ninja', binaryDir: '${sourceDir}/out/build/${presetName}' }] }));
+  const read = file => fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined;
+
+  const model = presets.analyzePresets(main, fs.readFileSync(main, 'utf8'), read);
+  assert.equal(model.version, 6);
+  assert.deepEqual(model.files, [base]);
+  assert.deepEqual(model.presets.filter(p => !p.local).map(p => p.name), ['common']);
+  const debug = presets.findPreset(model, 'configurePresets', 'x64-debug');
+  const release = presets.findPreset(model, 'configurePresets', 'x64-release');
+  assert.deepEqual(presets.effectiveField(model, release, 'generator'), { value: 'Ninja', source: 'common' }, 'through two levels and an include file');
+  assert.deepEqual(presets.effectiveField(model, release, 'architecture.strategy'), { value: 'external', source: 'windows-base' });
+  assert.equal(presets.effectiveField(model, release, 'displayName'), undefined, 'displayName is not inherited');
+  assert.deepEqual(presets.effectiveMap(model, debug, 'cacheVariables'), [
+    { name: 'CMAKE_BUILD_TYPE', value: 'Debug', source: 'x64-debug' }, { name: 'USE_X', value: { type: 'BOOL', value: true }, source: 'windows-base' }]);
+  assert.deepEqual(presets.effectiveMap(model, release, 'cacheVariables'), [
+    { name: 'CMAKE_BUILD_TYPE', value: 'Release', source: 'x64-release' }, { name: 'USE_X', value: null, source: 'x64-release' }], 'null unsets');
+  assert.deepEqual(model.problems.map(p => p.message), [
+    'orphan has no configure preset (set one or inherit it).',
+    'Step 2 of the workflow ci uses a build preset that does not exist: missing.']);
+
+  // CMakeUserPresets.json includes CMakePresets.json; the user file's own version applies to its presets.
+  const user = path.join(root, 'CMakeUserPresets.json');
+  const userModel = presets.analyzePresets(user, JSON.stringify({ version: 2, configurePresets: [
+    { name: 'mine', inherits: 'x64-debug', installDir: 'out/install' },
+    { name: 'loop-a', inherits: 'loop-b', hidden: true }, { name: 'loop-b', inherits: 'loop-a', hidden: true }],
+  packagePresets: [{ name: 'pkg', configurePreset: 'mine' }] }), read);
+  assert.deepEqual(userModel.files, [main, base]);
+  assert.deepEqual(presets.effectiveField(userModel, presets.findPreset(userModel, 'configurePresets', 'mine'), 'binaryDir'),
+    { value: '${sourceDir}/out/build/${presetName}', source: 'common' }, 'generator and binaryDir inherited: no error before version 3');
+  assert.deepEqual(userModel.problems.map(p => [p.severity, p.message]), [
+    ['warning', '"installDir" needs version 3 or later (the file has version 2).'],
+    ['error', '"packagePresets" needs version 6 or later (the file has version 2).'],
+    ['error', 'loop-a inherits from itself (cycle).'], ['error', 'loop-b inherits from itself (cycle).']]);
+
+  const broken = presets.analyzePresets(main, '{ "configurePresets": [ { "name": "a", "inherits": "nope" }, { "name": "a" }, {} ], "include": ["gone.json"] }', read);
+  assert.deepEqual(broken.problems.map(p => p.message), [
+    'Preset 3 of "configurePresets" has no name.', `The included file ${path.join(root, 'gone.json')} was not found.`,
+    'The "version" field is missing (CMake requires it).', 'The name a is used by more than one preset.',
+    'a inherits from nope, which does not exist.', 'The name a is used by more than one preset.']);
+});
+
+test('CMake presets: edits keep the indentation, the line endings and the fields the editor does not show', () => {
+  const presets = require('../../out/core/CMakePresets');
+  const vendor = '"vendor": { "example.com/tool": { "keep": true } }';
+  const text = ['{', '    "version": 3,', '    "configurePresets": [', '        {', '            "name": "base",', '            "hidden": true,',
+    '            "generator": "Ninja",', `            ${vendor}`, '        },', '        {', '            "name": "debug",', '            "inherits": "base",',
+    '            "architecture": "x64"', '        }', '    ],', '    "buildPresets": [', '        { "name": "build", "configurePreset": "debug" }', '    ]', '}', ''
+  ].join('\r\n');
+  const json = value => JSON.parse(value);
+  const read = () => undefined;
+
+  // Fields: added after the last member with the document's indentation; architecture switches between its two forms.
+  const binary = presets.setPresetField(text, 'configurePresets', 1, 'binaryDir', 'out/debug');
+  assert.ok(binary.includes('            "architecture": "x64",\r\n            "binaryDir": "out/debug"\r\n        }'), binary);
+  const strategy = presets.setPresetField(binary, 'configurePresets', 1, 'architecture.strategy', 'external');
+  assert.ok(strategy.includes('"architecture": {\r\n                "value": "x64",\r\n                "strategy": "external"\r\n            },'), strategy);
+  assert.equal(presets.setPresetField(strategy, 'configurePresets', 1, 'architecture.strategy', ''), binary, 'back to the string form');
+  assert.equal(presets.setPresetField(binary, 'configurePresets', 1, 'binaryDir', ''), text, 'an empty value removes the field');
+  const inherits = presets.setPresetField(text, 'configurePresets', 1, 'inherits', 'base, other');
+  assert.deepEqual(json(inherits).configurePresets[1].inherits, ['base', 'other']);
+  assert.equal(json(presets.setPresetField(text, 'configurePresets', 1, 'inherits', 'base')).configurePresets[1].inherits, 'base', 'string form kept');
+  const build = presets.setPresetField(presets.setPresetField(text, 'buildPresets', 0, 'jobs', '8'), 'buildPresets', 0, 'cleanFirst', 'true');
+  assert.ok(build.includes('{ "name": "build", "configurePreset": "debug", "jobs": 8, "cleanFirst": true }'), build);
+  const filter = presets.setPresetField(text, 'buildPresets', 0, 'targets', 'app, tests');
+  assert.deepEqual(json(filter).buildPresets[0].targets, ['app', 'tests']);
+  assert.throws(() => presets.setPresetField(text, 'buildPresets', 0, 'jobs', 'many'), /whole number/);
+  assert.throws(() => presets.setPresetField(text, 'buildPresets', 0, 'cleanFirst', 'maybe'), /true or false/);
+  assert.throws(() => presets.setPresetField(text, 'buildPresets', 0, 'generator', 'Ninja'), /Unknown field/);
+  assert.throws(() => presets.setPresetField(text, 'buildPresets', 5, 'jobs', '1'), /no longer exists/);
+
+  // Nested test fields: removing the last one removes the emptied objects.
+  const tests = presets.addPreset(text, 'testPresets', { name: 'test', configurePreset: 'debug' });
+  const output = presets.setPresetField(tests, 'testPresets', 0, 'filter.include.name', 'Unit');
+  assert.deepEqual(json(output).testPresets[0].filter, { include: { name: 'Unit' } });
+  assert.equal(presets.setPresetField(output, 'testPresets', 0, 'filter.include.name', ''), tests);
+
+  // Presets: new ones formatted like the others, version raised for newer kinds, names unique.
+  let model = presets.analyzePresets('CMakePresets.json', text, read);
+  assert.equal(presets.uniqueName(model, 'configurePresets', 'debug'), 'debug-2');
+  const added = presets.addPreset(text, 'configurePresets', presets.newPreset(model, 'configurePresets', 'release'));
+  assert.ok(added.includes('        },\r\n        {\r\n            "name": "release",\r\n            "displayName": "release",\r\n            "generator": "Ninja",'), added);
+  assert.throws(() => presets.addPreset(text, 'configurePresets', { name: 'debug' }), /already used/);
+  const workflow = presets.addPreset(text, 'workflowPresets', presets.newPreset(model, 'workflowPresets', 'ci'));
+  assert.equal(json(workflow).version, 6, 'workflow presets need version 6');
+  assert.deepEqual(json(workflow).workflowPresets, [{ name: 'ci', steps: [{ type: 'configure', name: 'debug' }] }]);
+  const copy = presets.duplicatePreset(text, 'configurePresets', 0, 'base-copy');
+  assert.deepEqual(json(copy).configurePresets[2], { ...json(text).configurePresets[0], name: 'base-copy' }, 'vendor fields copied');
+  const removed = presets.removePreset(text, 'configurePresets', 0);
+  assert.deepEqual(json(removed).configurePresets.map(p => p.name), ['debug']);
+  assert.ok(removed.startsWith('{\r\n    "version": 3,\r\n    "configurePresets": [\r\n        {\r\n            "name": "debug",'), removed);
+
+  // Rename: inherits, configurePreset and workflow steps follow.
+  let renamed = presets.renamePreset(workflow, 'configurePresets', 0, 'common');
+  renamed = presets.renamePreset(renamed, 'configurePresets', 1, 'dbg');
+  assert.equal(json(renamed).configurePresets[1].inherits, 'common');
+  assert.equal(json(renamed).buildPresets[0].configurePreset, 'dbg');
+  assert.deepEqual(json(renamed).workflowPresets[0].steps, [{ type: 'configure', name: 'dbg' }]);
+  assert.throws(() => presets.renamePreset(text, 'configurePresets', 1, 'base'), /already used/);
+  const steps = presets.setWorkflowSteps(renamed, 0, [{ type: 'configure', name: 'dbg' }, { type: 'build', name: 'build' }]);
+  assert.deepEqual(json(steps).workflowPresets[0].steps, [{ type: 'configure', name: 'dbg' }, { type: 'build', name: 'build' }]);
+  model = presets.analyzePresets('CMakePresets.json', steps, read);
+  assert.deepEqual(model.problems, [], 'valid after the edits');
+  const other = presets.setWorkflowSteps(presets.addPreset(steps, 'configurePresets', { name: 'other', binaryDir: 'out/other' }), 0,
+    [{ type: 'configure', name: 'other' }, { type: 'build', name: 'build' }]);
+  assert.deepEqual(presets.analyzePresets('CMakePresets.json', other, read).problems.map(p => p.message),
+    ['Step 2 of the workflow ci uses build, whose configure preset is not other.']);
+  assert.throws(() => presets.setWorkflowSteps(renamed, 0, [{ type: 'deploy', name: 'x' }]), /Unknown step type/);
+  assert.equal(json(presets.setPresetsVersion(text, 8)).version, 8);
+  assert.throws(() => presets.setPresetsVersion(text, 0), /whole number/);
+
+  // Cache and environment variables: typed values, BOOL, unset (null), rename; the emptied map is removed.
+  assert.deepEqual(presets.mapValue('cacheVariables', 'true', 'BOOL'), { type: 'BOOL', value: true });
+  assert.deepEqual(presets.mapValue('cacheVariables', 'C:/tools', 'PATH'), { type: 'PATH', value: 'C:/tools' });
+  assert.equal(presets.mapValue('cacheVariables', 'ON'), 'ON');
+  assert.equal(presets.mapValue('environment', null), null);
+  assert.throws(() => presets.mapValue('cacheVariables', 'x', 'TEXT'), /Unknown cache variable type/);
+  const variable = presets.setMapEntry(text, 'configurePresets', 1, 'cacheVariables', 'CMAKE_BUILD_TYPE', 'Debug');
+  assert.ok(variable.includes('            "architecture": "x64",\r\n            "cacheVariables": {\r\n                "CMAKE_BUILD_TYPE": "Debug"\r\n            }\r\n'), variable);
+  const second = presets.setMapEntry(variable, 'configurePresets', 1, 'cacheVariables', 'USE_X', { type: 'BOOL', value: false });
+  const moved = presets.renameMapEntry(second, 'configurePresets', 1, 'cacheVariables', 'USE_X', 'USE_Y');
+  assert.deepEqual(json(moved).configurePresets[1].cacheVariables, { CMAKE_BUILD_TYPE: 'Debug', USE_Y: { type: 'BOOL', value: false } });
+  assert.throws(() => presets.renameMapEntry(moved, 'configurePresets', 1, 'cacheVariables', 'USE_Y', 'CMAKE_BUILD_TYPE'), /already used/);
+  assert.equal(presets.setMapEntry(variable, 'configurePresets', 1, 'cacheVariables', 'MISSING', undefined), variable, 'nothing to remove');
+  assert.equal(presets.setMapEntry(variable, 'configurePresets', 1, 'cacheVariables', 'CMAKE_BUILD_TYPE', undefined), text);
+  assert.throws(() => presets.setMapEntry(text, 'buildPresets', 0, 'cacheVariables', 'A', '1'), /Unknown field/);
+  for (const edited of [binary, strategy, build, added, workflow, renamed, steps, variable, moved]) assert.ok(edited.includes(vendor), 'vendor field kept');
+
+  // New file: a configure preset like Visual Studio's, valid for CMake.
+  const created = presets.newPresetsFile();
+  assert.deepEqual(json(created).configurePresets.map(p => [p.name, p.generator]), [['default', 'Ninja']]);
+  assert.deepEqual(presets.analyzePresets('CMakePresets.json', created, read).problems, []);
 });

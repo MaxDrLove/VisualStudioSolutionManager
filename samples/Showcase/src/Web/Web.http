@@ -1,0 +1,18 @@
+@Web_HostAddress = http://localhost:5180
+
+GET {{Web_HostAddress}}/
+Accept: text/plain
+
+###
+
+GET {{Web_HostAddress}}/add/2147483647/1
+Accept: application/json
+
+###
+
+POST {{Web_HostAddress}}/echo
+Content-Type: application/json
+
+{
+  "text": "hello"
+}

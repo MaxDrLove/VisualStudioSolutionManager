@@ -1,6 +1,6 @@
 // Git submenu of Solution Explorer items, like Visual Studio's: Commit or Stash..., Undo Changes..., Stage, Unstage,
 // Compare with Unmodified..., View History... and Annotate (Blame). Built on the API of VS Code's Git extension; the
-// submenu shows while that extension has an open repository (drlove.git context key).
+// submenu shows while that extension has an open repository (ms.git context key).
 import { execFile } from 'node:child_process';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -93,7 +93,7 @@ function run(git: string, args: string[], cwd: string): Promise<string> {
     error ? reject(new Error((stderr || error.message).trim())) : resolve(stdout)));
 }
 
-const fileKinds = ['file', 'solutionFile', 'extraFile'];
+const fileKinds = ['file', 'solutionFile', 'extraFile', 'fsFile'];
 
 /**
  * Files covered by the selected items: files (with their nested files), the items of folders and projects (the project
@@ -191,10 +191,10 @@ export function registerGit(context: vscode.ExtensionContext, explorer: Solution
   const annotations = new Annotations();
   context.subscriptions.push(annotations);
 
-  // drlove.git: the Git extension is enabled and has an open repository (shows the Git submenu).
+  // ms.git: the Git extension is enabled and has an open repository (shows the Git submenu).
   let api: GitApi | undefined;
   const watched: vscode.Disposable[] = [];
-  const updateContext = () => void vscode.commands.executeCommand('setContext', 'drlove.git', !!api?.repositories.length);
+  const updateContext = () => void vscode.commands.executeCommand('setContext', 'ms.git', !!api?.repositories.length);
   const connect = async () => {
     watched.splice(0).forEach(d => d.dispose());
     api = await gitApi();
@@ -225,10 +225,17 @@ export function registerGit(context: vscode.ExtensionContext, explorer: Solution
     const git = await need();
     const pending = pendingChanges(git);
     const found = new Map<string, PendingChange>();
-    for (const file of await selectionFiles(explorer, selected(target, nodes))) {
+    const items = selected(target, nodes);
+    for (const file of await selectionFiles(explorer, items)) {
       const change = pending.get(pathKey(file));
       if (change) found.set(pathKey(change.file), change);
     }
+    // Folders of the File System view: the changes under them.
+    for (const node of items)
+      if (node.kind === 'fsFolder' && node.file) {
+        const prefix = pathKey(node.file) + path.sep;
+        for (const [key, change] of pending) if (key.startsWith(prefix)) found.set(key, change);
+      }
     return [...found.values()];
   };
 
@@ -329,7 +336,7 @@ export function registerGit(context: vscode.ExtensionContext, explorer: Solution
     if (node ? fileKinds.includes(node.kind) && !!node.file : !!target?.file) {
       scope = node?.file ?? target!.file!;
       single = true;
-    } else if (node?.kind === 'folder' && node.file) scope = node.file;
+    } else if ((node?.kind === 'folder' || node?.kind === 'fsFolder') && node.file) scope = node.file;
     else if (node?.project && ['project', 'unloaded', 'folder'].includes(node.kind)) scope = projectRoot(node.project);
     else if (target?.solution) scope = path.dirname(target.solution);
     else throw new Error(l10n.t('No solution found. Open or create a solution.'));

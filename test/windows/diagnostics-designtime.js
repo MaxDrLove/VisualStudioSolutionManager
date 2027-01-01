@@ -1,7 +1,7 @@
 // Design-Time Build Inspector on Lib: evaluated and unevaluated properties with their defining file:line, items by
 // type, targets with their dependencies, imports, another configuration (Release), and
 // "Run Design-Time Build" with the design-time targets (no compilation), their outputs and binary log.
-module.exports = async ({ assert, vscode, Window, file, open, click, change, project, until }) => {
+module.exports = async ({ assert, vscode, Window, file, open, click, change, press, project, until }) => {
   const lib = file('Lib', 'Lib.csproj');
   const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
   const key = `designTime:${lib.toLowerCase()}`;
@@ -47,6 +47,20 @@ module.exports = async ({ assert, vscode, Window, file, open, click, change, pro
   await until(() => same(vscode.window.activeTextEditor?.document.uri.fsPath, lib) && vscode.window.activeTextEditor.selection.active.line === 4,
     'Lib.csproj opened at line 5');
   await change(window, 'filter', '');
+  // Keyboard: the arrow keys, Home and End move along the tabs (a single Tab stop); Space and Enter select an entry.
+  await press(window, 'tab-properties', 'ArrowRight');
+  assert.equal(window.focused, 'tab-items', 'ArrowRight focuses the next tab');
+  assert.ok(window.text.includes('Class1.cs'), 'Items tab shown with Compile selected');
+  assert.ok(inspection.items.some(i => i.type === 'ProjectCapability'), 'ProjectCapability items');
+  await press(window, 'type-ProjectCapability', ' ');
+  assert.equal(window.focused, 'type-ProjectCapability', 'focus kept on the selected entry');
+  assert.ok(!window.text.includes('Class1.cs'), 'Space selects the item type');
+  await press(window, 'type-Compile', 'Enter');
+  assert.ok(window.text.includes('Class1.cs'), 'Enter selects the item type');
+  await press(window, 'tab-items', 'End');
+  assert.equal(window.focused, 'tab-build', 'End focuses the last tab');
+  await press(window, 'tab-build', 'ArrowRight');
+  assert.equal(window.focused, 'tab-properties', 'ArrowRight wraps to the first tab');
   await click(window, 'tab-items');
   await click(window, 'type-Compile');
   assert.ok(window.text.includes('Class1.cs'));
@@ -89,7 +103,7 @@ module.exports = async ({ assert, vscode, Window, file, open, click, change, pro
   assert.ok(window.text.includes('Lib.dll'), 'outputs of GetTargetPath');
   // Its binary log opens in the structured log viewer.
   await click(window, 'open-log');
-  const logKey = `editor:drlove.binlog:${build.log.toLowerCase()}`;
+  const logKey = `editor:ms.binlog:${build.log.toLowerCase()}`;
   let log;
   await until(() => (log = Window.all.get(logKey)), 'design-time log opened');
   await until(async () => { await log.idle(); return log.state?.summary; }, 'design-time log read');

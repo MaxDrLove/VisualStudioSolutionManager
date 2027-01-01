@@ -14,7 +14,7 @@ import { WindowSpec } from '../../windows/Window';
 import { needProject, Target } from '../registry';
 import { ownerOf, setDocumentText, uniqueFile } from './common';
 
-export const manifestViewType = 'drlove.manifestEditor';
+export const manifestViewType = 'ms.manifestEditor';
 
 interface ManifestState {
   file: string;

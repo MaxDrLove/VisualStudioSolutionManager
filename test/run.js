@@ -3,7 +3,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath } = require('@vscode/test-electron');
 const { fixture, writeBuildProject, writeTestProject, legacyFixture } = require('./fixture');
-const { ready: languagePackReady } = require('./l10n.warmup');
+const { ready: languagePackReady } = require('./i18n.warmup');
 
 const suites = {
   // Tree, navigation, refresh, build and launch on a .slnx workspace.
@@ -39,8 +39,8 @@ const suites = {
     write('Debug.slnx', '<Solution>\n  <Configurations><Platform Name="x64" /></Configurations>\n  <Project Path="Lib/Lib.csproj" />\n</Solution>\n');
   },
   // French display language (language pack + --locale=fr): manifest, tree and .NET helper messages are translated.
-  l10n() {},
-  // Graphical windows (webviews) driven through their pages: test/windows/*.js (DRLOVE_WINDOWS=a,b runs a subset).
+  i18n() {},
+  // Graphical windows (webviews) driven through their pages: test/windows/*.js (MS_WINDOWS=a,b runs a subset).
   windows(data) {
     const { write } = data;
     writeBuildProject(data);
@@ -67,14 +67,14 @@ const suites = {
   // known message only when IntelliSense uses the provided defines and include folders.
   intellisense(data) {
     const { write } = data;
-    write('.vscode/settings.json', JSON.stringify({ 'C_Cpp.default.configurationProvider': 'drlove.drlove-solution-manager', 'C_Cpp.errorSquiggles': 'enabled' }, null, 2));
+    write('.vscode/settings.json', JSON.stringify({ 'C_Cpp.default.configurationProvider': 'drlove.ms-solution-manager', 'C_Cpp.errorSquiggles': 'enabled' }, null, 2));
     write('Native.slnx', '<Solution><Configurations><Platform Name="x64" /></Configurations></Solution>');
     write('Cm/CMakeLists.txt', [
       'cmake_minimum_required(VERSION 3.15)', 'project(Cm CXX)', 'add_executable(app main.cpp)', 'target_include_directories(app PRIVATE include)',
       'target_compile_definitions(app PRIVATE CM_FEATURE=1)', 'target_compile_features(app PRIVATE cxx_std_20)', ''
     ].join('\n'));
     write('Cm/include/cm.h', '#define CM_VALUE 2\n');
-    write('Cm/main.cpp', '#include "cm.h"\nstatic_assert(CM_FEATURE == 2, "drlove-cmake-define");\nstatic_assert(CM_VALUE == 3, "drlove-cmake-include");\nint main() { return 0; }\n');
+    write('Cm/main.cpp', '#include "cm.h"\nstatic_assert(CM_FEATURE == 2, "ms-cmake-define");\nstatic_assert(CM_VALUE == 3, "ms-cmake-include");\nint main() { return 0; }\n');
   },
   // Legacy .NET Framework solution using packages.config (legacyFixture) with a local package source, alone in the
   // workspace. Restored packages go to .vs/nuget-packages (NUGET_PACKAGES, see launch), never to the user's cache.
@@ -122,12 +122,35 @@ const suites = {
     git('config', 'core.autocrlf', 'false');
     git('add', '-A');
     git('commit', '-qm', 'Initial commit');
+  },
+  // C# refactorings with the real C# extension, alone in the workspace: a restored library whose RootNamespace is not its
+  // name, with files named after their types (Engine.cs used by Car.cs), files whose namespace does not match their
+  // folder (file-scoped Client.cs, block-scoped Store.cs, both used by Uses.cs) and files Sync Namespaces leaves alone
+  // (already matching, generated, partial).
+  csharp(data) {
+    for (const entry of fs.readdirSync(data.root)) fs.rmSync(path.join(data.root, entry), { recursive: true, force: true });
+    const { write, dotnet } = data;
+    const framework = `net${dotnet('--version').split('.')[0]}.0`;
+    write('Lib/Lib.csproj', `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${framework}</TargetFramework>\n` +
+      '    <RootNamespace>Contoso.Lib</RootNamespace>\n    <NuGetAudit>false</NuGetAudit>\n  </PropertyGroup>\n</Project>\n');
+    write('Lib/Engine.cs', 'namespace Contoso.Lib;\n\npublic class Engine\n{\n    public int Power => 1;\n}\n');
+    write('Lib/Car.cs', 'namespace Contoso.Lib;\n\npublic class Car\n{\n    public Engine Motor { get; } = new Engine();\n}\n');
+    write('Lib/Uses.cs', 'namespace Contoso.Lib;\n\npublic class Uses\n{\n    public Client C { get; } = new Client();\n    public Store S { get; } = new Store();\n}\n');
+    write('Lib/Services/Client.cs', 'namespace Contoso.Lib;\n\npublic class Client\n{\n}\n');
+    write('Lib/Services/Data/Store.cs', 'namespace Contoso.Lib\n{\n    public class Store\n    {\n    }\n}\n');
+    write('Lib/Services/Good.cs', 'namespace Contoso.Lib.Services;\n\npublic class Good\n{\n}\n');
+    write('Lib/Services/Proxy.g.cs', 'namespace Contoso.Lib;\n\npublic class Proxy\n{\n}\n');
+    write('Lib/Services/View.cs', 'namespace Contoso.Lib;\n\npublic partial class View\n{\n}\n');
+    write('Lib/Services/View.Designer.cs', 'namespace Contoso.Lib;\n\npartial class View\n{\n    public int Width => 1;\n}\n');
+    dotnet('new', 'sln', '--name', 'Refactor', '--format', 'sln', '--no-update-check');
+    dotnet('sln', 'Refactor.sln', 'add', path.join('Lib', 'Lib.csproj'));
+    dotnet('restore', 'Refactor.sln');
   }
 };
 
 const tests = {
-  main: 'vscode.test.js', ui: 'ui.test.js', debug: 'debug.test.js', l10n: 'l10n.host.test.js', windows: 'windows.test.js', folders: 'folders.test.js',
-  intellisense: 'intellisense.test.js', legacy: 'legacy.host.test.js', testing: 'testing.host.test.js', git: 'git.host.test.js'
+  main: 'vscode.test.js', ui: 'ui.test.js', debug: 'debug.test.js', i18n: 'i18n.host.test.js', windows: 'windows.test.js', folders: 'folders.test.js',
+  intellisense: 'intellisense.test.js', legacy: 'legacy.host.test.js', testing: 'testing.host.test.js', git: 'git.host.test.js', csharp: 'csharp.test.js'
 };
 
 // UnitTests.slnx with CppTests/CppTests.vcxproj, created like New Project > C++ Native Unit Test Project, and tests that
@@ -156,9 +179,10 @@ async function writeCppTestProject(data) {
 // Extensions each suite needs, installed in its own isolated extensions folder.
 const required = {
   debug: ['ms-dotnettools.csharp', ...process.platform === 'win32' ? ['ms-vscode.cpptools'] : []],
-  l10n: ['ms-ceintl.vscode-language-pack-fr'],
+  i18n: ['ms-ceintl.vscode-language-pack-fr'],
   intellisense: ['ms-vscode.cpptools'],
-  testing: ['ms-dotnettools.csharp', 'ms-vscode.cpptools']
+  testing: ['ms-dotnettools.csharp', 'ms-vscode.cpptools'],
+  csharp: ['ms-dotnettools.csharp']
 };
 
 function installExtensions(executable, directory, ids) {
@@ -176,12 +200,12 @@ async function launch(executable, name) {
   const profile = path.resolve(__dirname, '..', '.vscode-test');
   try {
     await suites[name](data);
-    const extensions = !!required[name] || process.env.DRLOVE_TEST_EXTENSIONS === '1';
+    const extensions = !!required[name] || process.env.MS_TEST_EXTENSIONS === '1';
     // The language pack lives in its own folder so that the other suites keep an English UI.
-    const extensionsDirectory = path.join(profile, name === 'l10n' ? 'extensions-l10n' : 'extensions');
+    const extensionsDirectory = path.join(profile, name === 'i18n' ? 'extensions-i18n' : 'extensions');
     if (required[name]) installExtensions(executable, extensionsDirectory, required[name]);
-    // DRLOVE_TEST_PROFILE gives concurrent runs of the same suite their own VS Code profile.
-    const user = path.join(profile, `user-${name}${process.env.DRLOVE_TEST_PROFILE ? `-${process.env.DRLOVE_TEST_PROFILE}` : ''}`);
+    // MS_TEST_PROFILE gives concurrent runs of the same suite their own VS Code profile.
+    const user = path.join(profile, `user-${name}${process.env.MS_TEST_PROFILE ? `-${process.env.MS_TEST_PROFILE}` : ''}`);
     // A quiet, deterministic profile: the built-in AI/agent features of recent builds slow down the first start.
     const settings = path.join(user, 'User', 'settings.json');
     if (!fs.existsSync(settings)) {
@@ -192,7 +216,7 @@ async function launch(executable, name) {
       }, null, 2));
     }
     const args = [
-      ...extensions ? [] : ['--disable-extensions'], ...name === 'l10n' ? ['--locale=fr'] : [],
+      ...extensions ? [] : ['--disable-extensions'], ...name === 'i18n' ? ['--locale=fr'] : [],
       '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes',
       '--disable-updates', '--disable-telemetry', '--disable-gpu',
       `--user-data-dir=${user}`,
@@ -202,12 +226,12 @@ async function launch(executable, name) {
     // VS Code applies --locale through <user data>/languagepacks.json, which only its shared process writes, at startup:
     // a new profile (a fresh CI runner) starts once without a workspace to create it.
     const languagePacks = path.join(user, 'languagepacks.json');
-    if (name === 'l10n' && !languagePackReady(languagePacks, 'fr'))
-      execFileSync(executable, [...args, `--extensionTestsPath=${path.join(__dirname, 'l10n.warmup.js')}`],
-        { stdio: 'inherit', timeout: 600000, env: { ...process.env, DRLOVE_LANGUAGE_PACKS: languagePacks } });
+    if (name === 'i18n' && !languagePackReady(languagePacks, 'fr'))
+      execFileSync(executable, [...args, `--extensionTestsPath=${path.join(__dirname, 'i18n.warmup.js')}`],
+        { stdio: 'inherit', timeout: 600000, env: { ...process.env, MS_LANGUAGE_PACKS: languagePacks } });
     execFileSync(executable, [root, ...args, `--extensionTestsPath=${path.join(__dirname, tests[name])}`], {
-      stdio: 'inherit', timeout: Number(process.env.DRLOVE_TEST_TIMEOUT) || 3600000, env: {
-        ...process.env, DRLOVE_TEST_ROOT: root, ...name === 'legacy' ? { NUGET_PACKAGES: path.join(root, '.vs', 'nuget-packages') } : {}
+      stdio: 'inherit', timeout: Number(process.env.MS_TEST_TIMEOUT) || 3600000, env: {
+        ...process.env, MS_TEST_ROOT: root, ...name === 'legacy' ? { NUGET_PACKAGES: path.join(root, '.vs', 'nuget-packages') } : {}
       }
     });
   } finally {

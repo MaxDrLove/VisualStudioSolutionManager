@@ -46,7 +46,7 @@ const taskEnd = () => new Promise((resolve, reject) => {
 });
 
 exports.run = async () => {
-  const { folderProjects: view } = await vscode.extensions.getExtension('drlove.drlove-solution-manager').activate();
+  const { folderProjects: view } = await vscode.extensions.getExtension('drlove.ms-solution-manager').activate();
   const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
   const file = (...parts) => path.join(root, ...parts);
   const child = async (label, parent) => {
@@ -65,7 +65,7 @@ exports.run = async () => {
   assert.equal(native.description, 'CMake · Debug');
   const unconfigured = await view.getChildren(native);
   assert.equal(unconfigured[0].contextValue, 'folderInfo');
-  assert.equal(unconfigured[0].command.command, 'drlove.folderConfigure');
+  assert.equal(unconfigured[0].command.command, 'ms.folderConfigure');
   const legacy = await child('Legacy');
   assert.equal(legacy.contextValue, 'folderProject make');
   assert.deepEqual((await view.getChildren(legacy)).map(node => node.label), process.platform === 'win32'
@@ -74,7 +74,7 @@ exports.run = async () => {
 
   const tools = await discoverTools();
   // The tools report lists the native build tools: version, path and origin, or how to install them.
-  await succeeds('drlove.showTools');
+  await succeeds('ms.showTools');
   const report = vscode.window.activeTextEditor.document.getText();
   assert.match(report, /^## Native build tools$/m);
   for (const [tool, name] of [['cmake', 'CMake'], ['ninja', 'Ninja'], ['meson', 'Meson']]) {
@@ -91,62 +91,62 @@ exports.run = async () => {
   }
 
   // ===== CMake: configure, targets, compile error, Release, run, CTest, clean =====
-  await succeeds('drlove.folderConfigure', native);
+  await succeeds('ms.folderConfigure', native);
   native = await child('Native');
   assert.equal(native.contextValue, 'folderProject cmake configurable configured');
   let hello = await child('hello', native);
   assert.equal(hello.contextValue, process.platform === 'win32' ? 'folderTarget executable runnable' : hello.contextValue);
   assert.equal((await child('core', native)).description, 'Static Library');
   await child('main.c', hello);
-  await succeeds('drlove.folderOpenBuildFile', hello);
+  await succeeds('ms.folderOpenBuildFile', hello);
   assert.equal(vscode.window.activeTextEditor.document.uri.fsPath, file('Native', 'CMakeLists.txt'));
   await vscode.commands.executeCommand('workbench.action.closeAllEditors');
 
   const main = file('Native', 'main.c');
   const valid = fs.readFileSync(main, 'utf8');
   fs.writeFileSync(main, '#include <stdio.h>\nint core_value(void);\nint main(void) { return missing; }\n');
-  const failure = await run('drlove.folderBuild', native);
+  const failure = await run('ms.folderBuild', native);
   assert.equal(failure.length, 1);
   assert.match(failure[0], /failed/);
   assert.ok(problems(main).some(d => d.range.start.line === 2 && (d.code === 'C2065' || /missing/.test(d.message))), JSON.stringify(problems(main)));
   fs.writeFileSync(main, valid);
 
   answer = 'Release';
-  await succeeds('drlove.folderSelectConfiguration', native);
+  await succeeds('ms.folderSelectConfiguration', native);
   native = await child('Native');
   assert.equal(native.description, 'CMake · Release');
   hello = await child('hello', native);
   const ended = taskEnd();
-  await succeeds('drlove.folderRun', hello);
+  await succeeds('ms.folderRun', hello);
   assert.equal(await ended, 0);
   assert.equal(problems(main).length, 0);
   const program = (await view.targets(native.project)).targets.find(target => target.name === 'hello').artifacts[0];
   assert.ok(fs.existsSync(program), program);
   if (process.platform === 'win32') assert.match(program, /[\\/]Release[\\/]hello\.exe$/i);
-  await succeeds('drlove.folderTest', native);
-  await succeeds('drlove.folderClean', native);
+  await succeeds('ms.folderTest', native);
+  await succeeds('ms.folderClean', native);
   assert.ok(!fs.existsSync(program), `${program} not deleted by Clean`);
   console.log('MS folders: CMake configure, File API targets, compile error in Problems, Release build, run, CTest and clean verified.');
 
   // ===== NMake (Windows): build in the MSVC environment, compile error, Cancel Build, clean =====
   if (process.platform === 'win32') {
     const tool = file('Legacy', 'tool.exe');
-    await succeeds('drlove.folderBuild', legacy);
+    await succeeds('ms.folderBuild', legacy);
     assert.ok(fs.existsSync(tool));
     const source = file('Legacy', 'tool.c');
     const original = fs.readFileSync(source, 'utf8');
     fs.writeFileSync(source, 'int main(void) { return missing; }\n');
-    assert.equal((await run('drlove.folderBuild', legacy)).length, 1);
+    assert.equal((await run('ms.folderBuild', legacy)).length, 1);
     assert.ok(problems(source).some(d => d.code === 'C2065' && d.range.start.line === 0), JSON.stringify(problems(source)));
     fs.writeFileSync(source, original);
 
     const started = Date.now();
-    const slow = run('drlove.folderBuildTarget', await child('slow', legacy));
+    const slow = run('ms.folderBuildTarget', await child('slow', legacy));
     await sleep(3000);
-    await vscode.commands.executeCommand('drlove.cancelBuild');
+    await vscode.commands.executeCommand('ms.cancelBuild');
     assert.deepEqual(await slow, []);
     assert.ok(Date.now() - started < 60000, 'Cancel Build did not stop nmake');
-    await succeeds('drlove.folderClean', legacy);
+    await succeeds('ms.folderClean', legacy);
     assert.ok(!fs.existsSync(tool));
     console.log('MS folders: NMake build with MSVC, compile error in Problems, Cancel Build and clean verified.');
   }
@@ -165,9 +165,9 @@ exports.run = async () => {
   assert.ok(found, 'meson.build not detected');
   const extra = await child('Extra');
   if (!tools.meson) {
-    const missing = await run('drlove.folderBuild', extra);
+    const missing = await run('ms.folderBuild', extra);
     assert.equal(missing.length, 1);
-    assert.match(missing[0], /Meson was not found.*drlove\.mesonPath/);
+    assert.match(missing[0], /Meson was not found.*ms\.mesonPath/);
   }
   console.log('MS folders: build file created without reloading and missing tool message verified.');
 };

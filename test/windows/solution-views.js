@@ -1,12 +1,12 @@
 // Solution Explorer views: New Solution Explorer View on a project, a solution folder, a project folder and the
 // solution opens up to three secondary trees (titled with the node, own Show All Files, Scope to This inside them,
-// saved for the workspace); keyboard shortcuts act on the view's selection (drlove.inView); Close frees the slot.
+// saved for the workspace); keyboard shortcuts act on the view's selection (ms.inView); Close frees the slot.
 const { dialogs, folder, same } = require('./solution-dialogs.cjs');
 
 module.exports = async helpers => {
   const { assert, vscode, explorer, file, solution, project, children, labelText, until } = helpers;
   const d = dialogs(helpers);
-  const saved = () => explorer.state.get('drlove.views', {});
+  const saved = () => explorer.state.get('ms.views', {});
   const rootOf = async view => (await view.getChildren())[0];
   const names = async (view, node) => (await view.getChildren(node ?? await rootOf(view))).map(labelText);
   try {
@@ -19,7 +19,7 @@ module.exports = async helpers => {
     assert.equal(first.tree.title, 'App');
     assert.equal(first.tree.description, 'Demo.slnx');
     assert.ok(!(await names(first)).includes('Ignored.cs'));
-    await vscode.commands.executeCommand('drlove.showAllFilesView1');
+    await vscode.commands.executeCommand('ms.showAllFilesView1');
     assert.ok(first.showAll);
     assert.ok((await names(first)).includes('Ignored.cs'), 'Show All Files in view 1');
     assert.ok(!explorer.showAll && !(await children(await project('App'))).map(labelText).includes('Ignored.cs'), 'main tree unchanged');
@@ -70,17 +70,17 @@ module.exports = async helpers => {
       return false;
     }, 'App selected in view 2');
     await vscode.env.clipboard.writeText('');
-    await vscode.commands.executeCommand('drlove.inView', { view: 2, command: 'copyPath' });
+    await vscode.commands.executeCommand('ms.inView', { view: 2, command: 'copyPath' });
     d.settle('copyPath in view 2');
     assert.ok(same(await vscode.env.clipboard.readText(), file('App', 'App.csproj')), 'copied from the view selection');
     assert.deepEqual(explorer.selection.map(n => n.id), explorer.view.selection.map(n => n.id), 'the main tree selection is used again afterwards');
 
     // The views follow changes of the solution (shared model).
-    await vscode.commands.executeCommand('drlove.hideAllFilesView1');
+    await vscode.commands.executeCommand('ms.hideAllFilesView1');
     assert.ok(!first.showAll && !(await names(first)).includes('Ignored.cs'));
 
     // ===== Close =====
-    for (const slot of [1, 2, 3]) await vscode.commands.executeCommand(`drlove.closeView${slot}`);
+    for (const slot of [1, 2, 3]) await vscode.commands.executeCommand(`ms.closeView${slot}`);
     assert.deepEqual(saved(), {});
     assert.deepEqual(await first.getChildren(), []);
     assert.equal(first.tree.title, 'Solution Explorer');
@@ -92,6 +92,6 @@ module.exports = async helpers => {
     assert.ok((await names(again)).includes('Sources'));
   } finally {
     d.restore();
-    for (const slot of [1, 2, 3]) await vscode.commands.executeCommand(`drlove.closeView${slot}`);
+    for (const slot of [1, 2, 3]) await vscode.commands.executeCommand(`ms.closeView${slot}`);
   }
 };

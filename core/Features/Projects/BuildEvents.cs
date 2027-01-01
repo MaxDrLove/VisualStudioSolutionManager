@@ -71,7 +71,7 @@ static class BuildEvents
         string? error = null;
         try
         {
-            var inspection = await Inspection.Run(solution, entry, cpp ? [.. Macros, .. CppMacros] : Macros, ["_DrLoveNoItem"],
+            var inspection = await Inspection.Run(solution, entry, cpp ? [.. Macros, .. CppMacros] : Macros, ["_MsNoItem"],
                 wellKnown: false, configuration: scope);
             macros = (cpp ? Macros.Concat(CppMacros) : Macros).Select(name => new Macro(name, inspection.Property(name))).ToList();
         }

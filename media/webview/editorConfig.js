@@ -106,10 +106,10 @@
         if (row.hasSeverity) await ui.run('option', { key: row.key, value, severity: value === null ? null : row.severity });
         else await ui.run('set', { key: row.key, value });
       };
-      rows.push(h('tr', {
+      rows.push(h('tr', ui.clickable({
         class: ['option-row', row.value !== null && 'modified'], id: `option-${row.key}`,
         onclick: () => help.show(row.label, `${row.key}\n${ui.format(s.defaultValue, row.defaultSeverity ? `${row.defaultValue}:${row.defaultSeverity}` : row.defaultValue)}`)
-      },
+      }),
       h('td', { class: 'wrap', title: row.key, text: row.label }),
       h('td', {}, ui.select(values, row.value, setValue, { id: `value-${row.key}`, label: `${s.value} ${row.label}` })),
       h('td', {}, row.hasSeverity ? ui.select(severityOptions, row.severity, severity =>
@@ -140,7 +140,7 @@
     const title = kind === 'rule' ? s.addRule : kind === 'symbols' ? s.addSymbols : s.addStyle;
     const values = await ui.prompt({
       title: title.replace(/\.\.\.$/, ''), id: 'naming', fields,
-      validate: v => !/^[\w.\-]+$/.test(v.name.trim()) ? s.nameRequired : names.has(v.name.trim()) ? s.nameExists : ''
+      validate: v => !/^[\w.-]+$/.test(v.name.trim()) ? s.nameRequired : names.has(v.name.trim()) ? s.nameExists : ''
     });
     if (values) await ui.run('namingAdd', { kind, ...values, name: values.name.trim() });
   }
@@ -220,10 +220,10 @@
         h('table', { class: 'table rules', id: 'rules' },
           h('thead', {}, h('tr', {}, h('th', { text: s.id }), h('th', { text: s.ruleTitle }), h('th', { text: s.category }),
             h('th', { text: s.defaultSeverity }), h('th', { text: s.severity }))),
-          h('tbody', {}, shown.map(rule => h('tr', {
+          h('tbody', {}, shown.map(rule => h('tr', ui.clickable({
             id: `rule-${rule.id}`, class: rule.configured !== null && 'modified',
             onclick: () => help.show(`${rule.id}${rule.title ? `: ${rule.title}` : ''}`, [rule.assembly, rule.description].filter(Boolean).join('\n'))
-          },
+          }),
           h('td', { class: 'rule-id', text: rule.id }), h('td', { class: 'wrap', text: rule.title }), h('td', { text: rule.category }),
           h('td', { text: rule.defaultSeverity }),
           h('td', {}, ui.select(options, rule.configured, severity => ui.run('severity', { id: rule.id, severity }),
@@ -239,7 +239,7 @@
       ui.toolbar(ui.button(s.addKey, async () => {
         const values = await ui.prompt({
           title: s.addKey.replace(/\.\.\.$/, ''), id: 'key', fields: [{ name: 'key', label: s.key }, { name: 'value', label: s.value }],
-          validate: v => /^[\w.\-]+$/.test(v.key.trim()) ? '' : s.keyRequired
+          validate: v => /^[\w.-]+$/.test(v.key.trim()) ? '' : s.keyRequired
         });
         if (values) await ui.run('set', { key: values.key.trim(), value: values.value.trim() || null });
       }, { id: 'add-key' }), h('span', { class: 'hint', text: s.otherHint })),

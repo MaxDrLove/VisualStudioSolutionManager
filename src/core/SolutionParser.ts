@@ -100,6 +100,8 @@ export interface Evaluation {
   vcpkgDependencies: string[];
   /** Custom item types declared by the project (AvailableItemName), offered as extra Build Actions. */
   itemTypes?: string[];
+  /** MSBuild was not run: the helper's evaluation cache still held a valid result. */
+  cached?: boolean;
 }
 
 export interface ConfigurationTable {
@@ -136,9 +138,18 @@ export interface Edit {
 }
 
 const host = path.join(__dirname, 'host', 'SolutionManager.dll');
-// DRLOVE_L10N: translation bundle of the VS Code display language, used by the helper for its own messages.
+/** Assembly of the .NET helper (core/), which Diagnostic Tools leaves out of its process list. */
+export const helperAssembly = host;
+// Folder of the helper's persistent MSBuild evaluation cache (MS_CACHE, see core/EvaluationCache.cs); undefined keeps
+// evaluations in each session only. Applies to the helper processes started afterwards.
+let evaluationCache: string | undefined;
+export function setEvaluationCache(folder: string | undefined): void {
+  evaluationCache = folder;
+}
+// MS_I18N: translation bundle of the VS Code display language, used by the helper for its own messages.
 const environment = () => ({
-  ...process.env, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1', ...l10n.bundleFile ? { DRLOVE_L10N: l10n.bundleFile } : {}
+  ...process.env, DOTNET_NOLOGO: '1', DOTNET_CLI_TELEMETRY_OPTOUT: '1', ...l10n.bundleFile ? { MS_I18N: l10n.bundleFile } : {},
+  ...evaluationCache ? { MS_CACHE: evaluationCache } : {}
 });
 
 // Long-lived .NET helper process (core/) reused across requests. Protocol: one JSON request per stdin line,
@@ -254,12 +265,50 @@ export function projectChoices(solution: string, project: string, settings: Sett
   return invoke(solution, { action: 'choices', project }, settings);
 }
 
+/** Configuration choices of several projects in one request (evaluated in one MSBuild batch); null for a project that cannot be evaluated. */
+export function projectChoicesBatch(solution: string, projects: string[], settings: Settings): Promise<(Evaluation | null)[]> {
+  return invoke(solution, { action: 'choices', projects }, settings);
+}
+
 export function configurationTable(solution: string, settings?: Settings): Promise<ConfigurationTable> {
   return invoke(solution, { action: 'configurations' }, settings);
 }
 
 export function buildOrder(solution: string, settings?: Settings): Promise<{ name: string; path: string; dependencies: string[] }[]> {
   return invoke(solution, { action: 'buildOrder' }, settings);
+}
+
+/** Result of the fast up-to-date check of a build (see core/UpToDate.cs). */
+export interface UpToDateState {
+  path: string;
+  name: string;
+  /** outOfDate: changed; dependency: a referenced project builds; notChecked: left to MSBuild (C++, non-SDK...). */
+  status: 'upToDate' | 'outOfDate' | 'dependency' | 'notChecked';
+  reason: string | null;
+}
+
+export interface UpToDateResult {
+  /** The projects of the build and the projects they reference. */
+  projects: UpToDateState[];
+  /** The projects of the build: the project, the selection or the loaded projects of the solution built in its configuration. */
+  roots: string[];
+  /** The projects of the build that need MSBuild. */
+  build: string[];
+}
+
+/** Fast up-to-date check of a build of the solution (or of `selection`) or of one project (`projectOnly`: without its
+ *  references). `builtSince`: start of the last successful build of projects (ms since 1970); `failed`: projects whose last
+ *  build failed. */
+export function upToDateCheck(solution: string, project: string | undefined, settings: Settings,
+  data: { selection?: string[]; builtSince?: Record<string, number>; failed?: string[] }, projectOnly = false): Promise<UpToDateResult> {
+  return invoke(solution, {
+    action: 'upToDate', project, flag: projectOnly, data: { projects: data.selection, builtSince: data.builtSince ?? {}, failed: data.failed ?? [] }
+  }, settings);
+}
+
+/** Drops the cached evaluations of projects (Reload Solution): MSBuild evaluates them again. */
+export function forgetEvaluations(solution: string, projects: string[]): Promise<{ count: number }> {
+  return invoke(solution, { action: 'forgetEvaluations', projects });
 }
 
 export function editSolution<T = { success: true; path?: string }>(solution: string, edit: Edit, settings?: Settings): Promise<T> {
@@ -288,7 +337,29 @@ export function comLibraries(solution: string): Promise<{ guid: string; name: st
   return invoke(solution, { action: 'comLibraries' });
 }
 
-export type Target = 'Build' | 'Rebuild' | 'Clean' | 'Restore' | 'Publish' | 'Test' | 'Pack';
+// Compile: one C++ source file (data.file). Custom: "Run MSBuild Target..." (data.targets and data.properties).
+export type Target = 'Build' | 'Rebuild' | 'Clean' | 'Restore' | 'Publish' | 'Test' | 'Pack' | 'Compile' | 'Custom';
+
+/** Valid MSBuild target and property names. */
+export const msbuildName = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+
+/** Target names typed as a semicolon-separated list (Run MSBuild Target...): undefined when empty or a name is invalid. */
+export function parseTargets(text: string): string[] | undefined {
+  const targets = text.split(';').map(t => t.trim()).filter(Boolean);
+  return targets.length && targets.every(t => msbuildName.test(t)) ? targets : undefined;
+}
+
+/** Global properties typed as Name=Value pairs separated by semicolons (Run MSBuild Target...); throws on an invalid name. */
+export function parseProperties(text: string): Record<string, string> {
+  const properties: Record<string, string> = {};
+  for (const part of text.split(';').map(p => p.trim()).filter(Boolean)) {
+    const equals = part.indexOf('=');
+    const name = (equals < 0 ? part : part.slice(0, equals)).trim();
+    if (equals < 0 || !msbuildName.test(name)) throw new Error(l10n.t('Invalid property "{0}": use Name=Value pairs separated by semicolons.', part));
+    properties[name] = part.slice(equals + 1).trim();
+  }
+  return properties;
+}
 
 // Builds in a dedicated helper process that streams MSBuild output line by line. Aborting the signal writes
 // "cancel" to its stdin; resolves with the exit code (2 when cancelled before starting).

@@ -148,17 +148,22 @@
     const own = files.filter(file => same(filterOf(state, file), name));
     const open = !collapsed.has(name.toLowerCase());
     const hasChildren = children.length + own.length > 0;
+    const toggle = () => { open ? collapsed.add(name.toLowerCase()) : collapsed.delete(name.toLowerCase()); ui.draw(); };
     const row = h('div', {
       class: ['tree-row', 'filter-row', selection.filter === name && 'selected'], id: `filter-${name}`, tabIndex: 0, role: 'treeitem',
       'aria-expanded': hasChildren ? String(open) : undefined, title: filter && filter.extensions ? `${s.extensions}: ${filter.extensions}` : name,
-      onclick: () => selectFilter(name), onkeydown: key(() => selectFilter(name))
+      onclick: () => selectFilter(name),
+      onkeydown: event => {
+        // Right expands and Left collapses, as in the Visual Studio tree.
+        if (hasChildren && event.key === (open ? 'ArrowLeft' : 'ArrowRight')) { event.preventDefault(); toggle(); return; }
+        key(() => selectFilter(name))(event);
+      }
     }, h('span', { class: 'tree-indent', 'data-depth': String(depth) }),
     h('span', {
       class: 'twistie', text: hasChildren ? (open ? '▾' : '▸') : '',
       onclick: event => {
         event.stopPropagation();
-        open ? collapsed.add(name.toLowerCase()) : collapsed.delete(name.toLowerCase());
-        ui.draw();
+        toggle();
       }
     }), h('span', { class: 'pm-icon', 'aria-hidden': 'true', text: '▣' }), h('span', { text: leaf(name) }),
     filter && filter.extensions ? h('span', { class: 'hint small', text: filter.extensions }) : null);

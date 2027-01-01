@@ -108,11 +108,11 @@ export async function openPropertyPages(explorer: SolutionExplorer, solution: st
       },
       configurationManager: async () => {
         explorer.current = solution;
-        await vscode.commands.executeCommand('drlove.configurationManager');
+        await vscode.commands.executeCommand('ms.configurationManager');
       },
       tool: async ({ command }: { command: string }) => {
         if (!projectTools.some(tool => tool.command === command)) throw new Error(`Unknown tool: ${command}`);
-        await vscode.commands.executeCommand(`drlove.${command}`, { solution, project });
+        await vscode.commands.executeCommand(`ms.${command}`, { solution, project });
       },
       close: () => CLOSE
     },

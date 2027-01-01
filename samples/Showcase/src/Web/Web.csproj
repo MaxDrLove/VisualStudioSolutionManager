@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- No reference to Core: Showcase.sln builds Core first through a solution build dependency (ProjectDependencies). -->
+  <PropertyGroup>
+    <TargetFramework>$(ShowcaseFramework)</TargetFramework>
+    <RootNamespace>Contoso.Showcase.Web</RootNamespace>
+  </PropertyGroup>
+</Project>

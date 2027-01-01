@@ -1,0 +1,17 @@
+<Project>
+  <!-- Imported by every project below this folder (the nearest Directory.Build.props), C++ projects included. -->
+  <PropertyGroup>
+    <!-- .NET of the projects: New Sample Solution sets the newest .NET of the installed SDK. -->
+    <ShowcaseFramework>net10.0</ShowcaseFramework>
+    <Company>Contoso</Company>
+    <Product>Showcase</Product>
+    <Version>1.2.3</Version>
+  </PropertyGroup>
+
+  <!-- C# only: Visual Basic and F# have their own language settings. -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+</Project>

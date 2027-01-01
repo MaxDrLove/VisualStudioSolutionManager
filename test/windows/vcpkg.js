@@ -96,7 +96,8 @@ module.exports = async ({ assert, explorer, file, read, project, open, click, ch
     console.log('windows: vcpkg (add fmt, remove, Use vcpkg manifest) verified');
   } finally {
     if (added) await applyEdit(explorer, solution, { action: 'removeProject', project: native });
-    fs.rmSync(path.dirname(native), { recursive: true, force: true });
+    // A C++ evaluation started in the background (in the project folder) may still be running.
+    fs.rmSync(path.dirname(native), { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
     explorer.refresh();
   }
 };

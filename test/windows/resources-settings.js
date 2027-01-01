@@ -26,7 +26,7 @@ module.exports = async ({ assert, vscode, explorer, file, read, designer, click,
   };
   try {
     explorer.refresh();
-    const editor = await designer(settings, 'drlove.settingsEditor');
+    const editor = await designer(settings, 'ms.settingsEditor');
     const document = vscode.workspace.textDocuments.find(d => d.uri.fsPath.toLowerCase() === settings.toLowerCase());
     assert.equal(editor.state.access, 'none');
     assert.ok(editor.state.generation, 'C# project: code generation available');
@@ -93,7 +93,7 @@ module.exports = async ({ assert, vscode, explorer, file, read, designer, click,
     try {
       execFileSync('dotnet', ['build', csproj, '-nologo', '-v:q', '-c', 'Debug'], { cwd: path.dirname(csproj), stdio: 'pipe', timeout: 600000 });
     } catch (error) {
-      throw new Error(`Lib build failed: ${error.stdout}`);
+      throw new Error(`Lib build failed: ${error.stdout}`, { cause: error });
     }
     const output = fs.readdirSync(file('Lib', 'bin', 'Debug')).map(tfm => file('Lib', 'bin', 'Debug', tfm, 'Lib.dll')).find(f => fs.existsSync(f));
     assert.equal(execFileSync('dotnet', [output], { encoding: 'utf8' }).trim(), 'Hello settings|5|Server=.;Database=Demo|True');

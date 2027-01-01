@@ -38,7 +38,7 @@ module.exports = async ({ assert, vscode, explorer, Window, file, errors, until,
   ].join('\r\n'));
   fs.writeFileSync(globalConfig, 'is_global = true\r\ndotnet_diagnostic.CA1822.severity = warning\r\n');
   try {
-    let window = await designer(config, 'drlove.editorConfig');
+    let window = await designer(config, 'ms.editorConfig');
     assert.equal(window.state.root, true);
     assert.deepEqual(window.state.sections.map(s => s.name), ['*', '*.cs']);
     assert.equal(window.state.selected, 1, '[*] selected first (applies to C# files)');
@@ -150,8 +150,8 @@ module.exports = async ({ assert, vscode, explorer, Window, file, errors, until,
     await until(() => vscode.window.activeTextEditor && same(vscode.window.activeTextEditor.document.uri.fsPath, config), 'opened in the text editor');
 
     // ===== Global analyzer config (Open With EditorConfig designer command) =====
-    await vscode.commands.executeCommand('drlove.openEditorConfigDesigner', { solution, file: globalConfig });
-    const globalKey = `editor:drlove.editorConfig:${globalConfig.toLowerCase()}`;
+    await vscode.commands.executeCommand('ms.openEditorConfigDesigner', { solution, file: globalConfig });
+    const globalKey = `editor:ms.editorConfig:${globalConfig.toLowerCase()}`;
     await until(() => (window = Window.all.get(globalKey)), 'designer of the global config');
     await window.idle();
     check('open global config');
@@ -170,9 +170,9 @@ module.exports = async ({ assert, vscode, explorer, Window, file, errors, until,
     fs.mkdirSync(newFolder, { recursive: true });
     fs.mkdirSync(emptyFolder, { recursive: true });
     const created = path.join(newFolder, '.editorconfig');
-    await vscode.commands.executeCommand('drlove.newEditorConfig', { solution, project: libFile, file: newFolder });
+    await vscode.commands.executeCommand('ms.newEditorConfig', { solution, project: libFile, file: newFolder });
     check('new EditorConfig');
-    await until(() => (window = Window.all.get(`editor:drlove.editorConfig:${created.toLowerCase()}`)), 'designer of the new file');
+    await until(() => (window = Window.all.get(`editor:ms.editorConfig:${created.toLowerCase()}`)), 'designer of the new file');
     await window.idle();
     const template = fs.readFileSync(created, 'utf8');
     assert.match(template, /^# Remove the line below[^\r\n]*\r?\nroot = true\r?\n/);
@@ -180,10 +180,10 @@ module.exports = async ({ assert, vscode, explorer, Window, file, errors, until,
       assert.ok(template.split(/\r?\n/).includes(line), `${line} in the .NET template`);
     assert.equal(window.state.sectionName, '*.cs');
     assert.ok(window.state.codeStyle.length > 50 && window.state.naming.rules.length >= 3);
-    await vscode.commands.executeCommand('drlove.newEditorConfig', { solution, project: libFile, file: newFolder });
+    await vscode.commands.executeCommand('ms.newEditorConfig', { solution, project: libFile, file: newFolder });
     assert.ok(errors.splice(0).some(e => e.includes('already exists')), 'existing file not replaced');
     assert.equal(fs.readFileSync(created, 'utf8'), template);
-    await vscode.commands.executeCommand('drlove.newEmptyEditorConfig', { solution, project: libFile, file: emptyFolder });
+    await vscode.commands.executeCommand('ms.newEmptyEditorConfig', { solution, project: libFile, file: emptyFolder });
     check('new empty EditorConfig');
     assert.match(fs.readFileSync(path.join(emptyFolder, '.editorconfig'), 'utf8'), /^# Remove the line below[^\r\n]*\r?\nroot = true\r?\n\r?\n\[\*\]\r?\n$/);
   } finally {

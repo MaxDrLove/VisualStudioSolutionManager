@@ -85,10 +85,10 @@
     const search = state.search;
     return h('div', { class: 'log-results', id: 'results' },
       h('div', { class: 'hint', id: 'result-count', text: search.total > search.results.length ? ui.format(s.searchLimited, ui.number(search.total), ui.number(search.results.length)) : ui.format(s.searchCount, ui.number(search.total)) }),
-      search.results.length ? search.results.map((result, index) => h('div', {
+      search.results.length ? search.results.map((result, index) => h('div', ui.clickable({
         id: `result-${index}`, class: ['log-row', 'result', result.failed && 'failed', result.id === state.selected && 'selected'],
         onclick: async () => { await select(result.id, true); view = 'tree'; ui.draw(); }
-      },
+      }, result.id === state.selected),
       h('span', { class: ['kind-icon', result.kind], text: icons[result.kind] || '·' }),
       h('span', { class: 'log-text', text: result.text }),
       h('span', { class: 'hint log-detail', text: result.context })))

@@ -1,6 +1,6 @@
 // Analyzers manager: rule catalog read through Roslyn from the SDK analyzers, a severity written to Lib\.globalconfig
 // changes the build result of Lib (CA1822 as error fails the build, back to not set passes), project switches per
-// configuration, and an explicit Analyzer item added (drlove.addAnalyzer) then removed from the window.
+// configuration, and an explicit Analyzer item added (ms.addAnalyzer) then removed from the window.
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
@@ -86,7 +86,7 @@ module.exports = async ({ assert, vscode, explorer, file, read, project, open, c
     fs.mkdirSync(tools, { recursive: true });
     const copy = path.join(tools, path.basename(source));
     fs.copyFileSync(source, copy);
-    await vscode.commands.executeCommand('drlove.addAnalyzer', { solution, project: libFile, file: copy });
+    await vscode.commands.executeCommand('ms.addAnalyzer', { solution, project: libFile, file: copy });
     assert.match(read('Lib', 'Lib.csproj'), /<Analyzer Include="[^"]*analysis-tools[\\/]Microsoft\.AspNetCore\.Components\.Analyzers\.dll"\s*\/>/);
     await click(window, 'tab-assemblies');
     await click(window, 'refresh');

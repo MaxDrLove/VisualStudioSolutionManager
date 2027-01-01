@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process';
+import { ChildProcess, execFile, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { l10n } from './l10n';
 
@@ -44,6 +44,16 @@ export interface StreamOptions {
   onLine: (line: string) => void;
 }
 
+// Stops a process and every process it started. Outside Windows, the process must have been spawned with
+// `detached: true` so that it leads its own process group.
+export function stopProcessTree(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }).on('error', () => child.kill());
+  else {
+    try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill(); }
+  }
+}
+
 // Runs a tool and reports its output line by line (builds). Aborting the signal kills the whole process tree
 // (CMake, MSBuild, make and the compilers they started). Resolves with the exit code (-1 when killed); rejects when
 // the tool cannot be started (error.code ENOENT when it does not exist).
@@ -56,11 +66,7 @@ export function stream(file: string, args: string[], options: StreamOptions): Pr
     let killed = false;
     const kill = () => {
       killed = true;
-      if (child.pid === undefined) return;
-      if (windows) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }).on('error', () => child.kill());
-      else {
-        try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill(); }
-      }
+      stopProcessTree(child);
     };
     options.signal?.addEventListener('abort', kill, { once: true });
     for (const input of [child.stdout, child.stderr]) createInterface({ input, crlfDelay: Infinity }).on('line', options.onLine);

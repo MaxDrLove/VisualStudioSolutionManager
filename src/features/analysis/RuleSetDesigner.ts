@@ -16,7 +16,7 @@ import { Target } from '../registry';
 import { l10n } from '../../core/l10n';
 import { cachedCatalog, FolderProject, inside, projectsFor, readCatalog, severityLabels } from './catalog';
 
-export const ruleSetViewType = 'drlove.ruleSet';
+export const ruleSetViewType = 'ms.ruleSet';
 
 interface RuleSetUse { project: string; name: string; condition: string | null; value: string; matches: boolean; conditional: boolean }
 interface RuleSetProject { project: string; name: string; language: string; evaluated: string; matches: boolean; uses: RuleSetUse[] }
@@ -177,7 +177,7 @@ export function ruleSetDesigner(explorer: SolutionExplorer, document: vscode.Tex
         await edit(setRuleSetAttribute(text(), name, value ?? ''));
       },
       action: async ({ analyzerId, ruleNamespace, id, action }: { analyzerId: string; ruleNamespace: string; id: string; action: string | null }) => {
-        if (!/^[\w.\-]+$/.test(id ?? '')) throw new Error(l10n.t('Invalid diagnostic ID: {0}', id));
+        if (!/^[\w.-]+$/.test(id ?? '')) throw new Error(l10n.t('Invalid diagnostic ID: {0}', id));
         if (action !== null && !actionPattern.test(action)) throw new Error(l10n.t('Unknown action: {0}', action));
         await edit(setRuleAction(text(), analyzerId, ruleNamespace || analyzerId, id, action));
       },

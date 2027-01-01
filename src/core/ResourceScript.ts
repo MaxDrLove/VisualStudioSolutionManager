@@ -478,8 +478,6 @@ function parseStrings(parser: Parser, resource: RcResource): void {
   resource.close = end?.start;
 }
 
-const controlsWithText = new Set(['LTEXT', 'RTEXT', 'CTEXT', 'PUSHBUTTON', 'DEFPUSHBUTTON', 'GROUPBOX', 'CHECKBOX', 'AUTOCHECKBOX',
-  'STATE3', 'AUTO3STATE', 'RADIOBUTTON', 'AUTORADIOBUTTON', 'PUSHBOX', 'ICON', 'SPLITBUTTON', 'DEFSPLITBUTTON', 'COMMANDLINK', 'DEFCOMMANDLINK']);
 const controlsWithoutText = new Set(['EDITTEXT', 'COMBOBOX', 'LISTBOX', 'SCROLLBAR', 'BEDIT', 'HEDIT', 'IEDIT']);
 const dialogStatements = new Set(['STYLE', 'EXSTYLE', 'CAPTION', 'FONT', 'MENU', 'CLASS', 'LANGUAGE', 'CHARACTERISTICS', 'VERSION']);
 
@@ -518,6 +516,7 @@ function parseDialog(parser: Parser, resource: RcResource, ex: boolean): void {
     } else if (controlsWithoutText.has(type)) {
       control = { type, id: parser.source(args[0] ?? []), x: at(1), y: at(2), cx: at(3), cy: at(4), style: parser.source(args[5] ?? []), line: keyword.line };
     } else {
+      // Controls with text: LTEXT, RTEXT, CTEXT, PUSHBUTTON, GROUPBOX, CHECKBOX, RADIOBUTTON, ICON, COMMANDLINK...
       control = {
         type, text: stringOf(parser, args[0] ?? []), id: parser.source(args[1] ?? []), x: at(2), y: at(3), cx: at(4), cy: at(5),
         style: parser.source(args[6] ?? []), line: keyword.line

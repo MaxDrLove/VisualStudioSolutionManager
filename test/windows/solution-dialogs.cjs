@@ -85,15 +85,15 @@ exports.dialogs = ({ check, errors }) => {
       if (problems.length) throw new Error(`${what}: ${problems.join(' | ')}`);
       check(what);
     },
-    /** Runs drlove.<command> with its arguments, then settles the dialogs; returns the command result. */
+    /** Runs ms.<command> with its arguments, then settles the dialogs; returns the command result. */
     async run(command, ...args) {
-      const result = await vscode.commands.executeCommand(`drlove.${command}`, ...args);
+      const result = await vscode.commands.executeCommand(`ms.${command}`, ...args);
       dialogs.settle(command);
       return result;
     },
     /** Runs a command that must fail with an error message matching `expected`. */
     async fails(expected, command, ...args) {
-      await vscode.commands.executeCommand(`drlove.${command}`, ...args);
+      await vscode.commands.executeCommand(`ms.${command}`, ...args);
       dialogs.settle(command, expected);
     },
     restore() {

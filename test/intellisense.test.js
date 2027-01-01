@@ -28,10 +28,10 @@ async function cppDiagnostics(file, expected, timeout = 300000) {
   }
   throw new Error(`${path.basename(file)}: expected ${expected.join(', ')}; C/C++ diagnostics: ${messages.join(' | ') || 'none'}`);
 }
-const unexpected = /cannot open source file|is undefined|drlove-standard/;
+const unexpected = /cannot open source file|is undefined|ms-standard/;
 
 exports.run = async () => {
-  const explorer = await vscode.extensions.getExtension('drlove.drlove-solution-manager').activate();
+  const explorer = await vscode.extensions.getExtension('drlove.ms-solution-manager').activate();
   const { intelliSense, folderProjects } = explorer;
   const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
   const file = (...parts) => path.join(root, ...parts);
@@ -53,8 +53,8 @@ exports.run = async () => {
   fs.mkdirSync(file('Native', 'include'), { recursive: true });
   fs.writeFileSync(file('Native', 'include', 'vc.h'), '#define VC_VALUE 2\n');
   const main = file('Native', 'main.cpp');
-  fs.writeFileSync(main, '#include "vc.h"\nstatic_assert(VC_FEATURE == 2, "drlove-msbuild-define");\nstatic_assert(VC_VALUE == 3, "drlove-msbuild-include");\n' +
-    '#if _MSVC_LANG < 202002L\n#error drlove-standard\n#endif\nint main() { return 0; }\n');
+  fs.writeFileSync(main, '#include "vc.h"\nstatic_assert(VC_FEATURE == 2, "ms-msbuild-define");\nstatic_assert(VC_VALUE == 3, "ms-msbuild-include");\n' +
+    '#if _MSVC_LANG < 202002L\n#error ms-standard\n#endif\nint main() { return 0; }\n');
   explorer.refresh();
 
   const [item] = await intelliSense.provideConfigurations([vscode.Uri.file(main)]);
@@ -71,7 +71,7 @@ exports.run = async () => {
   const [header] = await intelliSense.provideConfigurations([vscode.Uri.file(file('Native', 'include', 'vc.h'))]);
   assert.deepEqual(header.configuration, vc, 'a header of the project folder gets the project configuration');
   assert.ok(!await intelliSense.canProvideConfiguration(vscode.Uri.file(file('App', 'Program.cs'))));
-  let messages = await cppDiagnostics(main, ['drlove-msbuild-define', 'drlove-msbuild-include']);
+  let messages = await cppDiagnostics(main, ['ms-msbuild-define', 'ms-msbuild-include']);
   assert.ok(!messages.some(message => unexpected.test(message)), messages.join(' | '));
   console.log('MS IntelliSense: Visual C++ configuration (MSBuild evaluation) provided and used by the C/C++ extension.');
 
@@ -82,7 +82,7 @@ exports.run = async () => {
   }
   const node = (await folderProjects.getChildren()).find(child => child.label === 'Cm');
   assert.ok(node, 'CMake project not found');
-  await vscode.commands.executeCommand('drlove.folderConfigure', node);
+  await vscode.commands.executeCommand('ms.folderConfigure', node);
   assert.deepEqual(errors, []);
   const cmake = file('Cm', 'main.cpp');
   const [entry] = await intelliSense.provideConfigurations([vscode.Uri.file(cmake)]);
@@ -91,7 +91,7 @@ exports.run = async () => {
   assert.ok(entry.configuration.defines.includes('CM_FEATURE=1'));
   assert.equal(entry.configuration.standard, 'c++20');
   assert.ok(/cl\.exe$/i.test(entry.configuration.compilerPath), entry.configuration.compilerPath);
-  messages = await cppDiagnostics(cmake, ['drlove-cmake-define', 'drlove-cmake-include']);
+  messages = await cppDiagnostics(cmake, ['ms-cmake-define', 'ms-cmake-include']);
   assert.ok(!messages.some(message => unexpected.test(message)), messages.join(' | '));
   assert.deepEqual(errors, []);
   console.log('MS IntelliSense: CMake configuration (File API) provided and used by the C/C++ extension.');

@@ -346,11 +346,21 @@ export interface OpenApiSummary {
 
 const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 
+/** Members of an OpenAPI 2/3 JSON document read by its summary. */
+interface OpenApiJson {
+  openapi?: unknown;
+  swagger?: unknown;
+  info?: { title?: unknown; version?: unknown };
+  paths?: Record<string, Record<string, unknown>>;
+  components?: { schemas?: Record<string, unknown> };
+  definitions?: Record<string, unknown>;
+}
+
 /** Operations ("GET /pets") and schemas of an OpenAPI 2/3 document (JSON, or YAML through a line scan). */
 export function summarizeOpenApi(text: string): OpenApiSummary {
   const trimmed = text.replace(/^\uFEFF/, '').trimStart();
   if (trimmed.startsWith('{')) {
-    const json = parseJson(trimmed) as Record<string, any>;
+    const json = parseJson(trimmed) as OpenApiJson | null;
     if (!json || !(json.openapi || json.swagger)) throw new Error('The document is not an OpenAPI specification.');
     const operations: string[] = [];
     for (const [route, item] of Object.entries<Record<string, unknown>>(json.paths ?? {}))
@@ -545,7 +555,8 @@ export interface ConfiguredCertificate {
 
 /** Kestrel certificates of an appsettings file (Kestrel:Certificates:* and Kestrel:Endpoints:*:Certificate). */
 export function kestrelCertificates(json: unknown): ConfiguredCertificate[] {
-  const kestrel = (json as Record<string, any> | undefined)?.Kestrel;
+  type Section = Record<string, Record<string, unknown>>;
+  const kestrel = (json as { Kestrel?: { Certificates?: Section; Endpoints?: Section } } | null | undefined)?.Kestrel;
   if (!kestrel || typeof kestrel !== 'object') return [];
   const list: ConfiguredCertificate[] = [];
   const add = (key: string, value: Record<string, unknown> | undefined) => {

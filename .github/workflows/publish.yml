@@ -19,7 +19,7 @@ jobs:
     env:
       VSCE_PAT: ${{ secrets.VSCE_PAT }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
-      VSIX: drlove-solution-manager.vsix
+      VSIX: ms-solution-manager.vsix
       PRE_RELEASE: ${{ github.event.release.prerelease && '--pre-release' || '' }}
     steps:
       - uses: actions/checkout@v7

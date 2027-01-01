@@ -21,7 +21,7 @@ sealed class Inspection
         "DefiningProjectName", "DefiningProjectExtension"
     ];
     static readonly string[] Minimal = ["FullPath", "DefiningProjectFullPath", "Identity"];
-    const string Probe = "__drlove_definition__";
+    const string Probe = "__ms_definition__";
 
     public IEnumerable<RawItem> Of(string type) => Items.Where(item => item.Type.Equals(type, StringComparison.OrdinalIgnoreCase));
 

@@ -102,7 +102,7 @@ sealed class AnalyzerLoader : IAnalyzerAssemblyLoader
         return info.Exists ? (info.LastWriteTimeUtc, info.Length) : (DateTime.MinValue, -1);
     }
 
-    sealed class FolderContext(string directory) : AssemblyLoadContext("drlove-analyzers:" + directory, isCollectible: true)
+    sealed class FolderContext(string directory) : AssemblyLoadContext("ms-analyzers:" + directory, isCollectible: true)
     {
         readonly Dictionary<string, (Assembly Assembly, string File, (DateTime, long) Stamp)> loaded = new(StringComparer.OrdinalIgnoreCase);
 

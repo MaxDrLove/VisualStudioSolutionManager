@@ -109,7 +109,7 @@ function buildFixture(format) {
 
 // MSTest project Tests/Tests.csproj (packages of the local NuGet cache: Microsoft.NET.Test.Sdk 17.11.1, MSTest 3.6.2):
 // Probe.Tests.MathTests has a passing test, a failing one writing to the console, an ignored one, two data rows of the
-// same method and a test that sleeps for a minute when DRLOVE_SLOW=1 (cancellation). Returns the project and source paths.
+// same method and a test that sleeps for a minute when MS_SLOW=1 (cancellation). Returns the project and source paths.
 function writeTestProject({ write, file }, framework = 'net8.0') {
   write('Tests/Tests.csproj', `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -154,7 +154,7 @@ public class MathTests
     [TestMethod]
     public void Slow()
     {
-        if (Environment.GetEnvironmentVariable("DRLOVE_SLOW") == "1") Thread.Sleep(60000);
+        if (Environment.GetEnvironmentVariable("MS_SLOW") == "1") Thread.Sleep(60000);
     }
 }
 `);
@@ -387,4 +387,229 @@ EndGlobal
   return { root, file, write, cleanup, solution: file('Legacy.sln'), project: file('LegacyApp', 'LegacyApp.csproj'), packages: legacyPackages };
 }
 
-module.exports = { temporaryFolder, fixture, buildFixture, writeBuildProject, writeTestProject, legacyFixture };
+// Creates a temporary solution with legacy (non-SDK) C# projects written like Visual Studio 2019 templates, for the
+// conversion to SDK-style projects. Lib is the class library template; App (Exe) covers files the project does not
+// list (the SDK wildcards would add them), a linked file, generated code, a wildcard assembly version, HintPath, GAC
+// and project references, Service and Folder items, an x64 configuration, and a post-build event and an AfterBuild
+// target after the C# targets.
+function sdkConversionFixture({ root = temporaryFolder('MS.Solution sdk-') } = {}) {
+  const cleanup = () => fs.rmSync(root, { recursive: true, force: true });
+  const file = (...parts) => path.join(root, ...parts);
+  const write = (name, content) => {
+    fs.mkdirSync(path.dirname(file(name)), { recursive: true });
+    fs.writeFileSync(file(name), content);
+  };
+  const crlf = text => text.replace(/\r?\n/g, '\r\n');
+  const app = '{4F2A9C1E-7B3D-4E8A-9C61-2D5B8E0F1A37}';
+  const lib = '{9E3B7D21-5C4A-4B6F-8E12-7A0D3C9B5F64}';
+  const common = `<Import Project="$(MSBuildExtensionsPath)\\$(MSBuildToolsVersion)\\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\\$(MSBuildToolsVersion)\\Microsoft.Common.props')" />`;
+  write('Classic.sln', '\uFEFF' + crlf(`
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 16
+VisualStudioVersion = 16.0.31613.86
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "App", "App\\App.csproj", "${app}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lib", "Lib\\Lib.csproj", "${lib}"
+EndProject
+Global
+\tGlobalSection(SolutionConfigurationPlatforms) = preSolution
+\t\tDebug|Any CPU = Debug|Any CPU
+\t\tDebug|x64 = Debug|x64
+\t\tRelease|Any CPU = Release|Any CPU
+\tEndGlobalSection
+\tGlobalSection(ProjectConfigurationPlatforms) = postSolution
+\t\t${app}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+\t\t${app}.Debug|Any CPU.Build.0 = Debug|Any CPU
+\t\t${app}.Debug|x64.ActiveCfg = Debug|x64
+\t\t${app}.Debug|x64.Build.0 = Debug|x64
+\t\t${app}.Release|Any CPU.ActiveCfg = Release|Any CPU
+\t\t${app}.Release|Any CPU.Build.0 = Release|Any CPU
+\t\t${lib}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+\t\t${lib}.Debug|Any CPU.Build.0 = Debug|Any CPU
+\t\t${lib}.Debug|x64.ActiveCfg = Debug|Any CPU
+\t\t${lib}.Debug|x64.Build.0 = Debug|Any CPU
+\t\t${lib}.Release|Any CPU.ActiveCfg = Release|Any CPU
+\t\t${lib}.Release|Any CPU.Build.0 = Release|Any CPU
+\tEndGlobalSection
+EndGlobal
+`));
+  write('Lib/Lib.csproj', '\uFEFF' + crlf(`<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  ${common}
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>${lib}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>Lib</RootNamespace>
+    <AssemblyName>Lib</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\\Debug\\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\\Release\\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Class1.cs" />
+    <Compile Include="Properties\\AssemblyInfo.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\\Microsoft.CSharp.targets" />
+</Project>`));
+  write('Lib/Class1.cs', 'namespace Lib\r\n{\r\n    public class Class1\r\n    {\r\n    }\r\n}\r\n');
+  write('Lib/Properties/AssemblyInfo.cs', 'using System.Reflection;\r\n\r\n[assembly: AssemblyTitle("Lib")]\r\n[assembly: AssemblyVersion("1.0.0.0")]\r\n');
+  write('App/App.csproj', '\uFEFF' + crlf(`<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  ${common}
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>${app}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Contoso.App</RootNamespace>
+    <AssemblyName>ContosoApp</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <!-- The icon of the application. -->
+    <ApplicationIcon>App.ico</ApplicationIcon>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\\Debug\\</OutputPath>
+    <DefineConstants>DEBUG;TRACE;CLASSIC</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\\Release\\</OutputPath>
+    <DefineConstants>TRACE;CLASSIC</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <DebugSymbols>true</DebugSymbols>
+    <OutputPath>bin\\x64\\Debug\\</OutputPath>
+    <DefineConstants>DEBUG;TRACE;CLASSIC</DefineConstants>
+    <DebugType>full</DebugType>
+    <PlatformTarget>x64</PlatformTarget>
+    <ErrorReport>prompt</ErrorReport>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Contoso.Util">
+      <HintPath>..\\ThirdParty\\Contoso.Util.dll</HintPath>
+    </Reference>
+    <Reference Include="Contoso.Gac" />
+    <Reference Include="System" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\\Shared\\SharedInfo.cs">
+      <Link>Properties\\SharedInfo.cs</Link>
+    </Compile>
+    <Compile Include="Helpers\\Util.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="Properties\\AssemblyInfo.cs" />
+    <Compile Include="Strings.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Strings.resx</DependentUpon>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Strings.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Strings.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="App.config" />
+    <None Include="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <Content Include="App.ico" />
+    <Content Include="readme.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Empty\\" />
+    <Folder Include="Helpers\\" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\\Lib\\Lib.csproj">
+      <Project>${lib}</Project>
+      <Name>Lib</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Service Include="{508349B6-6B84-4DF5-91F0-309BEEBAD82D}" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\\Microsoft.CSharp.targets" />
+  <PropertyGroup>
+    <PostBuildEvent>echo built</PostBuildEvent>
+  </PropertyGroup>
+  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
+       Other similar extension points exist, see Microsoft.Common.targets.
+  <Target Name="BeforeBuild">
+  </Target>
+  -->
+  <Target Name="AfterBuild">
+    <Message Text="Contoso built" Importance="high" />
+  </Target>
+</Project>`));
+  write('App/Program.cs', 'namespace Contoso.App\r\n{\r\n    class Program\r\n    {\r\n        static void Main() { }\r\n    }\r\n}\r\n');
+  write('App/Helpers/Util.cs', 'namespace Contoso.App.Helpers\r\n{\r\n    static class Util\r\n    {\r\n#if RELEASE\r\n        public const bool Release = true;\r\n#endif\r\n    }\r\n}\r\n');
+  write('App/Properties/AssemblyInfo.cs', 'using System.Reflection;\r\n\r\n[assembly: AssemblyTitle("ContosoApp")]\r\n[assembly: AssemblyVersion("1.0.*")]\r\n');
+  write('App/Strings.resx', '<?xml version="1.0" encoding="utf-8"?>\r\n<root>\r\n  <data name="Hello" xml:space="preserve">\r\n    <value>Hello</value>\r\n  </data>\r\n</root>\r\n');
+  write('App/Strings.Designer.cs', 'namespace Contoso.App\r\n{\r\n    internal class Strings { }\r\n}\r\n');
+  write('App/App.config', '<?xml version="1.0" encoding="utf-8" ?>\r\n<configuration />\r\n');
+  write('App/appsettings.json', '{}\r\n');
+  write('App/App.ico', Buffer.from([0, 0, 1, 0]));
+  write('App/readme.txt', 'Contoso\r\n');
+  // Files the project does not list.
+  write('App/Old/Legacy.cs', 'class Legacy { }\r\n');
+  write('App/Scratch.cs', 'class Scratch { }\r\n');
+  write('App/docs/guide.md', '# Guide\r\n');
+  fs.mkdirSync(file('App', 'Empty'), { recursive: true });
+  write('Shared/SharedInfo.cs', '// Shared\r\n');
+  write('ThirdParty/Contoso.Util.dll', Buffer.alloc(0));
+  return { root, file, write, cleanup, solution: file('Classic.sln'), app: file('App', 'App.csproj'), lib: file('Lib', 'Lib.csproj') };
+}
+
+module.exports = { temporaryFolder, fixture, buildFixture, writeBuildProject, writeTestProject, legacyFixture, sdkConversionFixture, nupkg };

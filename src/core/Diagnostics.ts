@@ -178,7 +178,6 @@ export function compareVersions(a: string, b: string): number {
 }
 
 const band = (version: Version) => Math.floor(version.numbers[2] / 100);
-const patch = (version: Version) => version.numbers[2] % 100;
 
 export const rollForwardPolicies = ['patch', 'feature', 'minor', 'major', 'latestPatch', 'latestFeature', 'latestMinor', 'latestMajor', 'disable'];
 
@@ -458,19 +457,19 @@ export function compatibilityFindings(facts: CompatibilityFacts): Finding[] {
   if (environment.globalJson) {
     const status = globalJsonStatus(environment.globalJson, sdkVersions);
     if (status && !status.ok)
-      add({ severity: 'error', code: 'DLC0001', category: 'sdk', title: l10n.t('The .NET SDK required by global.json is not installed'), message: status.message,
+      add({ severity: 'error', code: 'MSC0001', category: 'sdk', title: l10n.t('The .NET SDK required by global.json is not installed'), message: status.message,
         explanation: l10n.t('dotnet selects the SDK from the version and rollForward policy of the nearest global.json. When no installed SDK matches, every .NET command and the project system fail. Install a matching SDK or change global.json.'),
         project: environment.globalJson.path, projectName: 'global.json', file: environment.globalJson.path, line: 1, column: 1 });
   }
   if (facts.rulesError)
-    add({ severity: 'warning', code: 'DLC0002', category: 'framework', title: l10n.t('Target framework compatibility cannot be checked'), message: facts.rulesError,
+    add({ severity: 'warning', code: 'MSC0002', category: 'framework', title: l10n.t('Target framework compatibility cannot be checked'), message: facts.rulesError,
       explanation: l10n.t('The compatibility of project references is computed with NuGet.Frameworks from the .NET SDK, like MSBuild does.'), project: facts.projects[0]?.path ?? '', projectName: '' });
   const newestSdk = environment.cliSdk ?? [...sdkVersions].sort(compareVersions).at(-1) ?? null;
 
   for (const project of facts.projects) {
     if (!project.loaded) continue;
     if (project.error) {
-      add({ severity: 'error', code: 'DLC0003', category: 'load', title: l10n.t('The project cannot be evaluated'), message: project.error,
+      add({ severity: 'error', code: 'MSC0003', category: 'load', title: l10n.t('The project cannot be evaluated'), message: project.error,
         explanation: l10n.t('Its compatibility cannot be checked until it loads. Open Project Load Diagnostics for details.'), project: project.path, projectName: project.name });
       continue;
     }
@@ -482,7 +481,7 @@ export function compatibilityFindings(facts: CompatibilityFacts): Finding[] {
         const parsed = parseFramework(framework);
         if (parsed.identifier === '.NETCoreApp' && parsed.version[0] > sdkMajor) {
           const fallback = `net${sdkMajor}.0`;
-          add({ severity: 'error', code: 'DLC0004', category: 'sdk', title: l10n.t('{0} targets {1}, newer than the .NET SDK in use', project.name, framework),
+          add({ severity: 'error', code: 'MSC0004', category: 'sdk', title: l10n.t('{0} targets {1}, newer than the .NET SDK in use', project.name, framework),
             message: l10n.t('The .NET SDK {0} does not support targeting {1} (NETSDK1045).', newestSdk, framework),
             explanation: l10n.t('A .NET SDK can only target its own .NET version and older ones. Install the .NET {0} SDK (and update global.json if it pins an older one) or retarget the project.', parsed.version.join('.')),
             project: project.path, projectName: project.name,
@@ -494,7 +493,7 @@ export function compatibilityFindings(facts: CompatibilityFacts): Finding[] {
     const frameworkVersion = properties.TargetFrameworkVersion ?? '';
     if (!project.sdkStyle && project.kind !== 'native' && /^\.NETFramework$/i.test(properties.TargetFrameworkIdentifier ?? '') && frameworkVersion &&
       !environment.frameworkPacks.some(pack => pack.toLowerCase() === frameworkVersion.toLowerCase())) {
-      add({ severity: 'error', code: 'DLC0005', category: 'targetingPack', title: l10n.t('The .NET Framework {0} targeting pack is not installed', frameworkVersion),
+      add({ severity: 'error', code: 'MSC0005', category: 'targetingPack', title: l10n.t('The .NET Framework {0} targeting pack is not installed', frameworkVersion),
         message: l10n.t('{0} targets .NET Framework {1} but its reference assemblies are not installed (MSB3644). Installed: {2}.', project.name, frameworkVersion, environment.frameworkPacks.join(', ') || l10n.t('none')),
         explanation: l10n.t('Classic projects compile against the reference assemblies of the .NET Framework Developer Pack. Install the {0} developer pack or retarget the project to an installed version.', frameworkVersion),
         project: project.path, projectName: project.name });
@@ -505,12 +504,12 @@ export function compatibilityFindings(facts: CompatibilityFacts): Finding[] {
       const noTools = !environment.toolsets.length && !environment.native;
       const toolsetMissing = noTools || !!toolset && environment.toolsets.length > 0 && !environment.toolsets.some(t => t.toLowerCase() === toolset.toLowerCase());
       if (noTools)
-        add({ severity: 'error', code: 'DLC0006', category: 'toolset', title: l10n.t('No C++ build tools are installed'),
+        add({ severity: 'error', code: 'MSC0006', category: 'toolset', title: l10n.t('No C++ build tools are installed'),
           message: l10n.t('{0} is a C++ project but Visual Studio or the Build Tools with the C++ workload were not found.', project.name),
           explanation: l10n.t('C++ projects are built by Visual Studio MSBuild with the toolset of the "Desktop development with C++" workload.'), project: project.path, projectName: project.name });
       else if (toolsetMissing) {
         const latest = latestSdkOf(environment.toolsets);
-        add({ severity: 'error', code: 'DLC0007', category: 'toolset', title: l10n.t('The C++ toolset {0} is not installed', toolset),
+        add({ severity: 'error', code: 'MSC0007', category: 'toolset', title: l10n.t('The C++ toolset {0} is not installed', toolset),
           message: l10n.t('{0} uses PlatformToolset {1}; installed toolsets: {2} (MSB8020).', project.name, toolset, environment.toolsets.join(', ')),
           explanation: l10n.t('Install the matching MSVC build tools, or retarget the project to an installed toolset (Visual Studio\'s "Retarget Projects").'),
           project: project.path, projectName: project.name,
@@ -519,7 +518,7 @@ export function compatibilityFindings(facts: CompatibilityFacts): Finding[] {
       const windowsSdk = (properties.WindowsTargetPlatformVersion ?? '').trim();
       if (windowsSdk && !windowsSdkInstalled(windowsSdk, environment.windowsSdks)) {
         const latest = latestSdkOf(environment.windowsSdks);
-        add({ severity: 'error', code: 'DLC0008', category: 'windowsSdk', title: l10n.t('The Windows SDK {0} is not installed', windowsSdk),
+        add({ severity: 'error', code: 'MSC0008', category: 'windowsSdk', title: l10n.t('The Windows SDK {0} is not installed', windowsSdk),
           message: l10n.t('{0} uses WindowsTargetPlatformVersion {1}; installed Windows SDKs: {2} (MSB8036).', project.name, windowsSdk, environment.windowsSdks.join(', ') || l10n.t('none')),
           explanation: l10n.t('Install that Windows SDK, or use an installed version ("10.0" selects the latest installed Windows 10/11 SDK).'),
           project: project.path, projectName: project.name,
@@ -530,7 +529,7 @@ export function compatibilityFindings(facts: CompatibilityFacts): Finding[] {
       const spectre = !['', 'false'].includes((properties.SpectreMitigation ?? '').trim().toLowerCase());
       const architecture = properties.PlatformShortName || properties.Platform || '?';
       for (const library of toolsetMissing ? [] : project.missingLibraries ?? []) {
-        add({ severity: 'error', code: 'DLC0012', category: 'toolset', title: l10n.t('The {0} libraries of the C++ toolset are not installed', library),
+        add({ severity: 'error', code: 'MSC0012', category: 'toolset', title: l10n.t('The {0} libraries of the C++ toolset are not installed', library),
           message: spectre
             ? l10n.t('{0} uses {1} with Spectre mitigation, but the Spectre-mitigated {1} libraries are not installed for the {2} toolset and {3} (MSB8042).', project.name, library, toolset || 'MSVC', architecture)
             : l10n.t('{0} uses {1}, but the {1} libraries are not installed for the {2} toolset and {3} (MSB8041).', project.name, library, toolset || 'MSVC', architecture),
@@ -552,7 +551,7 @@ export function compatibilityFindings(facts: CompatibilityFacts): Finding[] {
       const target = byPath.get(reference.path.toLowerCase());
       const name = target?.name ?? path.basename(reference.path, path.extname(reference.path));
       if (!reference.exists) {
-        add({ severity: 'error', code: 'DLC0009', category: 'missing', title: l10n.t('{0} references a missing project', project.name),
+        add({ severity: 'error', code: 'MSC0009', category: 'missing', title: l10n.t('{0} references a missing project', project.name),
           message: l10n.t('The referenced project {0} does not exist.', reference.include),
           explanation: l10n.t('Fix the ProjectReference path or remove the reference.'), project: project.path, projectName: project.name, reference: reference.path, ...location });
         continue;
@@ -561,7 +560,7 @@ export function compatibilityFindings(facts: CompatibilityFacts): Finding[] {
       const referenceOutput = (reference.metadata.ReferenceOutputAssembly ?? 'true').trim().toLowerCase() !== 'false';
       const consumer = project.kind === 'dotnet' || project.kind === 'cppcli';
       if (consumer && target.kind === 'native' && referenceOutput) {
-        add({ severity: 'error', code: 'DLC0010', category: 'nonDotnet', title: l10n.t('{0} references the native C++ project {1}', project.name, name),
+        add({ severity: 'error', code: 'MSC0010', category: 'nonDotnet', title: l10n.t('{0} references the native C++ project {1}', project.name, name),
           message: l10n.t('A .NET project cannot reference the output of a native C++ project as an assembly.'),
           explanation: l10n.t('Keep the reference for the build order only (ReferenceOutputAssembly=false, SkipGetTargetFrameworkProperties=true) and load the native DLL with P/Invoke, or make the C++ project a C++/CLI project.'),
           project: project.path, projectName: project.name, reference: reference.path, ...location,
@@ -570,7 +569,7 @@ export function compatibilityFindings(facts: CompatibilityFacts): Finding[] {
       }
       if (!referenceOutput) continue;
       if ((consumer && target.kind === 'other') || (project.kind === 'native' && (target.kind === 'dotnet' || target.kind === 'cppcli')) || project.kind === 'other') {
-        add({ severity: 'info', code: 'DLC0011', category: 'nonDotnet', title: l10n.t('{0} references the non-.NET project {1}', project.name, name),
+        add({ severity: 'info', code: 'MSC0011', category: 'nonDotnet', title: l10n.t('{0} references the non-.NET project {1}', project.name, name),
           message: l10n.t('{0} ({1}) references {2} ({3}); only the build order is guaranteed.', project.name, project.kind, name, target.kind),
           explanation: l10n.t('References between different project systems are not resolved as assemblies. Set ReferenceOutputAssembly=false when the reference only orders the build.'),
           project: project.path, projectName: project.name, reference: reference.path, ...location });

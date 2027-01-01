@@ -1,13 +1,17 @@
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { run as runCli } from './core/Cli';
-import { findInFiles } from './core/ContentSearch';
+import { check, run as runCli } from './core/Cli';
+import { findInFiles, SearchOptions } from './core/ContentSearch';
 import { removePackage, removePort } from './core/Packages';
-import { createCppProject, createSolution, Edit, evaluateProject, projectChoices } from './core/SolutionParser';
-import { builtinItems, createFromTemplate, defaultItemName, identifier, listTemplates, namespaceFor, snapshot, Template } from './core/Templates';
+import { createSample, sdkFramework } from './core/Samples';
+import { createCppProject, createSolution, Edit, evaluateProject, projectChoices, StartupEntry } from './core/SolutionParser';
+import { deleteStartupProfile, readStartupProfiles, saveStartupProfile, StartupProfile, startupProfileFiles } from './core/StartupProfiles';
+import { builtinItems, createFromTemplate, defaultItemName, identifier, listTemplates, namespaceFor, snapshot, Template, typescriptProject } from './core/Templates';
 import { configurationLabel, isUnder, same, SolutionExplorer, SolutionNode } from './views/SolutionExplorer';
-import { applyEdit, askName, confirm, currentSolution, errorText, need, projectFiles, register } from './ui';
+import { applyEdit, askName, confirm, currentSolution, errorText, need, nodeDirectory, projectFiles, register } from './ui';
+import { forgetRecent, orderRecent, pinRecent } from './core/RecentSolutions';
 import { openSolutionPropertyPages } from './windows/SolutionPropertyPages';
 import { useWindows } from './windows/Window';
 import { l10n } from './core/l10n';
@@ -15,11 +19,12 @@ import { moveDestination, solutionLevel } from './core/SolutionTools';
 import { moveSource, moveToFolder, pickAndMove } from './features/solution/items';
 import { createSharedProject, setSharedReferences } from './features/solution/shared';
 import { isWebSiteNode, transferToWebSite } from './features/solution/website';
+import { askTypeRename } from './features/integration/refactorings';
 
 const projectExtensions = ['csproj', 'fsproj', 'vbproj', 'vcxproj', 'shproj', 'esproj', 'sqlproj', 'wapproj', 'pyproj', 'proj'];
 const projectPattern = /\.(cs|fs|vb|vcx|sh|es|sql|wap|py)proj$/i;
 // VS Code tags drags from this tree with `application/vnd.code.tree.<lowercased view id>`.
-const internalMime = 'application/vnd.code.tree.drlovesolutionexplorer';
+const internalMime = 'application/vnd.code.tree.mssolutionexplorer';
 // Internal clipboard for Cut/Copy/Paste of tree nodes (the system clipboard only carries text).
 let clipboard: { mode: 'copy' | 'cut'; nodes: SolutionNode[] } | undefined;
 // Nodes of the current drag: VS Code only hands the dragged objects back for drops in the same tree, so drops into another
@@ -139,7 +144,7 @@ export class DragAndDrop implements vscode.TreeDragAndDropController<SolutionNod
   handleDrag(source: readonly SolutionNode[], data: vscode.DataTransfer): void {
     dragged = source;
     // Nodes link to their parents: the item is not serializable as is (VS Code serializes it for drops into another view).
-    data.set(internalMime, new vscode.DataTransferItem(Object.assign([...source], { toJSON: () => 'drlove' })));
+    data.set(internalMime, new vscode.DataTransferItem(Object.assign([...source], { toJSON: () => 'ms' })));
     const uris = source.filter(n => n.file && n.kind !== 'solution').map(n => vscode.Uri.file(n.file!).toString());
     if (uris.length) data.set('text/uri-list', new vscode.DataTransferItem(uris.join('\r\n')));
   }
@@ -186,7 +191,7 @@ async function pickTemplate(type: 'project' | 'item', cwd: string, language?: st
 
 export function registerCommands(context: vscode.ExtensionContext, explorer: SolutionExplorer): void {
   const r = (name: string, handler: Parameters<typeof register>[3], exclusive = true) => register(context, explorer, name, handler, exclusive);
-  const setPaste = () => vscode.commands.executeCommand('setContext', 'drlove.canPaste', !!clipboard?.nodes.length);
+  const setPaste = () => vscode.commands.executeCommand('setContext', 'ms.canPaste', !!clipboard?.nodes.length);
 
   // ===== Solutions =====
   r('openSolution', async () => {
@@ -206,6 +211,25 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     if (fs.existsSync(file.fsPath)) throw new Error(l10n.t('This file already exists.'));
     await createSolution(file.fsPath);
     explorer.setSolution(file);
+  });
+
+  // New Sample Solution: a copy of samples/Showcase (C#, Visual Basic, F#, shared project, web, WinForms, WPF, MSTest and
+  // C++ projects with the edge cases of each) in a new folder, its .NET set to the installed SDK, opened in Solution
+  // Explorer: the whole .sln on Windows, the .slnf filter of the cross-platform projects elsewhere.
+  r('newSampleSolution', async () => {
+    const base = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? os.homedir();
+    const location = await vscode.window.showInputBox({
+      title: l10n.t('Sample Solution Location'), value: path.join(base, 'Showcase'),
+      validateInput: value => fs.existsSync(value) && fs.readdirSync(value).length ? l10n.t('This folder already exists and is not empty.') : undefined
+    });
+    if (!location) return;
+    // The SDK chosen in the destination (global.json), else the default one; without dotnet the sample keeps its .NET.
+    let cwd = path.dirname(location);
+    while (!fs.existsSync(cwd) && path.dirname(cwd) !== cwd) cwd = path.dirname(cwd);
+    const version = await check('dotnet', ['--version'], cwd).catch(() => '');
+    const file = createSample(context.asAbsolutePath(path.join('samples', 'Showcase')), location,
+      { framework: sdkFramework(version), windows: process.platform === 'win32' });
+    explorer.setSolution(vscode.Uri.file(file));
   });
 
   r('migrateSolution', async node => {
@@ -235,6 +259,86 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const result = await applyEdit<{ path: string }>(explorer, solution, { action: 'saveFilter', destination: file.fsPath, projects: picked.map(p => p.project) });
     if (result) explorer.setSolution(vscode.Uri.file(result.path));
   });
+
+  // Save Solution As: a .sln or .slnx copy anywhere (its project and solution item paths rebased on its folder), which
+  // becomes the current solution with the settings of the original. The original solution file is not changed.
+  r('saveSolutionAs', async node => {
+    const solution = await currentSolution(explorer, node);
+    if (/\.slnf$/i.test(solution)) throw new Error(l10n.t('A solution filter cannot be saved as a solution: open its solution first.'));
+    const sln = { [l10n.t('Classic Solution (.sln)')]: ['sln'] };
+    const slnx = { [l10n.t('XML Solution (.slnx)')]: ['slnx'] };
+    const file = await vscode.window.showSaveDialog({
+      defaultUri: vscode.Uri.file(solution), title: l10n.t('Save Solution As'), saveLabel: l10n.t('Save Solution'),
+      filters: /\.sln$/i.test(solution) ? { ...sln, ...slnx } : { ...slnx, ...sln }
+    });
+    if (!file) return;
+    if (same(file.fsPath, solution)) throw new Error(l10n.t('Choose another file: the copy cannot replace the solution itself.'));
+    const result = await applyEdit<{ path: string }>(explorer, solution, { action: 'saveAs', destination: file.fsPath }, [],
+      { title: l10n.t('Saving solution...') });
+    if (!result) return;
+    await explorer.inheritSettings(solution, result.path);
+    explorer.setSolution(vscode.Uri.file(result.path));
+  });
+
+  // Close Solution: the solution leaves Solution Explorer (it is not deleted) until it is opened again.
+  r('closeSolution', async node => {
+    await explorer.close(await currentSolution(explorer, node));
+  });
+
+  // Reload Solution: the solution file and all its projects are read again, including the projects that failed to load.
+  r('reloadSolution', async node => {
+    await explorer.reload(await currentSolution(explorer, node));
+  }, false);
+
+  // Recent Solutions (File > Recent Projects and Solutions): pinned solutions first, then the most recent ones; the
+  // buttons of an entry pin or unpin it and remove it from the list. Solutions that no longer exist are marked.
+  r('recentSolutions', async () => {
+    if (!explorer.recent.length) {
+      void vscode.window.showInformationMessage(l10n.t('No recent solutions.'));
+      return;
+    }
+    type Item = vscode.QuickPickItem & { file: string };
+    const pin = { iconPath: new vscode.ThemeIcon('pin'), tooltip: l10n.t('Pin') };
+    const unpin = { iconPath: new vscode.ThemeIcon('pinned'), tooltip: l10n.t('Unpin') };
+    const remove = { iconPath: new vscode.ThemeIcon('close'), tooltip: l10n.t('Remove from List') };
+    const quickPick = vscode.window.createQuickPick<Item>();
+    quickPick.title = l10n.t('Recent Solutions');
+    quickPick.placeholder = l10n.t('Select a solution to open');
+    quickPick.matchOnDescription = true;
+    const fill = () => {
+      const list = orderRecent(explorer.recent);
+      quickPick.items = list.flatMap((entry, index): Item[] => [
+        ...index === 0 || !entry.pinned !== !list[index - 1].pinned
+          ? [{ label: entry.pinned ? l10n.t('Pinned') : l10n.t('Recent'), kind: vscode.QuickPickItemKind.Separator, file: '' }] : [],
+        {
+          label: path.basename(entry.path), description: path.dirname(entry.path), file: entry.path, buttons: [entry.pinned ? unpin : pin, remove],
+          iconPath: new vscode.ThemeIcon(entry.pinned ? 'pinned' : 'file'), detail: fs.existsSync(entry.path) ? undefined : l10n.t('Not found')
+        }
+      ]);
+    };
+    fill();
+    quickPick.onDidTriggerItemButton(async event => {
+      const file = event.item.file;
+      await explorer.setRecent(event.button === remove ? forgetRecent(explorer.recent, file) : pinRecent(explorer.recent, file, event.button === pin));
+      fill();
+    });
+    const choice = await new Promise<Item | undefined>(resolve => {
+      quickPick.onDidAccept(() => {
+        resolve(quickPick.selectedItems[0]);
+        quickPick.hide();
+      });
+      quickPick.onDidHide(() => resolve(undefined));
+      quickPick.show();
+    });
+    quickPick.dispose();
+    if (!choice) return;
+    if (!fs.existsSync(choice.file)) {
+      if (await confirm(l10n.t('{0} no longer exists. Remove it from the list?', choice.file), '', l10n.t('Remove')))
+        await explorer.setRecent(forgetRecent(explorer.recent, choice.file));
+      return;
+    }
+    explorer.setSolution(vscode.Uri.file(choice.file));
+  }, false);
 
   // ===== Configuration and startup =====
   r('selectConfiguration', async node => {
@@ -314,6 +418,63 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     await explorer.configure(solution, { ...settings, startup });
   });
 
+  // Multi-project launch profiles, shared with Visual Studio (<solution>.slnLaunch, or .slnLaunch.user for this user only):
+  // a profile becomes the startup projects (with the launch profile of each project); the current startup projects are
+  // saved as a profile; a profile can be deleted.
+  r('startupProfiles', async node => {
+    const solution = await currentSolution(explorer, node);
+    const settings = explorer.settings(solution);
+    const info = await explorer.info(solution);
+    const profiles = readStartupProfiles(solution);
+    const files = startupProfileFiles(solution);
+    const resolve = (file: string) => info.projects.find(p => same(p.path, file))?.path ?? file;
+    const describe = (entries: StartupEntry[]) => entries.map(entry => `${path.basename(entry.project, path.extname(entry.project))} (${
+      entry.action === 'start' ? l10n.t('Start') : l10n.t('Start Without Debugging')})`).join(', ');
+    const current = settings.startup ?? [];
+    const isCurrent = (profile: StartupProfile) => profile.entries.length === current.length &&
+      profile.entries.every((entry, index) => same(entry.project, current[index].project) && entry.action === current[index].action);
+    const kind = (profile: StartupProfile) => profile.shared ? l10n.t('Shared') : l10n.t('Only for Me');
+    type Choice = vscode.QuickPickItem & { profile?: StartupProfile; action?: 'save' | 'delete' };
+    const picked = await vscode.window.showQuickPick<Choice>([
+      ...profiles.map(profile => ({ label: profile.name, description: [kind(profile), isCurrent(profile) ? l10n.t('Current') : ''].filter(Boolean).join(' · '),
+        detail: describe(profile.entries), profile })),
+      { label: `$(save) ${l10n.t('Save Startup Projects as Profile...')}`, detail: describe(current), action: 'save' },
+      ...profiles.length ? [{ label: `$(trash) ${l10n.t('Delete Profile...')}`, action: 'delete' as const }] : []
+    ], { title: l10n.t('Multi-Project Launch Profiles — {0}', path.basename(solution)) });
+    if (!picked) return;
+    if (picked.profile) {
+      const missing = picked.profile.entries.find(entry => !info.projects.some(p => same(p.path, entry.project)));
+      if (missing) throw new Error(l10n.t('Startup project is not in the solution: {0}', missing.project));
+      const targets = Object.fromEntries(Object.entries(picked.profile.targets).map(([project, target]) => [resolve(project), target]));
+      await explorer.configure(solution, {
+        ...settings, startup: picked.profile.entries.map(entry => ({ ...entry, project: resolve(entry.project) })), profiles: { ...settings.profiles, ...targets }
+      });
+      return;
+    }
+    if (picked.action === 'delete') {
+      const choice = await vscode.window.showQuickPick(profiles.map(profile => ({ label: profile.name, description: kind(profile), profile })),
+        { title: l10n.t('Delete Profile') });
+      if (!choice || !await confirm(l10n.t('Delete the launch profile "{0}"?', choice.label),
+        path.basename(choice.profile.shared ? files.shared : files.user), l10n.t('Delete'))) return;
+      deleteStartupProfile(solution, choice.profile.name, choice.profile.shared);
+      return;
+    }
+    if (!current.length) throw new Error(l10n.t('Configure the startup projects first.'));
+    const name = (await vscode.window.showInputBox({
+      title: l10n.t('Save Startup Projects as Profile'), prompt: l10n.t('Profile name'), value: profiles.find(isCurrent)?.name ?? l10n.t('Profile 1'),
+      validateInput: value => value.trim() ? undefined : l10n.t('Enter a name.')
+    }))?.trim();
+    if (!name) return;
+    const share = await vscode.window.showQuickPick([
+      { label: l10n.t('Share Profile'), description: path.basename(files.shared), detail: l10n.t('Saved next to the solution, for source control.'), shared: true },
+      { label: l10n.t('Only for Me'), description: path.basename(files.user), detail: l10n.t('Saved for this user only.'), shared: false }
+    ], { title: l10n.t('Save Startup Projects as Profile') });
+    if (!share) return;
+    const targets = Object.fromEntries(current.flatMap(entry => settings.profiles?.[entry.project] ? [[entry.project, settings.profiles[entry.project]]] : []));
+    const file = saveStartupProfile(solution, { name, shared: share.shared, entries: current, targets });
+    vscode.window.setStatusBarMessage(l10n.t('Launch profile "{0}" saved in {1}.', name, path.basename(file)), 5000);
+  }, false);
+
   r('mapProject', async node => {
     const target = need(node, 'project');
     const project = target.project!.path;
@@ -358,6 +519,8 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   });
 
   // New Project: C++ projects are generated by the core (no dotnet new templates exist for vcxproj); .NET ones use dotnet new.
+  // A CMake project is not part of the solution (like in Visual Studio): New CMake Project creates it in Folder Projects.
+  // A TypeScript project (.esproj, Visual Studio JavaScript SDK) is written from its built-in template.
   r('newProject', async node => {
     const target = node && (node.kind === 'solution' || node.kind === 'solutionFolder') ? node : undefined;
     const solution = await currentSolution(explorer, target);
@@ -368,15 +531,25 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
       { label: l10n.t('C++ Native Unit Test Project'), kind: 'test' }, { label: l10n.t('C++ Empty Project'), kind: 'empty' }
     ];
     const templates = await pickTemplate('project', solutionDirectory);
-    type Choice = vscode.QuickPickItem & { template?: Template; cpp?: string; shared?: boolean };
+    type Choice = vscode.QuickPickItem & { template?: Template; cpp?: string; shared?: boolean; cmake?: boolean; typescript?: boolean };
     const choice = await vscode.window.showQuickPick<Choice>([
       { label: l10n.t('C++ (MSBuild / Visual Studio)'), kind: vscode.QuickPickItemKind.Separator },
       ...cppKinds.map(k => ({ label: `$(file-code) ${k.label}`, description: 'vcxproj', cpp: k.kind })),
+      { label: l10n.t('CMake (Open Folder)'), kind: vscode.QuickPickItemKind.Separator },
+      { label: `$(file-code) ${l10n.t('CMake Project')}`, description: 'CMakeLists.txt · CMakePresets.json',
+        detail: l10n.t('C++ program, library and CTest test with the presets of Visual Studio, in Folder Projects'), cmake: true },
+      { label: l10n.t('JavaScript / TypeScript'), kind: vscode.QuickPickItemKind.Separator },
+      { label: `$(file-code) ${l10n.t('TypeScript Project')}`, description: 'esproj · TypeScript',
+        detail: l10n.t('Node.js program and its test, built with npm by the Visual Studio JavaScript SDK'), typescript: true },
       { label: l10n.t('.NET (dotnet new)'), kind: vscode.QuickPickItemKind.Separator },
       { label: `$(file-code) ${l10n.t('Shared Project')}`, description: 'shproj · C#', detail: l10n.t('Code shared by the projects that reference it'), shared: true },
       ...templates.map(t => ({ label: t.name, description: `${t.shortName} · ${t.languages.join(', ')}`, detail: t.tags, template: t }))
     ], { title: l10n.t('New Project'), matchOnDescription: true, matchOnDetail: true });
-    if (!choice || !choice.template && !choice.cpp && !choice.shared) return;
+    if (!choice || !choice.template && !choice.cpp && !choice.shared && !choice.cmake && !choice.typescript) return;
+    if (choice.cmake) {
+      await vscode.commands.executeCommand('ms.newCMakeProject', solutionDirectory);
+      return;
+    }
     let language: string | undefined;
     if (choice.template && choice.template.languages.length > 1) {
       const picked = await vscode.window.showQuickPick(choice.template.languages.map(l => ({
@@ -404,6 +577,13 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
       const created = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: l10n.t('Creating {0}...', name) },
         () => createCppProject(solution, path.join(location, `${name}.vcxproj`), choice.cpp!, platforms.length ? platforms : undefined));
       file = created.path;
+    } else if (choice.typescript) {
+      for (const [relative, content] of Object.entries(typescriptProject(name))) {
+        const target = path.join(location, ...relative.split('/'));
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, content);
+      }
+      file = path.join(location, `${name}.esproj`);
     } else {
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `dotnet new ${choice.template!.shortName}...` },
         () => createFromTemplate(choice.template!.shortName, name, location, { language }));
@@ -622,7 +802,13 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     const name = await askName(l10n.t('Rename File'), value,
       l10n.t('Keep the extension. Only literal references in this solution are updated.'), [0, path.parse(value).name.length]);
     if (!name || name === value) return;
-    await applyEdit(explorer, target.solution, { action: 'renameFile', project: target.project!.path, file, name }, [file], { allProjects: true });
+    // A C# file named after its type: Visual Studio's offer to rename the type and its references first.
+    const before = async () => {
+      const renameType = await askTypeRename(file, name);
+      if (renameType === null) return false;
+      await renameType?.();
+    };
+    await applyEdit(explorer, target.solution, { action: 'renameFile', project: target.project!.path, file, name }, [file], { allProjects: true, before });
   });
 
   r('newFolder', async node => {
@@ -750,13 +936,13 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   }, false);
 
   r('scopeToThis', node => {
-    explorer.scope = need(node, 'solution', 'solutionFolder', 'project', 'folder');
-    explorer.refresh();
+    explorer.scopeTo(need(node, 'solution', 'solutionFolder', 'project', 'folder', 'fsFolder'));
   }, false);
   r('clearScope', () => {
-    explorer.scope = undefined;
-    explorer.refresh();
+    explorer.scopeTo(undefined);
   }, false);
+  r('scopeBack', () => explorer.scopeHistory(-1), false);
+  r('scopeForward', () => explorer.scopeHistory(1), false);
   r('showAllFiles', () => {
     explorer.showAll = true;
     explorer.refresh();
@@ -765,12 +951,12 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     explorer.showAll = false;
     explorer.refresh();
   }, false);
+  // Switch Views, like Visual Studio 2026: the File System view and back to the solution view.
+  r('fileSystemView', () => explorer.setFileSystemView(true), false);
+  r('solutionView', () => explorer.setFileSystemView(false), false);
 
   // Directory a node lives in: the terminal's working directory and the fallback for Open Folder in File Explorer.
-  const location = (node: SolutionNode) => node.kind === 'solution' || node.kind === 'solutionFolder' || !node.project ? path.dirname(node.solution)
-    : node.kind === 'project' || node.kind === 'unloaded' ? path.dirname(node.project.path)
-      : node.kind === 'folder' && node.file && fs.existsSync(node.file) ? node.file
-        : node.file && fs.existsSync(path.dirname(node.file)) ? path.dirname(node.file) : path.dirname(node.project.path);
+  const location = nodeDirectory;
 
   r('openInTerminal', node => {
     const target = need(node);
@@ -813,7 +999,14 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     quickPick.busy = true;
     const items: Item[] = [];
     let gathering = true;
-    let contents = context.workspaceState.get<boolean>('drlove.searchContents', false);
+    let contents = context.workspaceState.get<boolean>('ms.searchContents', false);
+    // Match Case, Match Whole Word and Use Regular Expressions (file contents), remembered per workspace.
+    const options = { ...context.workspaceState.get<SearchOptions>('ms.searchOptions', {}) };
+    const optionButtons: (vscode.QuickInputButton & { option: keyof SearchOptions; label: string })[] = [
+      { option: 'matchCase', iconPath: new vscode.ThemeIcon('case-sensitive'), label: l10n.t('Match Case'), tooltip: '' },
+      { option: 'wholeWord', iconPath: new vscode.ThemeIcon('whole-word'), label: l10n.t('Match Whole Word'), tooltip: '' },
+      { option: 'regex', iconPath: new vscode.ThemeIcon('regex'), label: l10n.t('Use Regular Expressions'), tooltip: '' }
+    ];
     let generation = 0;
     const closed = new Promise<void>(resolve => quickPick.onDidHide(() => resolve()));
     let hidden = false;
@@ -829,21 +1022,31 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
       }
       quickPick.busy = true;
       const files = [...new Set(items.filter(item => !/\.(sln|slnx|slnf)$/i.test(item.file)).map(item => item.file))];
-      const matches = await findInFiles(files, text, { cancelled: () => hidden || current !== generation });
+      let matches: Awaited<ReturnType<typeof findInFiles>>;
+      try {
+        matches = await findInFiles(files, text, { ...options, cancelled: () => hidden || current !== generation });
+      } catch (error) {
+        quickPick.items = [{ label: `$(error) ${l10n.t('Invalid regular expression: {0}', errorText(error))}`, alwaysShow: true, file: '' }];
+        quickPick.busy = gathering;
+        return;
+      }
       if (hidden || current !== generation) return;
       const owners = new Map(items.map(item => [item.file, item.description]));
       quickPick.items = matches.map(match => ({
         label: match.text.trim().slice(0, 200) || path.basename(match.file),
         description: `${path.basename(match.file)}:${match.line}${owners.get(match.file) ? ` · ${owners.get(match.file)}` : ''}`,
-        alwaysShow: true, file: match.file, line: match.line, column: match.column, length: text.length
+        alwaysShow: true, file: match.file, line: match.line, column: match.column, length: match.length
       }));
       quickPick.busy = gathering;
     };
     const update = () => {
-      quickPick.title = contents ? l10n.t('Search Solution Explorer: File Contents') : l10n.t('Search Solution Explorer');
+      const active = optionButtons.filter(button => options[button.option]).map(button => button.label);
+      quickPick.title = contents ? active.length ? l10n.t('Search Solution Explorer: File Contents ({0})', active.join(', '))
+        : l10n.t('Search Solution Explorer: File Contents') : l10n.t('Search Solution Explorer');
       quickPick.placeholder = contents ? l10n.t('Text to find in the files of the solution') : l10n.t('File, project, or solution item name');
       quickPick.buttons = [contents ? { iconPath: new vscode.ThemeIcon('list-flat'), tooltip: l10n.t('Search File Names') }
-        : { iconPath: new vscode.ThemeIcon('file-text'), tooltip: l10n.t('Search Within File Contents') }];
+        : { iconPath: new vscode.ThemeIcon('file-text'), tooltip: l10n.t('Search Within File Contents') },
+      ...contents ? optionButtons.map(button => ({ ...button, tooltip: `${button.label}: ${options[button.option] ? l10n.t('On') : l10n.t('Off')}` })) : []];
       if (contents) void searchContents();
       else {
         generation++;
@@ -851,9 +1054,15 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
         quickPick.busy = gathering;
       }
     };
-    quickPick.onDidTriggerButton(() => {
-      contents = !contents;
-      void context.workspaceState.update('drlove.searchContents', contents);
+    quickPick.onDidTriggerButton(button => {
+      const option = (button as Partial<typeof optionButtons[number]>).option;
+      if (option) {
+        options[option] = !options[option];
+        void context.workspaceState.update('ms.searchOptions', options);
+      } else {
+        contents = !contents;
+        void context.workspaceState.update('ms.searchContents', contents);
+      }
       update();
     });
     let timer: NodeJS.Timeout | undefined;
@@ -865,7 +1074,7 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
     quickPick.onDidAccept(async () => {
       const choice = quickPick.selectedItems[0];
       quickPick.hide();
-      if (!choice) return;
+      if (!choice?.file) return;
       if (choice.line !== undefined) {
         const start = new vscode.Position(choice.line - 1, choice.column ?? 0);
         await vscode.window.showTextDocument(vscode.Uri.file(choice.file), { selection: new vscode.Range(start, start.translate(0, choice.length ?? 0)) });
@@ -906,10 +1115,11 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
   r('rename', async node => {
     const target = need(node);
     const command = isWebSiteNode(target) && target.kind !== 'project' ? 'renameWebSiteItem' : ({
-      project: 'renameProject', file: 'renameFile', folder: 'renameFolder', solutionFolder: 'renameSolutionFolder', solutionFile: 'renameSolutionItem'
+      project: 'renameProject', file: 'renameFile', folder: 'renameFolder', solutionFolder: 'renameSolutionFolder', solutionFile: 'renameSolutionItem',
+      symbol: 'renameSymbol'
     } as Record<string, string>)[target.kind];
     if (!command) throw new Error(l10n.t('This item cannot be renamed.'));
-    await vscode.commands.executeCommand(`drlove.${command}`, target);
+    await vscode.commands.executeCommand(`ms.${command}`, target);
   }, false);
 
   r('delete', async (node, nodes) => {
@@ -919,25 +1129,53 @@ export function registerCommands(context: vscode.ExtensionContext, explorer: Sol
       extraFile: 'deleteItem', solutionFolder: 'removeSolutionFolder', solutionFile: 'removeSolutionItem', reference: 'removeReference', package: 'removeReference'
     } as Record<string, string>)[target.kind];
     if (!command) throw new Error(l10n.t('This item cannot be deleted.'));
-    await vscode.commands.executeCommand(`drlove.${command}`, target, nodes.filter(n => n.kind === target.kind));
+    await vscode.commands.executeCommand(`ms.${command}`, target, nodes.filter(n => n.kind === target.kind));
+  }, false);
+
+  // Add New Item (Ctrl+Shift+A) and Add Existing Item (Shift+Alt+A), like Visual Studio: they add to the selected project
+  // or folder (the folder or project of a selected file, member or reference), to the solution or a solution folder as
+  // solution items, or, from the editor ("activeEditor" argument), to the folder of the active document.
+  const itemTarget = async (node: SolutionNode | undefined): Promise<SolutionNode> => {
+    let target = node;
+    // The active document and the items of the File System view: their item in the solution view.
+    if (!target || target.kind === 'fsFile' || target.kind === 'fsFolder') {
+      const document = vscode.window.activeTextEditor?.document;
+      const file = target ? target.file : document?.uri.scheme === 'file' ? document.uri.fsPath : undefined;
+      target = file ? await explorer.locate(file, false) : undefined;
+    }
+    while (target && !['project', 'folder', 'solution', 'solutionFolder'].includes(target.kind)) target = target.parent;
+    if (!target) throw new Error(l10n.t('Select a project, a folder or the solution in Solution Explorer.'));
+    return target;
+  };
+  r('addNewItem', async node => {
+    const target = await itemTarget(node);
+    const command = target.kind === 'solution' || target.kind === 'solutionFolder' ? 'newSolutionItem'
+      : isWebSiteNode(target) ? 'newWebSiteItem' : 'newItem';
+    await vscode.commands.executeCommand(`ms.${command}`, target);
+  }, false);
+  r('addExistingItem', async node => {
+    const target = await itemTarget(node);
+    const command = target.kind === 'solution' || target.kind === 'solutionFolder' ? 'addSolutionItem'
+      : isWebSiteNode(target) ? 'addWebSiteFile' : 'addFile';
+    await vscode.commands.executeCommand(`ms.${command}`, target);
   }, false);
 
   // Alt+Enter, like Visual Studio: Property Pages for projects and solutions, the Properties window for other items
-  // (with drlove.dialogStyle = "quickPick": the quick pick property editors and the Configuration Manager).
+  // (with ms.dialogStyle = "quickPick": the quick pick property editors and the Configuration Manager).
   r('properties', async node => {
     const target = need(node);
     if (useWindows()) {
-      await vscode.commands.executeCommand(['project', 'solution'].includes(target.kind) ? 'drlove.propertyPages' : 'drlove.showProperties', target);
+      await vscode.commands.executeCommand(['project', 'solution'].includes(target.kind) ? 'ms.propertyPages' : 'ms.showProperties', target);
       return;
     }
     const command = target.kind === 'file' ? 'fileProperties' : target.kind === 'project' ? 'projectProperties'
       : target.kind === 'solution' ? 'configurationManager' : undefined;
     if (!command) throw new Error(l10n.t('This item has no property pages.'));
-    await vscode.commands.executeCommand(`drlove.${command}`, target);
+    await vscode.commands.executeCommand(`ms.${command}`, target);
   }, false);
 
   // ===== Clipboard =====
-  // Cut/Copy only remember the nodes; the drlove.canPaste context key enables Paste. Cut is cleared once pasted.
+  // Cut/Copy only remember the nodes; the ms.canPaste context key enables Paste. Cut is cleared once pasted.
   r('copy', async (node, nodes) => {
     const targets = (nodes.length ? nodes : [need(node)]).filter(n => ['file', 'folder', 'extraFile'].includes(n.kind));
     if (!targets.length) throw new Error(l10n.t('Only files and folders can be copied.'));

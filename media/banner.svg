@@ -2,17 +2,32 @@
   <!-- README hero banner. Rendered to banner.png by `npm run media`. -->
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#160a2c"/>
-      <stop offset="0.6" stop-color="#2e1260"/>
-      <stop offset="1" stop-color="#5a1f86"/>
+      <stop offset="0" stop-color="#0f0624"/>
+      <stop offset="0.5" stop-color="#23104b"/>
+      <stop offset="1" stop-color="#3f1672"/>
     </linearGradient>
-    <radialGradient id="halo" cx="0.1" cy="0.25" r="0.5">
-      <stop offset="0" stop-color="#ff5fa2" stop-opacity="0.32"/>
-      <stop offset="1" stop-color="#ff5fa2" stop-opacity="0"/>
+    <radialGradient id="pinkGlow" cx="150" cy="90" r="460" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff4fa0" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#ff4fa0" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
+    <radialGradient id="blueGlow" cx="1060" cy="300" r="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5b6cff" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#5b6cff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#ffffff" fill-opacity="0.08"/>
     </pattern>
+    <linearGradient id="titleText" x1="300" y1="0" x2="770" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffb0d8"/>
+      <stop offset="0.55" stop-color="#ff6fae"/>
+      <stop offset="1" stop-color="#d48bff"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="12"/>
+      <feOffset dy="10" result="blur"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.55"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
     <!-- Logo gradients (same as media/icon.svg) -->
     <linearGradient id="logo" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#2a0f4f"/>
@@ -27,31 +42,38 @@
       <stop offset="0" stop-color="#ff7ab6"/>
       <stop offset="1" stop-color="#e0245e"/>
     </linearGradient>
-    <clipPath id="panel">
-      <rect x="852" y="30" width="380" height="340" rx="14"/>
-    </clipPath>
+    <clipPath id="pagesClip"><rect x="944" y="20" width="318" height="236" rx="10"/></clipPath>
+    <clipPath id="sidebarClip"><rect x="800" y="82" width="324" height="304" rx="12"/></clipPath>
     <!-- Tree icons (same drawings as media/icons/*.svg) -->
-    <g id="chevron-down"><path d="M-4 -2L0 2L4 -2" fill="none" stroke="#c5c5c5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
-    <g id="chevron-right"><path d="M-2 -4L2 0L-2 4" fill="none" stroke="#c5c5c5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g id="chevron-down"><path d="M-4 -2L0 2L4 -2" fill="none" stroke="#c5c5c5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g id="chevron-right"><path d="M-2 -4L2 0L-2 4" fill="none" stroke="#c5c5c5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>
     <g id="icon-solution">
       <rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="#5c2d91"/>
       <path fill="#ff6fa8" d="M8 13C8 13 2.6 9.7 2.6 6.2C2.6 4.4 3.9 3.1 5.6 3.1C6.6 3.1 7.5 3.7 8 4.5C8.5 3.7 9.4 3.1 10.4 3.1C12.1 3.1 13.4 4.4 13.4 6.2C13.4 9.7 8 13 8 13Z"/>
     </g>
     <g id="icon-folder"><path d="M1 4.5C1 3.7 1.7 3 2.5 3H6L7.5 4.5H13.5C14.3 4.5 15 5.2 15 6V12C15 12.8 14.3 13.5 13.5 13.5H2.5C1.7 13.5 1 12.8 1 12Z" fill="#dcb67a"/></g>
-    <g id="icon-csharp"><rect x="0.5" y="1.5" width="15" height="13" rx="3" fill="#388a34"/><text x="8" y="11.1" text-anchor="middle" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="7.6" font-weight="700" fill="#ffffff">C#</text></g>
-    <g id="icon-cpp"><rect x="0.5" y="1.5" width="15" height="13" rx="3" fill="#9b4f96"/><text x="8" y="11.1" text-anchor="middle" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="6.2" font-weight="700" fill="#ffffff">C++</text></g>
-    <g id="icon-fsharp"><rect x="0.5" y="1.5" width="15" height="13" rx="3" fill="#378bba"/><text x="8" y="11.1" text-anchor="middle" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="7.6" font-weight="700" fill="#ffffff">F#</text></g>
-    <g id="icon-vb"><rect x="0.5" y="1.5" width="15" height="13" rx="3" fill="#00539c"/><text x="8" y="11.1" text-anchor="middle" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="7.6" font-weight="700" fill="#ffffff">VB</text></g>
+    <g id="icon-csharp"><rect x="0.5" y="1.5" width="15" height="13" rx="3" fill="#388a34"/><text x="8" y="11.1" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="7.6" font-weight="700" fill="#ffffff">C#</text></g>
+    <g id="icon-cpp"><rect x="0.5" y="1.5" width="15" height="13" rx="3" fill="#9b4f96"/><text x="8" y="11.1" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="6.2" font-weight="700" fill="#ffffff">C++</text></g>
+    <g id="icon-fsharp"><rect x="0.5" y="1.5" width="15" height="13" rx="3" fill="#378bba"/><text x="8" y="11.1" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="7.6" font-weight="700" fill="#ffffff">F#</text></g>
+    <g id="icon-vb"><rect x="0.5" y="1.5" width="15" height="13" rx="3" fill="#00539c"/><text x="8" y="11.1" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="7.6" font-weight="700" fill="#ffffff">VB</text></g>
     <g id="icon-dependencies" fill="none" stroke="#c5c5c5" stroke-width="1.3">
       <rect x="1.5" y="2.5" width="6" height="5" rx="1"/><rect x="8.5" y="8.5" width="6" height="5" rx="1"/><path d="M4.5 7.5V11H8.5"/>
     </g>
+    <g id="icon-csfile"><text x="8" y="11.5" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="8.5" font-weight="700" fill="#5fb85a">C#</text></g>
+    <g id="icon-class" fill="none" stroke="#ee9d28" stroke-width="1.3" stroke-linejoin="round">
+      <rect x="1.5" y="5.5" width="6" height="6" rx="1"/><rect x="9.5" y="2.5" width="5" height="4" rx="1"/><rect x="9.5" y="9.5" width="5" height="4" rx="1"/><path d="M7.5 8.5H9.5M9 4.5V11.5"/>
+    </g>
+    <g id="icon-method" fill="none" stroke="#b180d7" stroke-width="1.3" stroke-linejoin="round">
+      <path d="M8 1.8L13.6 5V11L8 14.2L2.4 11V5Z"/><path d="M2.4 5L8 8.2L13.6 5M8 8.2V14.2"/>
+    </g>
   </defs>
   <rect width="1280" height="400" fill="url(#sky)"/>
-  <rect width="1280" height="400" fill="url(#grid)"/>
-  <rect width="1280" height="400" fill="url(#halo)"/>
+  <rect width="1280" height="400" fill="url(#dots)"/>
+  <rect width="1280" height="400" fill="url(#pinkGlow)"/>
+  <rect width="1280" height="400" fill="url(#blueGlow)"/>
 
   <!-- Logo (media/icon.svg): a heart is the root of a Solution Explorer tree -->
-  <g transform="translate(56 40) scale(0.45)">
+  <g transform="translate(52 40) scale(0.46)">
     <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#logo)"/>
     <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#glow)"/>
     <g stroke="#d9c8ff" stroke-width="9" stroke-linecap="round" fill="none" opacity="0.9">
@@ -67,56 +89,141 @@
     <rect x="149" y="192" width="64" height="8" rx="4" fill="#4b1f8c" opacity="0.55"/>
   </g>
 
-  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#ffffff">
-    <text x="188" y="116" font-size="56" font-weight="700">MS <tspan fill="#ff8fc0">Solution Manager</tspan></text>
-    <text x="64" y="196" font-size="26" fill="#e4d9ff">The Visual Studio Solution Explorer, inside VS Code.</text>
-    <text x="64" y="230" font-size="18" fill="#b9a6e6">Works with Visual Studio 2026 · 2022 · 2019 solutions — no conversion, no lock-in.</text>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="184" y="76" font-size="13" font-weight="700" letter-spacing="2.6" fill="#c9b5ff">FOR VISUAL STUDIO CODE</text>
+    <text x="181" y="134" font-size="56" font-weight="700" fill="#ffffff">MS <tspan fill="url(#titleText)">Solution Manager</tspan></text>
+    <text x="56" y="200" font-size="26" fill="#f1eaff">The Visual Studio Solution Explorer, inside VS Code.</text>
+    <text x="56" y="232" font-size="17" fill="#b8a5e8">Visual Studio 2026 · 2022 · 2019 solutions as they are — no conversion, no lock-in.</text>
   </g>
 
   <!-- Feature chips -->
-  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#ffffff" text-anchor="middle">
-    <g transform="translate(64 260)"><rect width="150" height="34" rx="17" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.25"/><text x="75" y="23">.sln · .slnx · .slnf</text></g>
-    <g transform="translate(224 260)"><rect width="128" height="34" rx="17" fill="#388a34"/><text x="64" y="23">C# · VB · F#</text></g>
-    <g transform="translate(362 260)"><rect width="64" height="34" rx="17" fill="#9b4f96"/><text x="32" y="23">C++</text></g>
-    <g transform="translate(436 260)"><rect width="196" height="34" rx="17" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.25"/><text x="98" y="23">CMake · Meson · Make</text></g>
-    <g transform="translate(64 304)"><rect width="96" height="34" rx="17" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.25"/><text x="48" y="23">MSBuild</text></g>
-    <g transform="translate(170 304)"><rect width="132" height="34" rx="17" fill="#004880"/><text x="66" y="23">NuGet · vcpkg</text></g>
-    <g transform="translate(312 304)"><rect width="128" height="34" rx="17" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.25"/><text x="64" y="23">Test Explorer</text></g>
-    <g transform="translate(450 304)"><rect width="124" height="34" rx="17" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.25"/><text x="62" y="23">F5 debugging</text></g>
-    <g transform="translate(584 304)"><rect width="116" height="34" rx="17" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.25"/><text x="58" y="23">5 languages</text></g>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#ffffff" text-anchor="middle">
+    <g transform="translate(56 254)" font-weight="600"><rect x="0.5" y="0.5" width="134" height="31" rx="15.5" fill="#ffffff" fill-opacity="0.09" stroke="#ffffff" stroke-opacity="0.22"/><text x="67.5" y="21.5">.sln · .slnx · .slnf</text></g>
+    <g transform="translate(201 254)" font-weight="700">
+      <clipPath id="langs"><rect width="179" height="32" rx="16"/></clipPath>
+      <g clip-path="url(#langs)">
+        <rect x="0" width="42" height="32" fill="#388a34"/><text x="21" y="21.5">C#</text>
+        <rect x="42" width="44" height="32" fill="#00539c"/><text x="64" y="21.5">VB</text>
+        <rect x="86" width="40" height="32" fill="#378bba"/><text x="106" y="21.5">F#</text>
+        <rect x="126" width="53" height="32" fill="#9b4f96"/><text x="152.5" y="21.5">C++</text>
+      </g>
+      <rect x="0.5" y="0.5" width="178" height="31" rx="15.5" fill="none" stroke="#ffffff" stroke-opacity="0.25"/>
+    </g>
+    <g transform="translate(390 254)" font-weight="600"><rect x="0.5" y="0.5" width="159" height="31" rx="15.5" fill="#ffffff" fill-opacity="0.09" stroke="#ffffff" stroke-opacity="0.22"/><text x="80" y="21.5">MSBuild evaluation</text></g>
+    <g transform="translate(560 254)" font-weight="600"><rect x="0.5" y="0.5" width="182" height="31" rx="15.5" fill="#ffffff" fill-opacity="0.09" stroke="#ffffff" stroke-opacity="0.22"/><text x="91.5" y="21.5">CMake · Meson · Make</text></g>
+    <g transform="translate(56 296)" font-weight="600"><rect x="0.5" y="0.5" width="131" height="31" rx="15.5" fill="#5c2d91" stroke="#b48cff" stroke-opacity="0.55"/><text x="66" y="21.5">Property Pages</text></g>
+    <g transform="translate(198 296)" font-weight="600"><rect x="0.5" y="0.5" width="167" height="31" rx="15.5" fill="#004880" stroke="#4aa3e8" stroke-opacity="0.5"/><text x="84" y="21.5">NuGet · CPM · vcpkg</text></g>
+    <g transform="translate(376 296)" font-weight="600"><rect x="0.5" y="0.5" width="177" height="31" rx="15.5" fill="#ffffff" fill-opacity="0.09" stroke="#ffffff" stroke-opacity="0.22"/><text x="89" y="21.5">Build · F5 · Hot Reload</text></g>
+    <g transform="translate(564 296)" font-weight="600"><rect x="0.5" y="0.5" width="116" height="31" rx="15.5" fill="#ffffff" fill-opacity="0.09" stroke="#ffffff" stroke-opacity="0.22"/><text x="58.5" y="21.5">Test Explorer</text></g>
+    <g transform="translate(56 338)" font-weight="600"><rect x="0.5" y="0.5" width="139" height="31" rx="15.5" fill="#ffffff" fill-opacity="0.09" stroke="#ffffff" stroke-opacity="0.22"/><text x="70" y="21.5">Diagnostic Tools</text></g>
+    <g transform="translate(206 338)" font-weight="600"><rect x="0.5" y="0.5" width="215" height="31" rx="15.5" fill="#ffffff" fill-opacity="0.09" stroke="#ffffff" stroke-opacity="0.22"/><text x="108" y="21.5">Class View · Object Browser</text></g>
+    <g transform="translate(432 338)" font-weight="600"><rect x="0.5" y="0.5" width="159" height="31" rx="15.5" fill="#ffffff" fill-opacity="0.09" stroke="#ffffff" stroke-opacity="0.22"/><text x="80" y="21.5">EN · FR · DE · IT · JA</text></g>
   </g>
 
-  <!-- Solution Explorer, as it appears in VS Code (Dark Modern) -->
-  <rect x="852" y="30" width="380" height="340" rx="14" fill="#181818" fill-opacity="0.96" stroke="#ffffff" stroke-opacity="0.16"/>
-  <g clip-path="url(#panel)" font-family="Segoe UI, Helvetica, Arial, sans-serif">
-    <text x="872" y="56" font-size="11.5" font-weight="700" letter-spacing="0.8" fill="#bbbbbb">SOLUTION EXPLORER</text>
-    <g fill="none" stroke="#9d9d9d" stroke-width="1.3">
-      <rect x="1150" y="45" width="12" height="12" rx="2"/><path d="M1174 51h12M1180 45v12"/><path d="M1198 47h12M1198 51h12M1198 55h12"/>
+  <!-- Property Pages (a VS Code editor tab), behind the sidebar -->
+  <g filter="url(#shadow)"><rect x="944" y="20" width="318" height="236" rx="10" fill="#1f1f1f"/></g>
+  <g clip-path="url(#pagesClip)" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <rect x="944" y="20" width="318" height="30" fill="#181818"/>
+    <rect x="944" y="20" width="196" height="30" fill="#1f1f1f"/>
+    <rect x="944" y="20" width="196" height="2" fill="#0078d4"/>
+    <g fill="none" stroke="#c5c5c5" stroke-width="1.2"><circle cx="961" cy="35" r="4.2"/><path d="M961 28.6V30.2M961 39.8V41.4M954.6 35H956.2M965.8 35H967.4"/></g>
+    <text x="974" y="39.5" font-size="12" fill="#ffffff">Aurora.App Property Pages</text>
+    <path d="M1124 31.5L1131 38.5M1131 31.5L1124 38.5" stroke="#c5c5c5" stroke-width="1.2"/>
+    <g font-size="11.5" fill="#cccccc">
+      <text x="960" y="69">Configuration:</text>
+      <rect x="1040" y="57" width="78" height="18" rx="2" fill="#313131" stroke="#3c3c3c"/><text x="1046" y="70" fill="#ffffff">Debug</text>
+      <path d="M1106 64L1109.5 67.5L1113 64" fill="none" stroke="#c5c5c5" stroke-width="1.2"/>
+      <text x="1130" y="69">Platform:</text>
+      <rect x="1184" y="57" width="66" height="18" rx="2" fill="#313131" stroke="#3c3c3c"/><text x="1190" y="70" fill="#ffffff">x64</text>
+      <path d="M1238 64L1241.5 67.5L1245 64" fill="none" stroke="#c5c5c5" stroke-width="1.2"/>
     </g>
-    <path d="M852 68H1232" stroke="#ffffff" stroke-opacity="0.08"/>
-    <!-- Selected row: Aurora.App -->
-    <rect x="853" y="194" width="378" height="24" fill="#04395e"/>
-    <rect x="853.5" y="194.5" width="377" height="23" fill="none" stroke="#0078d4"/>
-    <g font-size="13.5" fill="#cccccc">
-      <use href="#chevron-down" x="870" y="86"/><use href="#icon-solution" x="880" y="78"/><text x="904" y="91">Solution 'Aurora' (6 of 6 projects)</text>
-      <use href="#chevron-down" x="886" y="110"/><use href="#icon-folder" x="896" y="102"/><text x="920" y="115">native</text>
-      <use href="#chevron-right" x="902" y="134"/><use href="#icon-cpp" x="912" y="126"/><text x="936" y="139">Aurora.Engine</text>
-      <use href="#chevron-down" x="886" y="158"/><use href="#icon-folder" x="896" y="150"/><text x="920" y="163">src</text>
-      <use href="#chevron-right" x="902" y="182"/><use href="#icon-fsharp" x="912" y="174"/><text x="936" y="187">Aurora.Analytics</text>
-      <use href="#chevron-down" x="902" y="206"/><use href="#icon-csharp" x="912" y="198"/><text x="936" y="211" fill="#ffffff">Aurora.App</text>
-      <use href="#chevron-right" x="918" y="230"/><use href="#icon-dependencies" x="928" y="222"/><text x="952" y="235">Dependencies</text>
-      <text x="937" y="258" font-size="8.5" font-weight="700" fill="#5fb85a">C#</text><text x="952" y="259">Program.cs</text>
-      <use href="#chevron-right" x="902" y="278"/><use href="#icon-csharp" x="912" y="270"/><text x="936" y="283">Aurora.Core</text>
-      <use href="#chevron-right" x="902" y="302"/><use href="#icon-vb" x="912" y="294"/><text x="936" y="307">Aurora.Legacy</text>
-      <use href="#chevron-right" x="886" y="326"/><use href="#icon-folder" x="896" y="318"/><text x="920" y="331">tests</text>
+    <path d="M944 86H1262" stroke="#ffffff" stroke-opacity="0.08"/>
+    <g font-size="11.5" fill="#cccccc">
+      <text x="962" y="108">Application</text>
+      <rect x="950" y="116" width="40" height="20" rx="2" fill="#04395e"/><text x="962" y="130" fill="#ffffff">Build</text>
+      <text x="962" y="152">Debug</text><text x="962" y="174">Package</text><text x="962" y="196">Signing</text>
     </g>
-    <!-- Status bar: solution configuration, startup project, Build -->
-    <rect x="852" y="344" width="380" height="26" fill="#5c2d91"/>
-    <g font-size="12" fill="#ffffff">
-      <text x="868" y="361">Debug | Any CPU</text>
-      <path d="M978 351.5V362.5L987 357Z" fill="#ffffff"/><text x="994" y="361">Aurora.App</text>
-      <path d="M1074 351.5V362.5L1083 357Z" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/>
-      <text x="1100" y="361">Build</text>
+    <g font-size="11.5">
+      <g fill="#9d9d9d"><text x="1000" y="108">Target framework</text><text x="1000" y="130">Output type</text><text x="1000" y="152">Nullable</text><text x="1000" y="174">Platform target</text><text x="1000" y="196">Optimize code</text></g>
+      <g fill="#ffffff"><text x="1142" y="108">.NET 10.0</text><text x="1142" y="130">Console App</text><text x="1142" y="152">Enable</text><text x="1142" y="174" font-weight="700">x64</text><text x="1142" y="196">No</text></g>
+    </g>
+    <g font-size="11.5" text-anchor="middle">
+      <rect x="1134" y="222" width="30" height="20" rx="2" fill="#0078d4"/><text x="1149" y="236" fill="#ffffff">OK</text>
+      <rect x="1169" y="222" width="46" height="20" rx="2" fill="#313131" stroke="#3c3c3c"/><text x="1192" y="236" fill="#cccccc">Cancel</text>
+      <rect x="1220" y="222" width="36" height="20" rx="2" fill="#313131" stroke="#3c3c3c"/><text x="1238" y="236" fill="#cccccc">Apply</text>
     </g>
   </g>
+  <rect x="944.5" y="20.5" width="317" height="235" rx="10" fill="none" stroke="#ffffff" stroke-opacity="0.14"/>
+
+  <!-- VS Code sidebar: activity bar, Solution Explorer and status bar (Dark Modern) -->
+  <g filter="url(#shadow)"><rect x="800" y="82" width="324" height="304" rx="12" fill="#181818"/></g>
+  <g clip-path="url(#sidebarClip)" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <rect x="800" y="82" width="38" height="304" fill="#181818"/>
+    <path d="M838 82V386" stroke="#ffffff" stroke-opacity="0.07"/>
+    <g fill="none" stroke="#868686" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M813 99H821L825 103V113H813Z M821 99V103H825"/>
+      <circle cx="818" cy="134" r="5"/><path d="M821.5 137.5L826 142"/>
+      <circle cx="815" cy="161" r="2"/><circle cx="815" cy="175" r="2"/><circle cx="824" cy="165" r="2"/><path d="M815 163V173 M824 167C824 171 815 169 815 173"/>
+      <path d="M814 192V206L825 199Z"/>
+      <rect x="812.5" y="225.5" width="6" height="6"/><rect x="820.5" y="225.5" width="6" height="6"/><rect x="812.5" y="233.5" width="6" height="6"/><rect x="821.5" y="218" width="6" height="6" transform="rotate(45 824.5 221)"/>
+    </g>
+    <rect x="800" y="250" width="2" height="30" fill="#ff6fae"/>
+    <g transform="translate(807 253) scale(1)">
+      <path fill="#ffffff" d="M6 10.6C6 10.6 1.5 7.8 1.5 4.9C1.5 3.4 2.6 2.3 4 2.3C4.9 2.3 5.6 2.8 6 3.5C6.4 2.8 7.1 2.3 8 2.3C9.4 2.3 10.5 3.4 10.5 4.9C10.5 7.8 6 10.6 6 10.6Z"/>
+      <g stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" fill="none"><path d="M6 11.5V20.25"/><path d="M6 14.25H9"/><path d="M6 17.25H9"/><path d="M6 20.25H9"/></g>
+      <g fill="#ffffff"><rect x="10.5" y="13" width="11.5" height="2.5" rx="1.25"/><rect x="10.5" y="16" width="9" height="2.5" rx="1.25"/><rect x="10.5" y="19" width="12" height="2.5" rx="1.25"/></g>
+    </g>
+    <text x="852" y="106" font-size="11" font-weight="700" letter-spacing="0.8" fill="#bbbbbb">SOLUTION EXPLORER</text>
+    <g fill="none" stroke="#9d9d9d" stroke-width="1.3">
+      <path d="M1048 96h10v10h-10z"/><path d="M1070 101h11M1075.5 95.5v11"/><path d="M1093 97h12M1093 101h12M1093 105h12"/>
+    </g>
+    <path d="M838 116H1124" stroke="#ffffff" stroke-opacity="0.07"/>
+    <use href="#chevron-down" x="852" y="130.5"/>
+    <use href="#icon-solution" x="859" y="122.5"/>
+    <text x="880" y="135" font-size="12.5" fill="#cccccc">Solution &#39;Aurora&#39; (6 of 6 projects)</text>
+    <use href="#chevron-down" x="866" y="151.5"/>
+    <use href="#icon-folder" x="873" y="143.5"/>
+    <text x="894" y="156" font-size="12.5" fill="#cccccc">src</text>
+    <use href="#chevron-right" x="880" y="172.5"/>
+    <use href="#icon-cpp" x="887" y="164.5"/>
+    <text x="908" y="177" font-size="12.5" fill="#f48771">Aurora.Engine</text>
+    <circle cx="1104" cy="172.5" r="7.5" fill="#c72e0f"/><text x="1104" y="176.5" font-size="11" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+    <use href="#chevron-down" x="880" y="193.5"/>
+    <use href="#icon-csharp" x="887" y="185.5"/>
+    <text x="908" y="198" font-size="12.5" font-weight="700" fill="#e2c08d">Aurora.App</text>
+    <text x="1104" y="198" font-size="12" font-weight="600" text-anchor="middle" fill="#e2c08d">M</text>
+    <use href="#chevron-right" x="894" y="214.5"/>
+    <use href="#icon-dependencies" x="901" y="206.5"/>
+    <text x="922" y="219" font-size="12.5" fill="#cccccc">Dependencies</text>
+    <use href="#chevron-down" x="894" y="235.5"/>
+    <use href="#icon-csfile" x="901" y="227.5"/>
+    <text x="922" y="240" font-size="12.5" fill="#e2c08d">Program.cs</text>
+    <text x="1104" y="240" font-size="12" font-weight="600" text-anchor="middle" fill="#e2c08d">M</text>
+    <use href="#chevron-down" x="908" y="256.5"/>
+    <use href="#icon-class" x="915" y="248.5"/>
+    <text x="936" y="261" font-size="12.5" fill="#cccccc">Program</text>
+    <rect x="839" y="267" width="284" height="21" fill="#04395e"/>
+    <rect x="839.5" y="267.5" width="283" height="20" fill="none" stroke="#0078d4"/>
+    <use href="#icon-method" x="929" y="269.5"/>
+    <text x="950" y="282" font-size="12.5" fill="#ffffff">Main(string[] args)</text>
+    <use href="#chevron-right" x="880" y="298.5"/>
+    <use href="#icon-fsharp" x="887" y="290.5"/>
+    <text x="908" y="303" font-size="12.5" fill="#cccccc">Aurora.Analytics</text>
+    <use href="#chevron-right" x="880" y="319.5"/>
+    <use href="#icon-vb" x="887" y="311.5"/>
+    <text x="908" y="324" font-size="12.5" fill="#cccccc">Aurora.Legacy</text>
+    <use href="#chevron-right" x="866" y="340.5"/>
+    <use href="#icon-folder" x="873" y="332.5"/>
+    <text x="894" y="345" font-size="12.5" fill="#cccccc">tests</text>
+    <rect x="800" y="360" width="324" height="26" fill="#5c2d91"/>
+    <g font-size="12" fill="#ffffff">
+      <text x="812" y="377.5">Debug | x64</text>
+      <path d="M896 367.5V378.5L905 373Z" fill="#ffffff"/><text x="911" y="377.5">Aurora.App</text>
+      <path d="M990 367.5V378.5L999 373Z" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/>
+      <text x="1022" y="377.5">Build</text>
+      <g fill="none" stroke="#ffffff" stroke-width="1.2"><circle cx="1072" cy="373" r="4.5"/><path d="M1069 370L1075 376M1075 370L1069 376"/></g>
+      <text x="1081" y="377.5">2</text>
+    </g>
+  </g>
+  <rect x="800.5" y="82.5" width="323" height="303" rx="12" fill="none" stroke="#ffffff" stroke-opacity="0.16"/>
 </svg>

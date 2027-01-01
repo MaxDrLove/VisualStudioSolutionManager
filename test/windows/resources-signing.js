@@ -47,7 +47,7 @@ module.exports = async ({ assert, vscode, explorer, Window, root, file, read, op
     try {
       execFileSync('dotnet', ['build', csproj, '-nologo', '-v:q'], { cwd: path.dirname(csproj), stdio: 'pipe', timeout: 600000 });
     } catch (error) {
-      throw new Error(`signed Lib build failed: ${error.stdout}`);
+      throw new Error(`signed Lib build failed: ${error.stdout}`, { cause: error });
     }
     const dll = fs.readdirSync(file('Lib', 'bin', 'Debug')).map(tfm => file('Lib', 'bin', 'Debug', tfm, 'Lib.dll')).find(f => fs.existsSync(f));
     const [builtToken, builtKey] = execFileSync('powershell', ['-NoProfile', '-Command',

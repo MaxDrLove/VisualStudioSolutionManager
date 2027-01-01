@@ -1,5 +1,5 @@
 // Resource scripts (.rc + resource.h), like Visual Studio's Resource View and resource editors:
-// - the designer (drlove.resourceEditor) lists the resources by type and language, edits String Tables (IDs and values
+// - the designer (ms.resourceEditor) lists the resources by type and language, edits String Tables (IDs and values
 //   from resource.h, new IDs from _APS_NEXT_RESOURCE_VALUE) and Version Info (fixed info and StringFileInfo blocks),
 //   previews icons, cursors, bitmaps, dialogs, menus and accelerators, and opens anything else at its source line;
 // - the Resource View window lists the resources of every .rc file of a C++ project.
@@ -20,7 +20,7 @@ import { editorKey, openWithDesigner } from '../../windows/editors';
 import { Window, WindowSpec } from '../../windows/Window';
 import { dataUrl, ensureEncoding, matchesDisk, openDocument, ownerOf, setDocumentText, showSource } from './common';
 
-export const resourceViewType = 'drlove.resourceEditor';
+export const resourceViewType = 'ms.resourceEditor';
 
 /** Largest image shown in previews. */
 const maxPreview = 4 * 1024 * 1024;

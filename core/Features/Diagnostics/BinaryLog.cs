@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Microsoft.Build.Framework;
 
-namespace DrLoveDiagnostics;
+namespace MsDiagnostics;
 
 // MSBuild structured log (.binlog) model: the events replayed with MSBuild's own BinaryLogReplayEventSource become a
 // tree Build > Project > Target > Task > messages. Logs are parsed once and cached; pages request children by id.

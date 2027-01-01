@@ -5,10 +5,10 @@ module.exports = api => {
 
   // Designers: Visual Studio opens .resx and .settings files in their designer; the resource script and manifest
   // designers are offered with "Open With..." (and the commands below) so .rc/.manifest still open as text by default.
-  api.customEditor({ viewType: 'drlove.resxEditor', displayName: 'Managed Resources Editor', filenamePattern: '*.resx' });
-  api.customEditor({ viewType: 'drlove.settingsEditor', displayName: 'Settings Designer', filenamePattern: '*.settings' });
-  api.customEditor({ viewType: 'drlove.resourceEditor', displayName: 'Resource Editor', filenamePattern: ['*.rc', '*.rc2'], priority: 'option' });
-  api.customEditor({ viewType: 'drlove.manifestEditor', displayName: 'Manifest Editor', filenamePattern: '*.manifest', priority: 'option' });
+  api.customEditor({ viewType: 'ms.resxEditor', displayName: 'Managed Resources Editor', filenamePattern: '*.resx' });
+  api.customEditor({ viewType: 'ms.settingsEditor', displayName: 'Settings Designer', filenamePattern: '*.settings' });
+  api.customEditor({ viewType: 'ms.resourceEditor', displayName: 'Resource Editor', filenamePattern: ['*.rc', '*.rc2'], priority: 'option' });
+  api.customEditor({ viewType: 'ms.manifestEditor', displayName: 'Manifest Editor', filenamePattern: '*.manifest', priority: 'option' });
 
   api.command('resourceView', 'Resource View', '$(file-media)');
   api.command('openResourceEditor', 'Open With Resource Editor');
@@ -17,6 +17,11 @@ module.exports = api => {
   api.command('addApplicationManifest', 'Application Manifest File...');
   api.command('assemblyInformation', 'Assembly Information...');
   api.command('signing', 'Signing...', '$(key)');
+  api.command('runCustomTool', 'Run Custom Tool', undefined, 'ms.solutionLoaded');
+  api.command('transformAllTemplates', 'Transform All T4 Templates', undefined, 'ms.solutionLoaded');
+
+  // Run Custom Tool: project items whose Custom Tool (Generator metadata) is set (.resx, .settings, .tt, MSBuild:Target).
+  api.context('runCustomTool', `${kind('file')} && ${flag('customTool')} && ${flag('present')}`, '1_build@2');
 
   // Resource scripts (ResourceCompile items) and C++ projects: Resource View and the resource designer.
   const resourceScript = `${kind('file')} && ${flag('ResourceCompile')} && ${flag('present')}`;
@@ -29,8 +34,8 @@ module.exports = api => {
   api.context('localizationManager', `${kind('file')} && ${flag('EmbeddedResource')} && ${flag('present')} && ${dotnet}`, '4_manage@5');
 
   // Add > Application Manifest File (VS: Add > New Item > Application Manifest File).
-  api.menu('drlove.add', 'addApplicationManifest', `${kind('project|folder')} && ${editable} && ${flag('cs|vb|fs|cpp')}`, '1@5');
+  api.menu('ms.add', 'addApplicationManifest', `${kind('project|folder')} && ${editable} && ${flag('cs|vb|fs|cpp')}`, '1@5');
   // Project Tools: the Application > Assembly Information... dialog and the Signing page of .NET projects.
-  api.menu('drlove.projectTools', 'assemblyInformation', `${kind('project')} && ${editable} && ${dotnet}`, '3@1');
-  api.menu('drlove.projectTools', 'signing', `${kind('project')} && ${editable} && ${dotnet}`, '3@2');
+  api.menu('ms.projectTools', 'assemblyInformation', `${kind('project')} && ${editable} && ${dotnet}`, '3@1');
+  api.menu('ms.projectTools', 'signing', `${kind('project')} && ${editable} && ${dotnet}`, '3@2');
 };

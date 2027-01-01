@@ -53,13 +53,22 @@ export interface LaunchPlan {
   env: Record<string, string>;
   extra: string[];
   url?: string;
+  /** The command is a command line for the shell (JavaScript / TypeScript projects). */
+  shell?: boolean;
 }
+
+/** JavaScript / TypeScript project of the Visual Studio JavaScript SDK (.esproj). */
+export const isJavaScriptProject = (project: string): boolean => /\.esproj$/i.test(project);
 
 // Mirrors dotnet run and the Visual Studio local debugger defaults.
 // C++ projects use the LocalDebugger* properties (Debugging property page); .NET projects use the launch profile,
 // then RunCommand/RunArguments, then the built target. Values still containing unexpanded $(...) are ignored.
+// JavaScript / TypeScript projects run their StartupCommand (evaluated with evaluateProperties; npm start when unset) in
+// the project folder, like Visual Studio.
 export function launchPlan(project: string, evaluation: Evaluation, profile?: LaunchProfile): LaunchPlan {
   const directory = path.dirname(project);
+  if (isJavaScriptProject(project))
+    return { command: evaluation.properties.StartupCommand?.trim() || 'npm start', args: [], cwd: directory, env: {}, extra: [], shell: true };
   if (evaluation.language === 'cpp') {
     const props = evaluation.properties;
     const command = props.LocalDebuggerCommand && !props.LocalDebuggerCommand.includes('$(') ? props.LocalDebuggerCommand : evaluation.targetPath;
@@ -103,10 +112,13 @@ export interface DebugConfiguration {
   [key: string]: unknown;
 }
 
-// VS Code debug configuration equivalent to F5 in Visual Studio: cppvsdbg (Windows) or cppdbg for C++, coreclr for .NET.
+// VS Code debug configuration equivalent to F5 in Visual Studio: cppvsdbg (Windows) or cppdbg for C++, coreclr for .NET,
+// and for JavaScript / TypeScript projects VS Code's JavaScript debugger, which runs the startup command in a debug
+// terminal and debugs the Node.js processes it starts.
 export function debugConfiguration(project: string, evaluation: Evaluation, profile?: LaunchProfile, platform = process.platform): DebugConfiguration {
   const plan = launchPlan(project, evaluation, profile);
   const name = `MS: ${path.basename(project, path.extname(project))}`;
+  if (plan.shell) return { type: 'node-terminal', request: 'launch', name, command: plan.command, cwd: plan.cwd };
   if (evaluation.language === 'cpp') {
     return platform === 'win32'
       ? {
@@ -133,8 +145,9 @@ export function debugConfiguration(project: string, evaluation: Evaluation, prof
   return config;
 }
 
-// Extension providing the debugger used by debugConfiguration().
-export function debuggerExtension(language: Evaluation['language']): { id: string; label: string } {
+// Extension providing the debugger used by debugConfiguration(): VS Code's built-in JavaScript debugger for .esproj.
+export function debuggerExtension(language: Evaluation['language'], project?: string): { id: string; label: string } {
+  if (project && isJavaScriptProject(project)) return { id: 'ms-vscode.js-debug', label: 'JavaScript Debugger (ms-vscode.js-debug)' };
   return language === 'cpp'
     ? { id: 'ms-vscode.cpptools', label: 'C/C++ (ms-vscode.cpptools)' }
     : { id: 'ms-dotnettools.csharp', label: 'C# (ms-dotnettools.csharp)' };
@@ -149,4 +162,71 @@ export function defaultLaunchSettings(project: string, evaluation: Evaluation): 
   else profile.commandLineArgs = '';
   void evaluation;
   return JSON.stringify({ $schema: 'https://json.schemastore.org/launchsettings.json', profiles: { [name]: profile } }, null, 2) + '\n';
+}
+
+// ---- Launch Profiles window ----
+
+/** Profile kinds offered by New in the Launch Profiles window (commandName values of Visual Studio's launch targets). */
+export const profileKinds = ['Project', 'Executable', 'IISExpress', 'Docker', 'SdkContainer', 'WSL2'];
+
+export interface ProfileField {
+  key: string;
+  type: 'text' | 'bool' | 'file' | 'folder';
+  /** commandName values showing the field; other kinds show the fields of every kind marked `common`. */
+  kinds: string[];
+  common?: boolean;
+  /** Value when the property is absent (Visual Studio's default). */
+  default?: boolean;
+}
+
+/** Properties of a profile edited in the Launch Profiles window, by kind, in Visual Studio's order. */
+export const profileFields: ProfileField[] = [
+  { key: 'executablePath', type: 'file', kinds: ['Executable'] },
+  { key: 'commandLineArgs', type: 'text', kinds: ['Project', 'Executable', 'WSL2'], common: true },
+  { key: 'workingDirectory', type: 'folder', kinds: ['Project', 'Executable'], common: true },
+  { key: 'applicationUrl', type: 'text', kinds: ['Project'] },
+  { key: 'launchBrowser', type: 'bool', kinds: ['Project', 'IISExpress', 'Docker', 'SdkContainer', 'WSL2'] },
+  { key: 'launchUrl', type: 'text', kinds: ['Project', 'IISExpress', 'Docker', 'SdkContainer', 'WSL2'] },
+  { key: 'distributionName', type: 'text', kinds: ['WSL2'] },
+  { key: 'publishAllPorts', type: 'bool', kinds: ['Docker', 'SdkContainer'] },
+  { key: 'useSSL', type: 'bool', kinds: ['Docker', 'SdkContainer'] },
+  { key: 'DockerfileRunArguments', type: 'text', kinds: ['Docker'] },
+  { key: 'containerRunArguments', type: 'text', kinds: ['SdkContainer'] },
+  { key: 'dotnetRunMessages', type: 'bool', kinds: ['Project'] },
+  { key: 'hotReloadEnabled', type: 'bool', kinds: ['Project', 'IISExpress'], default: true },
+  { key: 'nativeDebugging', type: 'bool', kinds: ['Project', 'Executable', 'IISExpress'] },
+  { key: 'sqlDebugging', type: 'bool', kinds: ['Project', 'Executable', 'IISExpress'] },
+  { key: 'jsWebView2Debugging', type: 'bool', kinds: ['Project', 'Executable'] },
+  { key: 'remoteDebugEnabled', type: 'bool', kinds: ['Project', 'Executable'] },
+  { key: 'remoteDebugMachine', type: 'text', kinds: ['Project', 'Executable'] }
+];
+
+/** Fields shown for a profile kind. */
+export function fieldsOf(commandName: string): ProfileField[] {
+  const known = profileFields.some(f => f.kinds.includes(commandName));
+  return profileFields.filter(f => known ? f.kinds.includes(commandName) : f.common);
+}
+
+/** New profile of a kind, as Visual Studio creates it (web projects open the browser in the Development environment). */
+export function newProfile(commandName: string, web: boolean): Record<string, unknown> {
+  const development = { environmentVariables: { [web ? 'ASPNETCORE_ENVIRONMENT' : 'DOTNET_ENVIRONMENT']: 'Development' } };
+  const container = { launchBrowser: true, launchUrl: '{Scheme}://{ServiceHost}:{ServicePort}', publishAllPorts: true, useSSL: true };
+  switch (commandName) {
+    case 'Project': return web ? { commandName, launchBrowser: true, ...development } : { commandName };
+    case 'Executable': return { commandName, executablePath: '' };
+    case 'IISExpress': return { commandName, launchBrowser: true, ...development };
+    case 'Docker':
+    case 'SdkContainer': return { commandName, ...container };
+    case 'WSL2': return { commandName, launchBrowser: web, ...web ? development : {}, distributionName: '' };
+    default: return { commandName };
+  }
+}
+
+/** First free profile name: `base`, then "base 2", "base 3"... (names compared without case, like Visual Studio). */
+export function uniqueProfileName(names: string[], base: string): string {
+  const taken = new Set(names.map(n => n.toLowerCase()));
+  for (let i = 1; ; i++) {
+    const name = i === 1 ? base : `${base} ${i}`;
+    if (!taken.has(name.toLowerCase())) return name;
+  }
 }

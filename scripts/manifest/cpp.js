@@ -15,15 +15,15 @@ module.exports = api => {
 
   // C++ project: Project Tools submenu, Retarget Projects at the top level (like Visual Studio).
   const project = `${kind('project')} && ${cpp} && ${editable}`;
-  api.menu('drlove.projectTools', 'cppPropertyManager', project, '3_cpp@1');
-  api.menu('drlove.projectTools', 'cppFilters', project, '3_cpp@2');
-  api.menu('drlove.projectTools', 'cppPrecompiledHeaders', project, '3_cpp@3');
-  api.menu('drlove.projectTools', 'cppModules', project, '3_cpp@4');
-  api.menu('drlove.projectTools', 'cppBuildCustomizations', project, '3_cpp@5');
-  api.menu('drlove.projectTools', 'cppCustomBuildTool', project, '3_cpp@6');
-  api.menu('drlove.projectTools', 'cppToolsets', project, '3_cpp@7');
-  api.menu('drlove.analyzeMenu', 'cppPchDiagnostics', project, '3_cpp@1');
-  api.menu('drlove.add', 'cppNewModule', project, '1@5');
+  api.menu('ms.projectTools', 'cppPropertyManager', project, '3_cpp@1');
+  api.menu('ms.projectTools', 'cppFilters', project, '3_cpp@2');
+  api.menu('ms.projectTools', 'cppPrecompiledHeaders', project, '3_cpp@3');
+  api.menu('ms.projectTools', 'cppModules', project, '3_cpp@4');
+  api.menu('ms.projectTools', 'cppBuildCustomizations', project, '3_cpp@5');
+  api.menu('ms.projectTools', 'cppCustomBuildTool', project, '3_cpp@6');
+  api.menu('ms.projectTools', 'cppToolsets', project, '3_cpp@7');
+  api.menu('ms.analyzeMenu', 'cppPchDiagnostics', project, '3_cpp@1');
+  api.menu('ms.add', 'cppNewModule', project, '1@5');
   api.context('cppRetarget', project, '5_settings@5');
   api.context('cppRetarget', kind('solution'), '2_config@6');
   // C++ filters and files.

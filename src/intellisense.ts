@@ -4,9 +4,9 @@
 // - Visual C++ projects (.vcxproj) of the solutions: MSBuild evaluation for the active solution configuration,
 // - CMake folder projects: File API compile groups of the selected configuration,
 // drive IntelliSense. The C/C++ extension asks once per folder whether to use MS Solution Manager
-// (C_Cpp.default.configurationProvider, which stores the extension id drlove.drlove-solution-manager).
+// (C_Cpp.default.configurationProvider, which stores the extension id drlove.ms-solution-manager).
 // Configurations are computed on demand and cached; the C/C++ extension is notified when project files, the active
-// configuration or a CMake configure change them. drlove.cppIntelliSense = false unregisters the provider.
+// configuration or a CMake configure change them. ms.cppIntelliSense = false unregisters the provider.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -17,6 +17,7 @@ import {
 import { evaluateProperties } from './core/SolutionParser';
 import { FolderProjects } from './views/FolderProjects';
 import { configurationLabel, isUnloaded, SolutionExplorer } from './views/SolutionExplorer';
+import { setting, affects } from './renamed';
 
 // Interfaces of the vscode-cpptools API (https://github.com/microsoft/vscode-cpptools-api) used here.
 interface CppToolsApi extends vscode.Disposable {
@@ -312,7 +313,7 @@ export function registerIntelliSense(context: vscode.ExtensionContext, explorer:
     }, 1000);
   };
   const provider = new CppConfigurations(context.extension.id, explorer, folders, notify);
-  const enabled = () => vscode.workspace.getConfiguration('drlove').get<boolean>('cppIntelliSense', true);
+  const enabled = () => setting<boolean>('cppIntelliSense', true);
 
   const connect = async () => {
     if (api || connecting || !enabled() || !vscode.workspace.isTrusted) return;
@@ -362,7 +363,7 @@ export function registerIntelliSense(context: vscode.ExtensionContext, explorer:
     vscode.extensions.onDidChange(() => void connect()),
     vscode.workspace.onDidGrantWorkspaceTrust(() => void connect()),
     vscode.workspace.onDidChangeConfiguration(event => {
-      if (!event.affectsConfiguration('drlove.cppIntelliSense')) return;
+      if (!affects(event, 'cppIntelliSense')) return;
       if (enabled()) void connect();
       else disconnect();
     }),

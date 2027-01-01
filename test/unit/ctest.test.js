@@ -166,7 +166,7 @@ test('Environment of debugged programs: ENVIRONMENT, then ENVIRONMENT_MODIFICATI
 });
 
 test('CMake projects with tests: enable_testing() or include(CTest) at the top level', t => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drlove-ctest-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-ctest-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const write = (name, text) => {
     const file = path.join(dir, name);

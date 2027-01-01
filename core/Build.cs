@@ -2,7 +2,11 @@ using System.Diagnostics;
 
 static class Build
 {
-    static readonly string[] Targets = ["Build", "Rebuild", "Clean", "Restore", "Publish", "Test", "Pack"];
+    // Compile: one C++ source file (ClCompile with SelectedFiles, Visual Studio's Ctrl+F7). Custom: the MSBuild targets
+    // and global properties of "Run MSBuild Target...".
+    static readonly string[] Targets = ["Build", "Rebuild", "Clean", "Restore", "Publish", "Test", "Pack", "Compile", "Custom"];
+    static readonly string[] Verbosities = ["quiet", "minimal", "normal", "detailed", "diagnostic"];
+    static readonly System.Text.RegularExpressions.Regex Name = new(@"^[A-Za-z_][A-Za-z0-9_.\-]*$");
 
     // Escapes MSBuild separators so the whole value reaches MSBuild as a single property.
     public static void Property(this ProcessStartInfo start, string name, string value)
@@ -13,11 +17,39 @@ static class Build
 
     static string Command(string target) => target switch
     {
-        "Clean" => "clean", "Restore" => "restore", "Publish" => "publish", "Test" => "test", "Pack" => "pack", _ => "build"
+        "Clean" => "clean", "Restore" => "restore", "Publish" => "publish", "Test" => "test", "Pack" => "pack",
+        "Compile" or "Custom" => "msbuild", _ => "build"
     };
 
+    // Targets of "Run MSBuild Target...", separated by semicolons, each a valid MSBuild name.
+    static string CustomTargets(Request request)
+    {
+        var targets = (request.OptionalText("targets") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (targets.Length == 0 || targets.Any(t => !Name.IsMatch(t)))
+            throw new ArgumentException(L.T("Enter one or more MSBuild target names separated by semicolons."));
+        return string.Join(";", targets);
+    }
+
+    // The C++ targets select the ClCompile items whose %(Identity) equals SelectedFiles as text, so the file is spelled like
+    // its Include: the literal value, the full path when the Include starts with a directory property ($(ProjectDir),
+    // $(MSBuildThisFileDirectory) of shared items...), otherwise the relative path Visual Studio writes.
+    static string SelectedFile(string project, string source)
+    {
+        var directory = Path.GetDirectoryName(project)!;
+        var full = Path.GetFullPath(source);
+        var includes = System.Xml.Linq.XDocument.Load(project).Descendants().Where(e => e.Name.LocalName == "ClCompile")
+            .SelectMany(e => (e.Attribute("Include")?.Value ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .ToList();
+        var literal = includes.FirstOrDefault(i => !i.Contains("$(") && !i.Contains('*') && Solution.Paths.Equals(Solution.Resolve(directory, i), full));
+        if (literal != null) return literal;
+        if (includes.Any(i => i.Contains("$(") && Solution.Paths.Equals(i[(i.LastIndexOfAny(['\\', '/', ')']) + 1)..], Path.GetFileName(full))))
+            return full;
+        var relative = Path.GetRelativePath(directory, full);
+        return relative.StartsWith("..") || Path.IsPathRooted(relative) ? full : relative;
+    }
+
     // Unloaded projects are excluded with a temporary solution filter, like Visual Studio.
-    static List<string> Loaded(Solution solution)
+    internal static List<string> Loaded(Solution solution)
     {
         var unloaded = (solution.Settings?.Unloaded ?? []).ToHashSet(Solution.Paths);
         var loaded = (solution.Settings?.Loaded ?? []).ToHashSet(Solution.Paths);
@@ -30,11 +62,11 @@ static class Build
     // Canonical MSBuild format so the message lands in the Problems panel.
     static int Fail(string file, string message)
     {
-        Console.Error.WriteLine($"{file} : error DRLOVE1: {message}");
+        Console.Error.WriteLine($"{file} : error MS0001: {message}");
         return 1;
     }
 
-    static void Warn(string file, string message) => Console.Error.WriteLine($"{file} : warning DRLOVE2: {message}");
+    static void Warn(string file, string message) => Console.Error.WriteLine($"{file} : warning MS0002: {message}");
 
     // Returns the Visual Studio MSBuild able to load the .NET SDK when native builds include SDK projects, or why none can.
     static async Task<(string? MsBuild, string? Problem)> Engine(bool native, IReadOnlyCollection<string> projects, string directory)
@@ -55,7 +87,7 @@ static class Build
     }
 
     // Builds one project (request.Project) or the loaded projects of the solution and returns the process exit code
-    // (2 when cancelled). Output is streamed to the console; setup failures are reported as DRLOVE1 diagnostics.
+    // (2 when cancelled). Output is streamed to the console; setup failures are reported as MS0001 diagnostics.
     public static async Task<int> Execute(Solution solution, Request request)
     {
         if (!Targets.Contains(request.Target)) throw new ArgumentException(L.T("This MSBuild target is not supported."));
@@ -73,22 +105,59 @@ static class Build
             var file = solution.FullPath(project);
             if (Evaluation.LanguageOf(file) == "shared")
                 throw new InvalidOperationException(L.T("A shared project is built by the projects that import it."));
+            if (target == "Compile" && Evaluation.LanguageOf(file) != "cpp")
+                throw new InvalidOperationException(L.T("Compile applies to the source files of C++ projects."));
             native = await Evaluation.UsesNativeMsBuild(file);
             packagesConfig = PackagesConfig.FileOf(file) != null ? [file] : [];
             var (msbuild, problem) = await Engine(native, [file], Path.GetDirectoryName(file)!);
             if (problem != null) return Fail(file, problem);
             if (native && target == "Test") throw new InvalidOperationException(L.T("Tests are run with dotnet test on .NET SDK projects."));
             var evaluation = await Evaluation.Read(solution, project);
-            start = await Evaluation.ProjectCommand(solution, project, Command(target));
+            // Publish with a profile (Publish window): the .NET SDK imports the profile named by PublishProfile; its
+            // configuration and platform replace the solution's, and PublishDir carries the folder of web Folder profiles.
+            var profile = target == "Publish" ? request.OptionalText("publishProfile") : null;
+            ConfigurationPair? configuration = null;
+            if (profile != null)
+            {
+                var active = solution.ResolveConfiguration(project);
+                configuration = new ConfigurationPair(request.OptionalText("configuration") ?? active.ConfigurationName,
+                    request.OptionalText("platform") ?? active.Platform);
+            }
+            start = await Evaluation.ProjectCommand(solution, project, Command(target), configuration);
             if (msbuild != null) start.FileName = msbuild;
             // A package contains every target framework of a multi-targeted project.
             if (evaluation.TargetFrameworks.Length > 1 && target is not ("Restore" or "Clean" or "Pack"))
-                start.Property("TargetFramework", evaluation.TargetFramework);
+                start.Property("TargetFramework", (profile != null ? request.OptionalText("framework") : null) ?? evaluation.TargetFramework);
             if (request.Flag == true) start.Property("BuildProjectReferences", "false");
+            if (target == "Compile")
+            {
+                // Like Visual Studio's Compile (Ctrl+F7): the ClCompile target restricted to one file, without linking.
+                var source = request.OptionalText("file") ?? throw new ArgumentException(L.T("No file was specified."));
+                start.Property("SelectedFiles", SelectedFile(file, source));
+            }
+            if (target == "Custom")
+                foreach (var (name, value) in request.Field<Dictionary<string, string>>("properties") ?? [])
+                {
+                    if (!Name.IsMatch(name)) throw new ArgumentException(L.T("Invalid MSBuild property name: {0}", name));
+                    start.Property(name, value);
+                }
+            if (profile != null)
+            {
+                start.Property("PublishProfile", profile);
+                if (request.OptionalText("publishDir") is { Length: > 0 } publishDir) start.Property("PublishDir", publishDir);
+            }
         }
         else
         {
+            if (target is "Compile" or "Custom") throw new InvalidOperationException(L.T("Select a project."));
             var loaded = Loaded(solution);
+            // Build Selection: the selected projects (or those of a solution folder) among the loaded ones.
+            if (request.Field<string[]>("projects") is { } selection)
+            {
+                var wanted = selection.Select(Path.GetFullPath).ToHashSet(Solution.Paths);
+                loaded = loaded.Where(wanted.Contains).ToList();
+                if (loaded.Count == 0) throw new InvalidOperationException(L.T("None of the selected projects is loaded."));
+            }
             var all = solution.Model.SolutionProjects.Count(p => Solution.Supported(p.FilePath) && File.Exists(solution.FullPath(p)) &&
                 Evaluation.LanguageOf(p.FilePath) != "shared");
             native = false;
@@ -105,7 +174,7 @@ static class Build
                 if (solution.FilterPath != null && solution.Filter!.SetEquals(loaded)) file = solution.FilterPath;
                 else
                 {
-                    temporary = Path.Combine(Path.GetTempPath(), $"drlove-{Guid.NewGuid():N}.slnf");
+                    temporary = Path.Combine(Path.GetTempPath(), $"ms-{Guid.NewGuid():N}.slnf");
                     await File.WriteAllBytesAsync(temporary, Solution.FilterBytes(temporary, solution.FilePath, loaded));
                     file = temporary;
                 }
@@ -126,8 +195,14 @@ static class Build
             if (native && target is "Build" or "Rebuild" or "Publish" or "Pack") start.ArgumentList.Add("-restore");
             var restoresPackagesConfig = packagesConfig.Count > 0 && target is "Restore" or "Build" or "Rebuild" or "Publish";
             if (restoresPackagesConfig) start.Property("RestorePackagesConfig", "true");
-            if (native || target == "Rebuild") start.ArgumentList.Add("-target:" + target);
-            start.ArgumentList.Add("-verbosity:minimal");
+            if (target == "Compile") start.ArgumentList.Add("-target:ClCompile");
+            else if (target == "Custom") start.ArgumentList.Add("-target:" + CustomTargets(request));
+            else if (native || target == "Rebuild") start.ArgumentList.Add("-target:" + target);
+            var verbosity = request.OptionalText("verbosity");
+            start.ArgumentList.Add("-verbosity:" + (verbosity != null && Verbosities.Contains(verbosity) ? verbosity : "minimal"));
+            // Parallel project builds (Visual Studio's "maximum number of parallel project builds"); 0 keeps the build tool's default.
+            if (target != "Test" && request.Field<int?>("maxCpuCount") is int nodes && nodes > 0)
+                start.ArgumentList.Add($"-maxCpuCount:{nodes}");
             // "Build with Binary Log" (diagnostics feature area): the whole build is recorded for the structured log viewer.
             if (request.OptionalText("binaryLog") is { Length: > 0 } binaryLog)
             {
@@ -138,7 +213,8 @@ static class Build
             if (target != "Test")
             {
                 start.ArgumentList.Add("-nodeReuse:false");
-                start.ArgumentList.Add("-consoleLoggerParameters:NoSummary;DisableConsoleColor");
+                // The build terminal shows MSBuild's colors: ANSI sequences, even though the output is redirected.
+                start.ArgumentList.Add("-consoleLoggerParameters:NoSummary;" + (request.Field<bool>("colors") ? "ForceConsoleColor" : "DisableConsoleColor"));
             }
             start.Property("GenerateFullPaths", "true");
             start.UseShellExecute = false;

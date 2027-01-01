@@ -6,7 +6,9 @@
 // listed by ctest once the project is configured (src/core/CTest.ts), at their add_test line. Run and Debug build first,
 // like Visual Studio, then report outcomes, durations, failure messages with their location (and stack) and the test
 // output. Debug attaches the C# extension's debugger to the .NET test host or the C/C++ debugger to the CppUnitTest
-// host, or starts the Google Test, Boost.Test or CTest program under the C/C++ debugger. drlove.testExplorer "auto"
+// host, or starts the Google Test, Boost.Test or CTest program under the C/C++ debugger. The Run profile also runs
+// continuously (Live Unit Testing): changes of a test project or of the projects it references rerun its tests.
+// ms.testExplorer "auto"
 // leaves the .NET tests to the C# Dev Kit and the CTest tests to CMake Tools when they are installed (each has its own
 // Test Explorer); no other extension runs the tests of Visual Studio C++ projects.
 import * as fs from 'node:fs';
@@ -33,11 +35,16 @@ import {
 import { l10n } from './core/l10n';
 import { FolderProjects } from './views/FolderProjects';
 import { isUnloaded, same, SolutionExplorer } from './views/SolutionExplorer';
+import { setting, affects } from './renamed';
 
 const devKit = 'ms-dotnettools.csdevkit';
 const cmakeTools = 'ms-vscode.cmake-tools';
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const key = (file: string) => process.platform === 'win32' ? file.toLowerCase() : file;
+// Files whose changes rerun the tests of a continuous run (sources, resources, project and CMake files), and the
+// build output and tool folders that are ignored.
+const liveFile = /(\.(cs|vb|fs|fsi|fsx|c|cc|cpp|cxx|h|hh|hpp|hxx|ixx|cppm|inl|xaml|resx|razor|cshtml|props|targets|[a-z]+proj|cmake)|[\\/](CMakeLists\.txt|CMakePresets\.json|CMakeUserPresets\.json|vcpkg\.json|appsettings(\.[^\\/]+)?\.json))$/i;
+const liveIgnored = /[\\/](bin|obj|out|build|\.vs|\.git|node_modules|TestResults|x64|x86|Win32|ARM64|Debug|Release)[\\/]/i;
 
 // Test coverage API of VS Code 1.88+ (the extension supports 1.85): the coverage profile exists when it is there.
 type CoverageLocation = vscode.Position | vscode.Range;
@@ -53,19 +60,21 @@ function coverageApi(): CoverageApi | undefined {
 }
 
 export interface TestExplorer {
-  /** The test controller, while the Test Explorer is enabled (drlove.testExplorer). */
+  /** The test controller, while the Test Explorer is enabled (ms.testExplorer). */
   readonly controller: vscode.TestController | undefined;
+  /** The Run profile, which also runs continuously (Live Unit Testing), while the Test Explorer is enabled. */
+  readonly runProfile: vscode.TestRunProfile | undefined;
   /** Lists the test projects again and rediscovers the tests of the expanded ones. */
   refresh(): Promise<void>;
 }
 
 /**
- * Tests that the extension shows (drlove.testExplorer): all ("on"), none ("off"), or ("auto") the .NET tests unless the
+ * Tests that the extension shows (ms.testExplorer): all ("on"), none ("off"), or ("auto") the .NET tests unless the
  * C# Dev Kit is installed and the CTest tests unless CMake Tools is installed. The tests of Visual Studio C++ projects,
  * which no other extension runs, are shown unless "off", on Windows (Visual Studio's test platform runs them).
  */
 export function testKinds(): { dotnet: boolean; ctest: boolean; native: boolean } {
-  const mode = vscode.workspace.getConfiguration('drlove').get<string>('testExplorer', 'auto');
+  const mode = setting<string>('testExplorer', 'auto');
   const native = process.platform === 'win32' && mode !== 'off';
   if (mode !== 'auto') return { dotnet: mode === 'on', ctest: mode === 'on', native };
   return { dotnet: !vscode.extensions.getExtension(devKit), ctest: !vscode.extensions.getExtension(cmakeTools), native };
@@ -89,13 +98,14 @@ export function registerTesting(context: vscode.ExtensionContext, explorer: Solu
   update();
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration(event => {
-      if (event.affectsConfiguration('drlove.testExplorer')) update();
+      if (affects(event, 'testExplorer')) update();
     }),
     vscode.extensions.onDidChange(update),
     { dispose: () => tests?.dispose() }
   );
   return {
     get controller() { return tests?.controller; },
+    get runProfile() { return tests?.runProfile; },
     refresh: () => tests?.refresh() ?? Promise.resolve()
   };
 }
@@ -127,7 +137,8 @@ interface TestProject {
 }
 
 class Tests {
-  readonly controller = vscode.tests.createTestController('drlove.tests', 'MS Solution Manager');
+  readonly controller = vscode.tests.createTestController('ms.tests', 'MS Solution Manager');
+  readonly runProfile: vscode.TestRunProfile;
   private readonly output = vscode.window.createOutputChannel('MS — Tests');
   private readonly projects = new Map<string, TestProject>();
   private readonly disposables: vscode.Disposable[] = [];
@@ -151,7 +162,9 @@ class Tests {
       }
     };
     this.controller.refreshHandler = () => this.refresh();
-    this.controller.createRunProfile(l10n.t('Run'), vscode.TestRunProfileKind.Run, (request, token) => this.run(request, token, false), true);
+    // Run supports continuous runs (the Testing view's eye button), like Visual Studio's Live Unit Testing.
+    this.runProfile = this.controller.createRunProfile(l10n.t('Run'), vscode.TestRunProfileKind.Run, (request, token) => request.continuous
+      ? this.continuous(request, token) : this.run(request, token, false), true, undefined, true);
     this.controller.createRunProfile(l10n.t('Debug'), vscode.TestRunProfileKind.Debug, (request, token) => this.run(request, token, true), true);
     // Like Visual Studio's Analyze Code Coverage: the .NET tests run with Microsoft Code Coverage (or coverlet), and the
     // covered lines, branches and methods show in the editors and the Test Coverage view.
@@ -187,7 +200,7 @@ class Tests {
       // under the debugger report their output and exit code.
       vscode.debug.registerDebugAdapterTrackerFactory('*', {
         createDebugAdapterTracker: session => {
-          const marker = session.configuration.drloveTestHost;
+          const marker = session.configuration.msTestHost;
           return typeof marker === 'string' ? {
             onDidSendMessage: (message: Message) => {
               const handlers = this.sessions.get(marker);
@@ -212,7 +225,7 @@ class Tests {
     for (const entry of this.projects.values()) if (entry.resolved) await this.discover(entry);
   }
 
-  /** drlove.testExplorer or the installed extensions changed: the test projects of the kinds now shown are listed. */
+  /** ms.testExplorer or the installed extensions changed: the test projects of the kinds now shown are listed. */
   kindsChanged(): void {
     const kinds = testKinds();
     if (kinds.dotnet === this.kinds.dotnet && kinds.ctest === this.kinds.ctest && kinds.native === this.kinds.native) return;
@@ -437,6 +450,87 @@ class Tests {
       entry.ctests.set(item.id, { test, item });
       return item;
     }));
+  }
+
+  // ===== Live Unit Testing =====
+  // A continuous run (the eye button of the Testing view) waits for changes of the source, resource and project files
+  // of the selected test projects and of the projects they reference, marks their results outdated, then runs their
+  // selected tests again (built first, like every run), until it is stopped. Changes during a run go to the next one.
+  private continuous(request: vscode.TestRunRequest, token: vscode.CancellationToken): void {
+    const changed = new Set<string>();
+    let timer: NodeJS.Timeout | undefined;
+    let active = false;
+    const schedule = (delay = 1000) => {
+      clearTimeout(timer);
+      if (!token.isCancellationRequested) timer = setTimeout(() => void fire(), delay);
+    };
+    const fire = async () => {
+      if (active || this.running || this.explorer.busy || this.explorer.building) return schedule(2000);
+      const files = [...changed];
+      changed.clear();
+      active = true;
+      try {
+        const entries = await this.affected(request, files);
+        if (!entries.length || token.isCancellationRequested) return;
+        for (const entry of entries) this.controller.invalidateTestResults(entry.item);
+        const include = request.include?.filter(item => entries.includes(this.projectOf(item)!)) ?? entries.map(entry => entry.item);
+        // A continuous request: VS Code does not open the failure peek of each run (testing.automaticallyOpenPeekViewDuringAutoRun).
+        await this.run(new vscode.TestRunRequest(include, request.exclude, request.profile, true), token, false);
+      } catch (error) {
+        this.output.appendLine(errorText(error));
+      } finally {
+        active = false;
+        if (changed.size) schedule();
+      }
+    };
+    const watcher = vscode.workspace.createFileSystemWatcher('**/*');
+    const onChange = (uri: vscode.Uri) => {
+      if (!liveFile.test(uri.fsPath) || liveIgnored.test(`/${vscode.workspace.asRelativePath(uri, false)}`)) return;
+      changed.add(uri.fsPath);
+      schedule();
+    };
+    const subscriptions = [watcher, watcher.onDidChange(onChange), watcher.onDidCreate(onChange), watcher.onDidDelete(onChange)];
+    token.onCancellationRequested(() => {
+      clearTimeout(timer);
+      for (const subscription of subscriptions) subscription.dispose();
+    });
+  }
+
+  /** Test projects of a continuous request that the changed files affect. */
+  private async affected(request: vscode.TestRunRequest, files: string[]): Promise<TestProject[]> {
+    if (!this.loaded) await this.load();
+    const candidates = new Set<TestProject>();
+    for (const item of request.include ?? [...this.projects.values()].map(entry => entry.item)) {
+      const entry = this.projectOf(item);
+      if (entry) candidates.add(entry);
+    }
+    const result: TestProject[] = [];
+    for (const entry of candidates) {
+      const folders = await this.sourceFolders(entry);
+      if (files.some(file => folders.some(folder => key(file).startsWith(key(folder) + path.sep)))) result.push(entry);
+    }
+    return result;
+  }
+
+  /** Folders whose files a test project depends on: its own and those of the projects it references, transitively. */
+  private async sourceFolders(entry: TestProject): Promise<string[]> {
+    if (entry.folder) return [entry.folder.directory];
+    const folders: string[] = [];
+    const queue = [entry.project];
+    const seen = new Set<string>();
+    while (queue.length) {
+      const project = queue.shift()!;
+      if (seen.has(key(project))) continue;
+      seen.add(key(project));
+      folders.push(path.dirname(project));
+      try {
+        for (const reference of (await this.explorer.evaluation(entry.solution, project)).references)
+          if (reference.kind === 'ProjectReference' && reference.path) queue.push(reference.path);
+      } catch {
+        // Not evaluated (unloaded, invalid): its own folder only.
+      }
+    }
+    return folders;
   }
 
   // ===== Run and Debug =====
@@ -683,7 +777,7 @@ class Tests {
     const outcomes = new Map<number, CTestOutcome>();
     const skipped = new Map<number, string>();
     const reports: CTestReport[] = [];
-    const junit = supportsJUnit(version) ? path.join(build, 'Testing', 'Temporary', 'DrLove.junit.xml') : undefined;
+    const junit = supportsJUnit(version) ? path.join(build, 'Testing', 'Temporary', 'MS.junit.xml') : undefined;
     for (const names of whole ? [undefined] : nameGroups(tests.map(value => value.test.name))) {
       if (signal.aborted) return;
       if (junit) {
@@ -817,16 +911,16 @@ class Tests {
     this.sessions.set(marker, { exited: code => exitCode = code, output: text => run.appendOutput(text.replace(/\r?\n/g, '\r\n'), undefined, item) });
     const subscriptions = [
       vscode.debug.onDidStartDebugSession(started => {
-        if (started.configuration.drloveTestHost === marker) session = started;
+        if (started.configuration.msTestHost === marker) session = started;
       }),
       vscode.debug.onDidTerminateDebugSession(stopped => {
-        if (stopped.configuration.drloveTestHost === marker) ended();
+        if (stopped.configuration.msTestHost === marker) ended();
       })
     ];
     const stop = () => void (session && vscode.debug.stopDebugging(session));
     signal.addEventListener('abort', stop);
     try {
-      if (!await vscode.debug.startDebugging(folder, { ...configuration, drloveTestHost: marker }, { testRun: run } as vscode.DebugSessionOptions))
+      if (!await vscode.debug.startDebugging(folder, { ...configuration, msTestHost: marker }, { testRun: run } as vscode.DebugSessionOptions))
         throw new Error(l10n.t('Unable to start the debugger for {0}.', item.label));
       if (signal.aborted) stop();
       await terminated;
@@ -850,7 +944,7 @@ class Tests {
     try {
       const started = await vscode.debug.startDebugging(folder, {
         type: entry.native ? 'cppvsdbg' : /^\.NET ?Framework/i.test(framework) ? 'clr' : 'coreclr', request: 'attach', name: l10n.t('Debug Tests — {0}', entry.name),
-        processId, drloveTestHost: marker
+        processId, msTestHost: marker
       }, { testRun: run } as vscode.DebugSessionOptions);
       if (started) await Promise.race([configured, new Promise(resolve => timer = setTimeout(resolve, 10000))]);
       return started;

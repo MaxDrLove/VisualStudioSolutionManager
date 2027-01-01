@@ -19,7 +19,7 @@ sealed class CppEvaluation
 // path macros, and transactions editing the .vcxproj (and its .filters) while preserving their format.
 static class CppProject
 {
-    const string ProbeFile = "__drlove_definition__";
+    const string ProbeFile = "__ms_definition__";
 
     // Project file of the request, which must be a C++ project of the solution.
     public static (SolutionProjectModel Entry, string Path) Of(Solution solution, Request request)

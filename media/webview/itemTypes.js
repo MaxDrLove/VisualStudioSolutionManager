@@ -9,7 +9,6 @@
   let request;
   let search = '';
   let typeFilter = ALL;
-  let newType = '';
   let target;
   let newName = '';
   const selected = new Set();

@@ -1,5 +1,6 @@
 // Git output parsing for the Solution Explorer Git commands: `git blame --line-porcelain` (Annotate), `git show
-// --name-status` (files of a commit in View History) and repository-relative paths.
+// --name-status` (files of a commit in View History) and repository-relative paths; the status summary of the
+// projects and solutions (badges of Solution Explorer).
 import * as path from 'node:path';
 import { l10n } from './l10n';
 
@@ -87,3 +88,48 @@ export function parseNameStatus(text: string): CommitFile[] {
 export function repositoryPath(root: string, file: string): string {
   return path.relative(root, file).split(path.sep).join('/') || '.';
 }
+
+export type GitCategory = 'conflict' | 'modified' | 'deleted' | 'renamed' | 'added' | 'untracked';
+
+/** Category of a status of the Git extension API (Status enum of git.d.ts); ignored files have none. */
+export function gitCategory(status: number): GitCategory | undefined {
+  if (status >= 12 && status <= 18) return 'conflict';
+  switch (status) {
+    case 0: case 5: case 11: return 'modified';
+    case 2: case 6: return 'deleted';
+    case 3: case 10: return 'renamed';
+    case 1: case 4: case 9: return 'added';
+    case 7: return 'untracked';
+    default: return undefined;
+  }
+}
+
+// Most important first: the badge shows the first category present.
+const categories: { category: GitCategory; letter: string; color: string }[] = [
+  { category: 'conflict', letter: '!', color: 'gitDecoration.conflictingResourceForeground' },
+  { category: 'modified', letter: 'M', color: 'gitDecoration.modifiedResourceForeground' },
+  { category: 'deleted', letter: 'D', color: 'gitDecoration.deletedResourceForeground' },
+  { category: 'renamed', letter: 'R', color: 'gitDecoration.renamedResourceForeground' },
+  { category: 'added', letter: 'A', color: 'gitDecoration.addedResourceForeground' },
+  { category: 'untracked', letter: 'U', color: 'gitDecoration.untrackedResourceForeground' }
+];
+
+export type GitCounts = Partial<Record<GitCategory, number>>;
+
+/** Letter and color of the most important category, and the description of the counts. */
+export function gitSummary(counts: GitCounts): { letter: string; color: string; text: string } | undefined {
+  const present = categories.filter(c => counts[c.category]);
+  if (!present.length) return undefined;
+  const label = (category: GitCategory, count: number) => ({
+    conflict: () => l10n.t('{0} with conflicts', count), modified: () => l10n.t('{0} modified', count),
+    deleted: () => l10n.t('{0} deleted', count), renamed: () => l10n.t('{0} renamed', count),
+    added: () => l10n.t('{0} added', count), untracked: () => l10n.t('{0} untracked', count)
+  })[category]();
+  return {
+    letter: present[0].letter, color: present[0].color,
+    text: l10n.t('Pending changes: {0}', present.map(c => label(c.category, counts[c.category]!)).join(', '))
+  };
+}
+
+/** Categories from the most important to the least important. */
+export const gitCategoryOrder: readonly GitCategory[] = categories.map(c => c.category);

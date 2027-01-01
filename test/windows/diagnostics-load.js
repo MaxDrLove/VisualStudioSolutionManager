@@ -1,7 +1,7 @@
 // Project Load Diagnostics: opened on App (only App is analyzed), then on the solution (every project is analyzed),
 // with the SDK resolution, the import chain (Directory.Build.props, Shared.targets, SDK imports), the restore state
 // with its suggested fix, the environment tab and navigation to the project file.
-module.exports = async ({ assert, vscode, explorer, file, open, click, change, project, solutionNode, solution, until }) => {
+module.exports = async ({ assert, vscode, file, open, click, change, project, solutionNode, solution, until }) => {
   const key = `loadDiagnostics:${solution.toLowerCase()}`;
   const app = file('App', 'App.csproj');
   const lib = file('Lib', 'Lib.csproj');

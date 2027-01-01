@@ -104,3 +104,28 @@ test('build event macros are expanded case-insensitively and unknown macros are 
   assert.deepEqual(model.filterItems(items, 'JSON').map(i => i.logical), ['b.json']);
   assert.equal(model.filterItems(items, 'compile').length, 2);
 });
+
+test('Central Package Management previews list the upgraded, overridden and raised versions of each mode', () => {
+  const { centralChanges, hasVersionChoice } = require('../../out/core/CentralPackages');
+  const used = (id, version, highest, central) => ({ id, version, highest, central, upgraded: version !== highest, overridden: version !== central });
+  const analysis = {
+    projects: [
+      { name: 'A', status: 'migrate', packages: [used('Json', '12.0.1', '13.0.3', '12.0.1'), used('Http', '2.0.0', '2.0.0', '2.0.0')] },
+      { name: 'B', status: 'migrate', packages: [used('Json', '13.0.3', '13.0.3', '12.0.1')] },
+      { name: 'D', status: 'skip', packages: [{ id: 'Preview', version: '1.*', highest: null, central: null, upgraded: false, overridden: false }] }
+    ],
+    packages: [
+      { id: 'Json', props: 'C:\\repo\\Directory.Packages.props', highest: '13.0.3', central: '12.0.1', existing: '12.0.1', versions: ['12.0.1', '13.0.3'], raised: true },
+      { id: 'Http', props: 'C:\\repo\\Directory.Packages.props', highest: '2.0.0', central: '2.0.0', existing: null, versions: ['2.0.0'], raised: false }
+    ],
+    props: [], modified: [], canOverride: true
+  };
+  assert.deepEqual(centralChanges(analysis, 'highest').map(c => `${c.target} ${c.id} ${c.from} → ${c.to}`),
+    ['A Json 12.0.1 → 13.0.3', 'C:\\repo\\Directory.Packages.props Json 12.0.1 → 13.0.3']);
+  assert.deepEqual(centralChanges(analysis, 'override').map(c => `${c.target} ${c.id} ${c.from}${c.override ? ' (VersionOverride)' : ''}`),
+    ['B Json 13.0.3 (VersionOverride)']);
+  assert.equal(hasVersionChoice(analysis), true);
+  const single = { ...analysis, projects: [analysis.projects[0]].map(p => ({ ...p, packages: [p.packages[1]] })), packages: [analysis.packages[1]] };
+  assert.equal(hasVersionChoice(single), false);
+  assert.deepEqual(centralChanges(single, 'highest'), []);
+});

@@ -8,7 +8,7 @@ using System.Xml;
 using System.Xml.Linq;
 using Microsoft.Build.Framework;
 
-namespace DrLoveDiagnostics;
+namespace MsDiagnostics;
 
 // One project evaluation seen by the diagnostics windows: load status, evaluation time, import chain (including the
 // imports skipped by their condition), evaluation errors and warnings, and on request every property, item, item
@@ -196,7 +196,7 @@ static class Inspector
     // Folder for the files of one project's diagnostics (evaluation and design-time logs), replaced on each run.
     public static string WorkFolder(string file, string kind)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "drlove-diagnostics", Hash(file), kind);
+        var folder = Path.Combine(Path.GetTempPath(), "ms-diagnostics", Hash(file), kind);
         if (Directory.Exists(folder))
             try { Directory.Delete(folder, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         Directory.CreateDirectory(folder);
@@ -486,6 +486,34 @@ static class Inspector
         source.GetType().GetProperty("AllowForwardCompatibility")?.SetValue(source, true);
         source.AnyEventRaised += (_, e) => collector.Add(e);
         source.Replay(log, CancellationToken.None);
+    }
+
+    // Target names that "Run MSBuild Target..." offers, listed by MSBuild's -targets switch (evaluation only, no build) with
+    // the engine and global properties of the project's builds.
+    public static async Task<string[]> TargetNames(string file, Dictionary<string, string> globals)
+    {
+        var native = await global::Evaluation.UsesNativeMsBuild(file);
+        var start = new ProcessStartInfo(native ? await global::Evaluation.NativeMsBuildFor(file) : Environment.ProcessPath!)
+        {
+            WorkingDirectory = Path.GetDirectoryName(file)!
+        };
+        if (!native) start.ArgumentList.Add("msbuild");
+        start.ArgumentList.Add(file);
+        start.ArgumentList.Add("-nologo");
+        start.ArgumentList.Add("-noAutoResponse");
+        foreach (var (name, value) in globals) start.Property(name, value);
+        var list = Path.GetTempFileName();
+        try
+        {
+            start.ArgumentList.Add("-targets:" + list);
+            var run = await DiagnosticEnvironment.Capture(start, 120);
+            var names = File.ReadAllLines(list).Select(n => n.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if (run.ExitCode != 0 || names.Length == 0)
+                throw new InvalidOperationException(DiagnosticEnvironment.ParseMessages(run.Output + "\n" + run.Errors).FirstOrDefault(m => m.Severity == "error")?.Message
+                    ?? L.T("MSBuild exited with code {0}.", run.ExitCode));
+            return names;
+        }
+        finally { File.Delete(list); }
     }
 
     // Target definitions read from the project and its imports in evaluation order (the last definition wins, like MSBuild).

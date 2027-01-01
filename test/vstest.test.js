@@ -120,7 +120,7 @@ test('code coverage: Microsoft Code Coverage (from Microsoft.NET.Test.Sdk) repor
   assert.ok(same(math.file, source), math.file);
   const line = number => math.lines.find(entry => entry.line === number);
   // Adds ran, Skipped never did, Fails stopped at its failed assertion, Data ran (Microsoft Code Coverage counts 1 for
-  // any number of runs); in Slow, DRLOVE_SLOW is not set: one of the two branches of its condition ran.
+  // any number of runs); in Slow, MS_SLOW is not set: one of the two branches of its condition ran.
   assert.ok(line(11).hits > 0);
   assert.deepEqual([line(17).hits > 0, line(18).hits], [true, 0]);
   assert.equal(line(21).hits, 0);
@@ -132,8 +132,8 @@ test('code coverage: Microsoft Code Coverage (from Microsoft.NET.Test.Sdk) repor
 });
 
 test('cancellation: a test that ignores it is aborted, and the session runs tests again', async t => {
-  // Slow sleeps for a minute in this session (DRLOVE_SLOW reaches the test host through vstest.console).
-  const { session } = await open(t, { DRLOVE_SLOW: '1' });
+  // Slow sleeps for a minute in this session (MS_SLOW reaches the test host through vstest.console).
+  const { session } = await open(t, { MS_SLOW: '1' });
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 4000);
   t.after(() => clearTimeout(timer));
@@ -187,7 +187,7 @@ test('debugging: a debugger that cannot attach aborts the run with its error', a
 });
 
 test('missing SDK or test platform: clear errors', async t => {
-  const pinned = fs.mkdtempSync(path.join(os.tmpdir(), 'drlove-sdk-'));
+  const pinned = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-sdk-'));
   t.after(() => fs.rmSync(pinned, { recursive: true, force: true }));
   fs.writeFileSync(path.join(pinned, 'global.json'), JSON.stringify({ sdk: { version: '1.0.100', rollForward: 'disable' } }));
   await assert.rejects(sdkTestPlatform(pinned));

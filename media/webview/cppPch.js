@@ -106,7 +106,7 @@
         const effective = effectiveMode === DIFFERENT ? s.different
           : effectiveMode === 'Use' || effectiveMode === 'Create' ? `${modeLabel(effectiveMode)} — ${effectiveHeader === DIFFERENT ? s.different : effectiveHeader || ''}`
             : modeLabel(effectiveMode);
-        return h('tr', { id: `file-row-${i}`, ondblclick: () => ui.run('open', { file }) },
+        return h('tr', ui.clickable({ id: `file-row-${i}`, ondblclick: () => ui.run('open', { file }) }),
           h('td', { title: file, text: relative(state, file) }),
           h('td', {}, ui.select([{ value: null, label: s.inherit }, ...modes(), ...mode === DIFFERENT ? [{ value: DIFFERENT, label: s.different, disabled: true }] : []],
             mode, value => editFile(state, file, 'PrecompiledHeader', value), { id: `file-mode-${i}`, label: s.precompiledHeader })),

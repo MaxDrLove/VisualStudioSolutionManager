@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace DrLoveDiagnostics;
+namespace MsDiagnostics;
 
 // Project Compatibility Checker: the facts of every project of the solution (target frameworks, platform target, C++
 // toolset and Windows SDK, project references with the framework NuGet picks for each of them, restore compatibility

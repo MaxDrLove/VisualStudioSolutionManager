@@ -47,7 +47,7 @@ export function baseResx(file: string): string {
 export function cultureFiles(base: string): { culture: string; file: string }[] {
   const directory = path.dirname(base);
   const stem = path.basename(base, path.extname(base)).toLowerCase();
-  let names: string[] = [];
+  let names: string[];
   try {
     names = fs.readdirSync(directory);
   } catch {

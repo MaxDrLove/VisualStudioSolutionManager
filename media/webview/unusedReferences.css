@@ -1,0 +1,14 @@
+/* Remove Unused References: references table with side buttons (theme colors only). */
+.unused-references .header h1 { font-size: 1.1em; }
+.unused-references .header .checkbox { margin-right: 8px; white-space: nowrap; }
+.unused-references .body { display: flex; flex: 1; min-height: 0; }
+.unused-references .content { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.unused-references .summary { font-weight: 600; }
+.unused-references .table td.name { white-space: nowrap; }
+.unused-references .table td.reason { min-width: 240px; }
+.unused-references .status-used td, .unused-references .status-kept td, .unused-references .status-unknown td { color: var(--muted); }
+.unused-references .status { font-size: .9em; }
+.unused-errors, .unused-notes { padding: 6px 14px; border-bottom: 1px solid var(--border); white-space: pre-wrap; max-height: 9em; overflow: auto; }
+.unused-errors .error-text { font-weight: 600; color: var(--vscode-errorForeground); }
+.unused-errors .error-line { font-family: var(--vscode-editor-font-family); font-size: .9em; }
+.side-buttons { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 10px 0; padding-top: calc(10px + 2.6em); }

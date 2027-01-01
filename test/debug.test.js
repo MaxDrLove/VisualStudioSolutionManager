@@ -19,8 +19,8 @@ async function until(check, message, timeout) {
 }
 
 exports.run = async () => {
-  const explorer = await vscode.extensions.getExtension('drlove.drlove-solution-manager').activate();
-  const root = vscode.Uri.file(process.env.DRLOVE_TEST_ROOT).fsPath;
+  const explorer = await vscode.extensions.getExtension('drlove.ms-solution-manager').activate();
+  const root = vscode.Uri.file(process.env.MS_TEST_ROOT).fsPath;
   const file = (...parts) => path.join(root, ...parts);
   const solution = file('Debug.slnx');
   // Any error or warning notification (e.g. a missing debugger extension) fails the suite.
@@ -40,7 +40,7 @@ exports.run = async () => {
   });
   explorer.setSolution(vscode.Uri.file(solution));
 
-  // Makes the project the single startup project, presses F5 (drlove.debugStartup) and checks that the session
+  // Makes the project the single startup project, presses F5 (ms.debugStartup) and checks that the session
   // has the expected debugger type, stops on the breakpoint at source:line, then runs to completion.
   async function debug(project, source, line, type) {
     const name = `MS: ${path.parse(project).name}`;
@@ -56,7 +56,7 @@ exports.run = async () => {
       await explorer.configure(solution, {
         ...explorer.settings(solution), active: { configurationName: 'Debug', platform: 'x64' }, startup: [{ project, action: 'start' }]
       });
-      await vscode.commands.executeCommand('drlove.debugStartup');
+      await vscode.commands.executeCommand('ms.debugStartup');
       await until(() => session, `${name}: debug session not started`, 300000);
       assert.equal(session.type, type);
       const stop = await until(() => stops.find(s => s.session === session.id && s.reason === 'breakpoint'), `${name}: breakpoint not hit`, 300000);
@@ -89,7 +89,7 @@ exports.run = async () => {
   // Attach to Process: the process is chosen in the (scripted) process list, its code type is detected from its modules
   // and the matching debugger attaches to its PID; stopping the session detaches. Reattach to Process finds the process by
   // the name of the last one (its list only appears when several processes have that name).
-  async function attach(child, type, command = 'drlove.attachToProcess', title = 'Attach to Process') {
+  async function attach(child, type, command = 'ms.attachToProcess', title = 'Attach to Process') {
     let session;
     const started = vscode.debug.onDidStartDebugSession(s => { if (s.configuration.processId === child.pid) session = s; });
     const showQuickPick = vscode.window.showQuickPick;
@@ -135,7 +135,7 @@ exports.run = async () => {
       const again = spawn('ping', ['-n', '600', '127.0.0.1'], { stdio: 'ignore' });
       children.push(again);
       await sleep(1000);
-      await attach(again, 'cppvsdbg', 'drlove.reattachToProcess', 'Reattach to Process');
+      await attach(again, 'cppvsdbg', 'ms.reattachToProcess', 'Reattach to Process');
       console.log('MS debugging: Reattach to Process on a new instance of the native program verified.');
     }
   } finally {

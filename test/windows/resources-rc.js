@@ -253,7 +253,7 @@ function platformToolset(tool) {
   return toolsets && fs.existsSync(toolsets) ? numeric(fs.readdirSync(toolsets)).pop() : undefined;
 }
 
-module.exports = async ({ assert, vscode, explorer, Window, file, read, project, open, click, change, check, until, evaluate, solution }) => {
+module.exports = async ({ assert, vscode, explorer, Window, file, read, open, click, change, check, until, evaluate, solution }) => {
   const native = file('NativeRes', 'NativeRes.vcxproj');
   const rcFile = file('NativeRes', 'NativeRes.rc');
   const headerFile = file('NativeRes', 'resource.h');
@@ -264,7 +264,7 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, project,
   fs.writeFileSync(rcFile, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(script, 'utf16le')]));
   fs.writeFileSync(headerFile, header);
   fs.writeFileSync(file('NativeRes', 'app.ico'), icon());
-  const key = `editor:drlove.resourceEditor:${rcFile.toLowerCase()}`;
+  const key = `editor:ms.resourceEditor:${rcFile.toLowerCase()}`;
   let added = false;
   try {
     await applyEdit(explorer, solution, { action: 'addProjects', files: [native] }, [native]);
@@ -278,7 +278,7 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, project,
     const target = { solution, project: native };
 
     // "Open With Resource Editor" on the project opens its resource script in the designer.
-    await vscode.commands.executeCommand('drlove.openResourceEditor', target);
+    await vscode.commands.executeCommand('ms.openResourceEditor', target);
     check('openResourceEditor');
     let editor;
     await until(() => (editor = Window.all.get(key)), 'resource designer not opened');
@@ -398,19 +398,19 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, project,
     view.close();
 
     // Add > Application Manifest on a C++ project: app.manifest as a Manifest item, opened in the manifest designer.
-    await vscode.commands.executeCommand('drlove.addApplicationManifest', target);
+    await vscode.commands.executeCommand('ms.addApplicationManifest', target);
     check('addApplicationManifest (C++)');
     const manifest = file('NativeRes', 'app.manifest');
     assert.ok(fs.existsSync(manifest));
     assert.match(read('NativeRes', 'NativeRes.vcxproj'), /<Manifest Include="app\.manifest" \/>/);
     let manifestEditor;
-    await until(() => (manifestEditor = Window.all.get(`editor:drlove.manifestEditor:${manifest.toLowerCase()}`)), 'manifest designer not opened');
+    await until(() => (manifestEditor = Window.all.get(`editor:ms.manifestEditor:${manifest.toLowerCase()}`)), 'manifest designer not opened');
     await manifestEditor.idle();
     assert.equal(manifestEditor.state.cpp, true);
     assert.equal(manifestEditor.state.used, true);
     manifestEditor.close();
-    await vscode.commands.executeCommand('drlove.openManifestEditor', { ...target, file: manifest });
-    await until(() => Window.all.get(`editor:drlove.manifestEditor:${manifest.toLowerCase()}`), '"Open With Manifest Editor" did not open the designer');
+    await vscode.commands.executeCommand('ms.openManifestEditor', { ...target, file: manifest });
+    await until(() => Window.all.get(`editor:ms.manifestEditor:${manifest.toLowerCase()}`), '"Open With Manifest Editor" did not open the designer');
     check('openManifestEditor');
 
     // The project builds with rc.exe: the version resource carries the edits.
@@ -423,7 +423,7 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, project,
         execFileSync(tool, [native, '-nologo', '-v:q', '-p:Configuration=Debug', '-p:Platform=x64', `-p:OutDir=${path.join(directory, 'bin')}\\`,
           ...(toolset ? [`-p:PlatformToolset=${toolset}`] : [])], { cwd: directory, stdio: 'pipe', timeout: 600000 });
       } catch (error) {
-        throw new Error(`NativeRes build failed: ${error.stdout}`);
+        throw new Error(`NativeRes build failed: ${error.stdout}`, { cause: error });
       }
       const dll = path.join(directory, 'bin', 'NativeRes.dll');
       const info = JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command',
@@ -438,7 +438,8 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, project,
     }
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     if (added) await applyEdit(explorer, solution, { action: 'removeProject', project: native });
-    fs.rmSync(directory, { recursive: true, force: true });
+    // A C++ evaluation started in the background (in the project folder) may still be running.
+    fs.rmSync(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
     explorer.refresh();
   }
 };

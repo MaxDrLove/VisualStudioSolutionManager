@@ -6,6 +6,16 @@ using System.Text.Json;
 // explicit Analyzer item of the project).
 record AnalyzerItem(string Path, string Origin, string? Package, string? Version, bool Explicit);
 
+// An assembly passed to the compiler (ReferencePathWithRefAssemblies) with what brings it in: a NuGet package, a project
+// (MSBuildSourceProjectFile), a framework reference or a Reference item (its Include, for assemblies resolved by
+// ResolveAssemblyReference).
+record CompileReference(string Path, string? Package, string? Project, string? Framework, string? Name);
+
+// A PackageReference, ProjectReference or Reference item of the project after the design-time build (ProjectReference:
+// full path; Reference: Include without version), with where it is defined.
+record DeclaredReference(string Kind, string Name, string? Version, bool Implicit, bool TreatAsUsed, string? DefinedIn,
+    bool ReferenceOutputAssembly);
+
 // Compiler command line of a project (C# or Visual Basic) as MSBuild computes it for the active configuration and target
 // framework, like Visual Studio's design-time builds: CoreCompile runs with SkipCompilerExecution and returns
 // CscCommandLineArgs/VbcCommandLineArgs without compiling.
@@ -20,13 +30,15 @@ sealed class CompileInfo
     public required string[] Arguments { get; init; }
     public required List<AnalyzerItem> Analyzers { get; init; }
     public required Dictionary<string, string> Properties { get; init; }
+    public List<CompileReference> References { get; init; } = [];
+    public List<DeclaredReference> Declared { get; init; } = [];
 }
 
 static class DesignTime
 {
     static readonly string[] PropertyNames = ["NuGetPackageRoot", "NetCoreTargetingPackRoot", "NetCoreRoot", "MSBuildExtensionsPath",
         "CodeAnalysisRuleSet", "ResolvedCodeAnalysisRuleSet", "EmitCompilerGeneratedFiles", "CompilerGeneratedFilesOutputPath",
-        "AssemblyName", "IntermediateOutputPath"];
+        "AssemblyName", "IntermediateOutputPath", "ProjectAssetsFile", "TargetFrameworkMoniker"];
     static readonly ConcurrentDictionary<string, (string Stamp, CompileInfo Info)> cache = new(StringComparer.OrdinalIgnoreCase);
 
     // Everything that can change the command line without changing the project file: imports next to the project and
@@ -47,7 +59,8 @@ static class DesignTime
             cache.TryRemove(key, out _);
     }
 
-    public static async Task<CompileInfo> Read(Solution solution, string projectFile, bool refresh = false)
+    // `framework` selects one target framework of a multi-targeting project (default: the selected or first one).
+    public static async Task<CompileInfo> Read(Solution solution, string projectFile, bool refresh = false, string? framework = null)
     {
         var entry = solution.Project(projectFile);
         var file = solution.FullPath(entry);
@@ -55,11 +68,12 @@ static class DesignTime
         if (language is not ("cs" or "vb"))
             throw new NotSupportedException(L.T("Analyzers and source generators are available for C# and Visual Basic projects."));
         var evaluation = await Evaluation.Read(solution, entry);
-        var framework = evaluation.TargetFramework.Length > 0 ? evaluation.TargetFramework : null;
+        framework ??= evaluation.TargetFramework.Length > 0 ? evaluation.TargetFramework : null;
         var globals = Evaluation.Globals(solution, entry, framework);
         var assets = evaluation.Properties.GetValueOrDefault("ProjectAssetsFile") ?? "";
         var key = file + "|" + string.Join(";", globals.OrderBy(g => g.Key).Select(g => g.Key + "=" + g.Value));
-        var stamp = Stamp(file, assets);
+        // The evaluation follows the files of the project folder: added, removed and renamed sources change the command line.
+        var stamp = Stamp(file, assets) + "|" + string.Join("|", evaluation.Files.Where(f => f.Kind == "Compile").Select(f => f.Path));
         if (!refresh && cache.TryGetValue(key, out var cached) && cached.Stamp == stamp) return cached.Info;
         if (assets.Length > 0 && !File.Exists(assets)) await Restore(solution, entry, file);
         var directory = Path.GetDirectoryName(file)!;
@@ -78,7 +92,7 @@ static class DesignTime
         // Forces CoreCompile to run (and report its command line) even when the build output is up to date.
         start.Property("NonExistentFile", @"__NonExistentSubDir__\__NonExistentFile__");
         var commandLine = language == "cs" ? "CscCommandLineArgs" : "VbcCommandLineArgs";
-        args.Add($"-getItem:{commandLine},Analyzer");
+        args.Add($"-getItem:{commandLine},Analyzer,ReferencePathWithRefAssemblies,PackageReference,ProjectReference,Reference");
         args.Add("-getProperty:" + string.Join(",", PropertyNames));
         var output = Path.GetTempFileName();
         try
@@ -92,6 +106,8 @@ static class DesignTime
                 foreach (var property in values.EnumerateObject()) properties[property.Name] = property.Value.GetString() ?? "";
             var arguments = new List<string>();
             var analyzers = new List<AnalyzerItem>();
+            var compileReferences = new List<CompileReference>();
+            var declared = new List<DeclaredReference>();
             var explicitItems = evaluation.References.Where(r => r.Kind == "Analyzer" && !r.Implicit && r.Path != null)
                 .Select(r => r.Path!).ToHashSet(Solution.Paths);
             if (root.TryGetProperty("Items", out var groups))
@@ -108,14 +124,15 @@ static class DesignTime
                         analyzers.Add(Classify(path, Meta("NuGetPackageId"), Meta("NuGetPackageVersion"), Meta("FrameworkReferenceName"),
                             explicitItems.Contains(path), properties));
                     }
+                ReadReferences(groups, directory, compileReferences, declared);
             }
             if (arguments.Count == 0)
                 throw new InvalidOperationException(L.T("MSBuild did not return the compiler command line of \"{0}\".", file));
             var info = new CompileInfo
             {
                 Project = file, Directory = directory, Language = language, Configuration = evaluation.Configuration,
-                Platform = evaluation.Platform, TargetFramework = evaluation.TargetFramework, Arguments = [.. arguments],
-                Analyzers = analyzers, Properties = properties
+                Platform = evaluation.Platform, TargetFramework = framework ?? evaluation.TargetFramework, Arguments = [.. arguments],
+                Analyzers = analyzers, Properties = properties, References = compileReferences, Declared = declared
             };
             cache[key] = (stamp, info);
             return info;
@@ -123,7 +140,57 @@ static class DesignTime
         finally { File.Delete(output); }
     }
 
-    static async Task Restore(Solution solution, Microsoft.VisualStudio.SolutionPersistence.Model.SolutionProjectModel entry, string file)
+    // Assemblies passed to the compiler and the reference items of the project, from the -getItem output of the build.
+    // ProjectReference items added by the SDK (transitive project references) and Reference items it adds for packages
+    // and frameworks are not declarations of the project.
+    static void ReadReferences(JsonElement groups, string directory, List<CompileReference> compile, List<DeclaredReference> declared)
+    {
+        static string? Meta(JsonElement item, string name) => item.TryGetProperty(name, out var v) && v.GetString() is { Length: > 0 } s ? s : null;
+        static bool True(JsonElement item, string name) => Meta(item, name)?.Equals("true", StringComparison.OrdinalIgnoreCase) == true;
+        static string Simple(string name) => name.Split(',')[0].Trim();
+        if (groups.TryGetProperty("ReferencePathWithRefAssemblies", out var paths))
+            foreach (var item in paths.EnumerateArray())
+            {
+                var path = Meta(item, "FullPath") ?? Solution.Resolve(directory, Meta(item, "Identity") ?? "");
+                var package = Meta(item, "NuGetPackageId");
+                var project = Meta(item, "MSBuildSourceProjectFile") is { } source ? Solution.Resolve(directory, source) : null;
+                var framework = Meta(item, "FrameworkReferenceName");
+                var name = package == null && project == null && framework == null && Meta(item, "OriginalItemSpec") is { } spec &&
+                    !Path.IsPathRooted(spec) ? Simple(spec) : null;
+                compile.Add(new(path, package, project, framework, name));
+            }
+        foreach (var kind in new[] { "ProjectReference", "PackageReference", "Reference" })
+        {
+            if (!groups.TryGetProperty(kind, out var items)) continue;
+            foreach (var item in items.EnumerateArray())
+            {
+                var identity = Meta(item, "Identity");
+                if (identity == null) continue;
+                var definedIn = Meta(item, "DefiningProjectFullPath");
+                var implicitly = True(item, "IsImplicitlyDefined");
+                if (kind == "ProjectReference" && definedIn != null && IsSdkFile(definedIn)) continue;
+                if (kind == "Reference" && (Meta(item, "NuGetPackageId") != null || Meta(item, "FrameworkReferenceName") != null ||
+                    True(item, "ExternallyResolved") || Path.IsPathRooted(identity))) continue;
+                var name = kind switch
+                {
+                    "ProjectReference" => Meta(item, "FullPath") ?? Solution.Resolve(directory, identity),
+                    "Reference" => Simple(identity),
+                    _ => identity
+                };
+                // Reference items are recreated by the SDK's conflict resolution: their defining file is not the declaration's.
+                if (kind == "Reference") definedIn = null;
+                if (declared.Any(d => d.Kind == kind && d.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
+                declared.Add(new(kind, name, Meta(item, "Version") ?? Meta(item, "VersionOverride"), implicitly, True(item, "TreatAsUsed"),
+                    definedIn, Meta(item, "ReferenceOutputAssembly")?.Equals("false", StringComparison.OrdinalIgnoreCase) != true));
+            }
+        }
+
+        // Transitive project references are added by the SDK's targets (Sdks\Microsoft.NET.Sdk\targets).
+        static bool IsSdkFile(string path) =>
+            path.Contains(Path.DirectorySeparatorChar + "Sdks" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static async Task Restore(Solution solution, Microsoft.VisualStudio.SolutionPersistence.Model.SolutionProjectModel entry, string file)
     {
         var start = await Evaluation.ProjectCommand(solution, entry, "restore");
         if (Path.GetFileName(start.FileName).StartsWith("dotnet", StringComparison.OrdinalIgnoreCase))

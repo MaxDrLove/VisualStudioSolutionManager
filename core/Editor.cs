@@ -150,7 +150,7 @@ static partial class Editor
     {
         try
         {
-            var evaluation = await Evaluation.Read(solution, project, ignoreFramework: true);
+            var evaluation = await Evaluation.Read(solution, project, ignoreFramework: true, light: true);
             return evaluation.Engine == "folder" || evaluation.Choices.Length == 0 ? null : evaluation.Choices;
         }
         catch (Exception) { return null; }
@@ -214,6 +214,7 @@ static partial class Editor
         var tables = model.SolutionProjects.ToDictionary(p => p, p => Table(model, p));
         if (platform) model.AddPlatform(name);
         else model.AddBuildType(name);
+        using var batch = InProc.Batch();
         foreach (var (project, table) in tables)
         {
             var file = solution.FullPath(project);
@@ -239,7 +240,7 @@ static partial class Editor
             if (createInProject)
             {
                 // Without an explicit property, the SDK defaults are Debug;Release and AnyCPU.
-                var evaluation = await Evaluation.Read(solution, project, ignoreFramework: true);
+                var evaluation = await Evaluation.Read(solution, project, ignoreFramework: true, light: true);
                 var property = platform ? "Platforms" : "Configurations";
                 var values = (evaluation.Properties.GetValueOrDefault(property) is { Length: > 0 } current ? current
                     : platform ? "AnyCPU" : "Debug;Release").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
@@ -301,6 +302,7 @@ static partial class Editor
     {
         var projects = solution.Model.SolutionProjects.ToDictionary(solution.FullPath, Solution.Paths);
         var graph = new Dictionary<SolutionProjectModel, List<SolutionProjectModel>>();
+        using var batch = InProc.Batch();
         foreach (var project in solution.Model.SolutionProjects)
         {
             var edges = (project.Dependencies ?? []).ToList();
@@ -308,7 +310,7 @@ static partial class Editor
             {
                 try
                 {
-                    var evaluation = await Evaluation.Read(solution, project, ignoreFramework: true);
+                    var evaluation = await Evaluation.Read(solution, project, ignoreFramework: true, light: true);
                     foreach (var reference in evaluation.References)
                         if (reference.Kind == "ProjectReference" && reference.Path != null && projects.TryGetValue(reference.Path, out var next))
                             edges.Add(next);
@@ -357,6 +359,39 @@ static partial class Editor
             name = p.ActualDisplayName, path = solution.FullPath(p),
             dependencies = graph[p].Select(solution.FullPath)
         });
+    }
+
+    // Dependency Graph window: every project with its build dependencies stored in the solution, its project references
+    // (resolved paths, also outside the solution) and its explicit package references, from light evaluations. Unlike
+    // Build Order, cycles are reported by the graph instead of failing.
+    public static async Task<object> DependencyGraph(Solution solution)
+    {
+        var result = new List<object>();
+        using var batch = InProc.Batch();
+        foreach (var project in solution.Model.SolutionProjects)
+        {
+            var file = solution.FullPath(project);
+            var references = new List<string>();
+            var packages = new List<object>();
+            string? error = null;
+            if (Solution.Supported(project.FilePath) && File.Exists(file))
+            {
+                try
+                {
+                    var evaluation = await Evaluation.Read(solution, project, ignoreFramework: true, light: true);
+                    foreach (var reference in evaluation.References)
+                        if (reference is { Kind: "ProjectReference", Path: { } path }) references.Add(path);
+                        else if (reference is { Kind: "PackageReference", Implicit: false }) packages.Add(new { name = reference.Name, version = reference.Version });
+                }
+                catch (Exception failure) { error = Host.Message(failure); }
+            }
+            result.Add(new
+            {
+                name = project.ActualDisplayName, path = file, type = Evaluation.LanguageOf(file), exists = File.Exists(file) || Directory.Exists(file),
+                dependencies = (project.Dependencies ?? []).Select(solution.FullPath), references = references.Distinct(Solution.Paths), packages, error
+            });
+        }
+        return result;
     }
 
     // Removes a project from the solution, from the dependencies of other projects and from the opened solution filter.
@@ -479,20 +514,39 @@ static partial class Editor
             case "removeConfiguration": RemoveDimension(solution, request.Name, false); break;
             case "removePlatform": RemoveDimension(solution, request.Name, true); break;
             case "migrate":
+            case "saveAs":
             {
-                // Writes a .slnx copy next to the .sln (which is kept), after checking that the copy reads back identically.
-                var destination = request.Destination ?? Path.ChangeExtension(solution.FilePath, ".slnx");
-                if (!solution.FilePath.EndsWith(".sln", StringComparison.OrdinalIgnoreCase) ||
-                    !destination.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))
+                // migrate: a .slnx copy next to the .sln (which is kept). saveAs (Save Solution As...): a .sln or .slnx copy in
+                // any folder, with the project and solution item paths rebased on its folder. Either way the copy must read
+                // back like the original.
+                var destination = Path.GetFullPath(request.Destination ?? Path.ChangeExtension(solution.FilePath, ".slnx"));
+                if (request.Action == "migrate" && (!solution.FilePath.EndsWith(".sln", StringComparison.OrdinalIgnoreCase) ||
+                    !destination.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidOperationException(L.T("Migration converts a .sln solution to .slnx."));
+                if (request.Action == "saveAs" && Path.GetExtension(destination).ToLowerInvariant() is not (".sln" or ".slnx"))
+                    throw new ArgumentException(L.T("A solution is saved as a .sln or .slnx file."));
+                if (Solution.Paths.Equals(destination, solution.FilePath))
+                    throw new ArgumentException(L.T("Choose another file: the copy cannot replace the solution itself."));
                 // The .sln was read with errors (damaged format), so the model may not reflect the file.
                 if (model.SerializerExtension?.Tarnished == true)
                     throw new InvalidDataException(L.T("Repair the solution in Visual Studio before migrating it."));
+                var originals = model.SolutionProjects.ToDictionary(p => p, solution.FullPath);
+                var directory = Path.GetDirectoryName(destination)!;
+                if (!Solution.Paths.Equals(Path.TrimEndingDirectorySeparator(directory), Path.TrimEndingDirectorySeparator(solution.Directory)))
+                {
+                    foreach (var p in model.SolutionProjects) p.FilePath = Path.GetRelativePath(directory, originals[p]);
+                    foreach (var solutionFolder in model.SolutionFolders)
+                    foreach (var item in (solutionFolder.Files ?? []).ToArray())
+                    {
+                        solutionFolder.RemoveFile(item);
+                        solutionFolder.AddFile(Path.GetRelativePath(directory, Solution.Resolve(solution.Directory, item)));
+                    }
+                }
                 var bytes = await Solution.Serialize(destination, model);
                 var check = await Solution.Parse(destination, bytes);
                 var copy = new Solution(destination, bytes, check, null, null, null, null);
                 var projects = check.SolutionProjects.ToDictionary(copy.FullPath, Solution.Paths);
-                // First difference between the original model and the re-parsed .slnx (projects, configurations,
+                // First difference between the original model and the re-parsed copy (projects, configurations,
                 // platforms, folders, project mappings), or null when they match.
                 string? Difference()
                 {
@@ -506,7 +560,7 @@ static partial class Editor
                     foreach (var p in model.SolutionProjects)
                     {
                         var name = Path.GetFileNameWithoutExtension(p.FilePath);
-                        if (!projects.TryGetValue(solution.FullPath(p), out var saved)) return L.T("project {0} is missing", name);
+                        if (!projects.TryGetValue(originals[p], out var saved)) return L.T("project {0} is missing", name);
                         if (p.Parent?.Path != saved.Parent?.Path) return L.T("folder of {0}: {1} → {2}", name, p.Parent?.Path ?? "/", saved.Parent?.Path ?? "/");
                         foreach (var t in model.BuildTypes)
                         foreach (var pl in model.Platforms)
@@ -518,7 +572,8 @@ static partial class Editor
                 }
                 if (Difference() is { } difference)
                     throw new InvalidDataException(L.T("Migration refused: the converted solution differs from the original one ({0}).", difference));
-                changes.Create(destination, bytes);
+                if (File.Exists(destination)) changes.Replace(destination, await File.ReadAllBytesAsync(destination), bytes);
+                else changes.Create(destination, bytes);
                 await changes.Commit();
                 return new { path = destination };
             }
@@ -636,6 +691,7 @@ static partial class Editor
     static async Task Repath(Solution solution, Changes changes, Func<string, string?> map, bool project, string hint, string? except = null,
         Dictionary<string, ProjectXml>? opened = null)
     {
+        using var batch = InProc.Batch();
         foreach (var entry in solution.Model.SolutionProjects)
         {
             var path = solution.FullPath(entry);
@@ -652,7 +708,7 @@ static partial class Editor
             else if (project)
             {
                 // Nothing to rewrite in the project file itself: make sure the reference does not come from an import.
-                var evaluated = await Evaluation.Read(solution, entry, ignoreFramework: true);
+                var evaluated = await Evaluation.Read(solution, entry, ignoreFramework: true, light: true);
                 if (evaluated.References.Any(r => r.Kind == "ProjectReference" && r.Path != null && map(r.Path) != null))
                     throw new InvalidOperationException(L.T("\"{0}\" references this project through an imported file; update that reference manually.", path));
             }

@@ -1,7 +1,7 @@
 // Source Generators explorer, like Visual Studio's Dependencies > Analyzers > <assembly> > <generator> > <file> nodes:
 // the source generators of a project grouped by analyzer assembly and generator type, with the files they produce
 // for the active configuration (run in the .NET helper on the compilation MSBuild would pass to the compiler, nothing
-// written to disk). Generated files open read-only through the drlove-generated: scheme.
+// written to disk). Generated files open read-only through the ms-generated: scheme.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { configurationLabel, SolutionExplorer } from '../../views/SolutionExplorer';
@@ -9,7 +9,7 @@ import { CLOSE, Window } from '../../windows/Window';
 import { l10n } from '../../core/l10n';
 import { GeneratorsResult, readGenerators } from './catalog';
 
-export const generatedScheme = 'drlove-generated';
+export const generatedScheme = 'ms-generated';
 
 /** Read-only documents of generated files: the text of the last run, by URI. */
 class GeneratedContent implements vscode.TextDocumentContentProvider {
@@ -35,7 +35,7 @@ export function registerGeneratedContent(context: vscode.ExtensionContext): void
   context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider(generatedScheme, content));
 }
 
-/** URI of a generated file: drlove-generated:/<project>/<assembly>/<generator type>/<hint name>?<project path>. */
+/** URI of a generated file: ms-generated:/<project>/<assembly>/<generator type>/<hint name>?<project path>. */
 export function generatedUri(project: string, assembly: string, generator: string, hintName: string): vscode.Uri {
   const name = path.basename(project, path.extname(project));
   const segments = [name, assembly, generator, ...hintName.split(/[\\/]/)].map(s => s.replace(/[?#%]/g, '_'));

@@ -203,7 +203,7 @@ function dotnet(file: string, text: string, language: string, sdk: string | unde
   if (has('UseWPF')) traits.push('wpf');
   if (has('UseWindowsForms') || /<Reference\s+Include="System\.Windows\.Forms[",]/.test(text)) traits.push('winforms');
   if (has('UseMaui')) traits.push('maui');
-  if (has('IsAspireHost') || /Aspire\.AppHost\.Sdk/i.test(text)) traits.push('aspire');
+  if (has('IsAspireHost') || /Aspire\.AppHost\.Sdk|<PackageReference\s+Include="Aspire\.Hosting\.AppHost"/i.test(text)) traits.push('aspire');
   if (has('IsTestProject') || /Include="Microsoft\.NET\.Test\.Sdk"/i.test(text) || sdk === 'MSTest.Sdk') traits.push('test');
   if (/<COMReference\b/i.test(text)) traits.push('com');
   const name = languageNames()[language];
@@ -254,7 +254,7 @@ export async function includesCppTestFramework(file: string): Promise<boolean> {
   const sources = [...text.matchAll(/<Cl(?:Compile|Include)\s+Include="([^"]+)"/gi)].map(match => match[1].replace(/&amp;/g, '&'))
     .filter(name => !/[$%*?;]/.test(name)).slice(0, 20);
   for (const source of sources) {
-    let start = '';
+    let start: string;
     try {
       const handle = await fs.promises.open(path.resolve(path.dirname(file), source.replace(/[\\/]/g, path.sep)), 'r');
       try {

@@ -6,9 +6,9 @@ import { debuggerExtension } from '../../core/Launch';
 import { l10n } from '../../core/l10n';
 import { attachConfiguration, CodeType, detectCodeType, listProcesses, ProcessEntry, processProgram } from '../../core/Processes';
 
-const lastAttached = 'drlove.lastAttachedProcess';
+const lastAttached = 'ms.lastAttachedProcess';
 
-/** Arguments of drlove.attachToProcess for scripts and tests: the process (skips the list) and its code type (skips detection). */
+/** Arguments of ms.attachToProcess for scripts and tests: the process (skips the list) and its code type (skips detection). */
 interface AttachArguments { processId?: number; type?: CodeType }
 
 const codeTypes = (): { label: string; type: CodeType }[] => [
@@ -43,7 +43,7 @@ export function registerAttach(context: vscode.ExtensionContext): void {
     return session;
   };
 
-  context.subscriptions.push(vscode.commands.registerCommand('drlove.attachToProcess', async (args?: AttachArguments) => {
+  context.subscriptions.push(vscode.commands.registerCommand('ms.attachToProcess', async (args?: AttachArguments) => {
     try {
       let entry: ProcessEntry | undefined;
       if (typeof args?.processId === 'number') {
@@ -72,10 +72,10 @@ export function registerAttach(context: vscode.ExtensionContext): void {
   }));
 
   // Attaches again to a process with the name and code type of the last one (a new instance after a restart).
-  context.subscriptions.push(vscode.commands.registerCommand('drlove.reattachToProcess', async () => {
+  context.subscriptions.push(vscode.commands.registerCommand('ms.reattachToProcess', async () => {
     try {
       const last = context.workspaceState.get<{ name: string; type: CodeType }>(lastAttached);
-      if (!last) return await vscode.commands.executeCommand('drlove.attachToProcess');
+      if (!last) return await vscode.commands.executeCommand('ms.attachToProcess');
       const matches = (await listProcesses()).filter(p => p.name.toLowerCase() === last.name.toLowerCase() && p.pid !== process.pid);
       if (!matches.length) throw new Error(l10n.t('No process named {0} is running.', last.name));
       const entry = matches.length === 1 ? matches[0] : (await vscode.window.showQuickPick(matches.map(p => ({

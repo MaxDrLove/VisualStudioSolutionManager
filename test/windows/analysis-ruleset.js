@@ -1,7 +1,7 @@
 // Rule set designer: name and description, rule actions grouped by analyzer with the catalog of Lib, IncludeAll and
 // Include elements (comments kept), the projects tab (Use writes CodeAnalysisRuleSet; the build of Lib honors the rule
 // set) and Migrate to .globalconfig from the designer (the build result is unchanged, the project no longer uses the
-// rule set) and from the drlove.migrateRuleSet command (default destination <name>.globalconfig when .globalconfig exists).
+// rule set) and from the ms.migrateRuleSet command (default destination <name>.globalconfig when .globalconfig exists).
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
@@ -52,7 +52,7 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, infos, u
     '    <Rule Id="CA1050" Action="Info" />', '  </Rules>', '</RuleSet>', ''
   ].join('\r\n'));
   try {
-    const window = await designer(ruleSet, 'drlove.ruleSet');
+    const window = await designer(ruleSet, 'ms.ruleSet');
     assert.equal(window.state.invalid, null);
     assert.deepEqual([window.state.ruleSetName, window.state.description], ['Analysis', 'Test rules']);
     assert.equal(window.state.groups[0].analyzerId, 'Microsoft.CodeAnalysis.NetAnalyzers');
@@ -93,7 +93,7 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, infos, u
     assert.match(text(), /<IncludeAll Action="Info" \/>/);
     assert.match(text(), /<Include Path="Base\.ruleset" Action="Error" \/>/);
     await click(window, 'include-0-open');
-    await until(() => Window.all.get(`editor:drlove.ruleSet:${base.toLowerCase()}`), 'included rule set opened with the designer');
+    await until(() => Window.all.get(`editor:ms.ruleSet:${base.toLowerCase()}`), 'included rule set opened with the designer');
     assert.ok(await documentOf(ruleSet).save());
 
     // ===== Projects: Use writes CodeAnalysisRuleSet; the build honors the rule set =====
@@ -127,8 +127,8 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, infos, u
 
     // ===== Migrate to .globalconfig (command): .globalconfig exists, so <name>.globalconfig =====
     infos.splice(0);
-    await vscode.commands.executeCommand('drlove.migrateRuleSet', { solution, file: ruleSet });
-    check('drlove.migrateRuleSet');
+    await vscode.commands.executeCommand('ms.migrateRuleSet', { solution, file: ruleSet });
+    check('ms.migrateRuleSet');
     await whenShown(window, { click: 'migration-ok' });
     await until(() => infos.some(m => m.includes('Analysis.globalconfig')), 'migrated to Analysis.globalconfig');
     await window.idle();

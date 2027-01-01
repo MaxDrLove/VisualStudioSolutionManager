@@ -1,5 +1,28 @@
 import * as path from 'node:path';
 
+/** Removes the terminal escape sequences of a text: CSI (colors, cursor), OSC (titles, progress) and the other escapes. */
+export function stripAnsi(text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.includes('\x1b') ? text.replace(/\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[ -/]*[0-Z\\-~]/g, '') : text;
+}
+
+/** Lines that MS Solution Manager writes in the build output: the title of a build and its outcome. */
+export type BuildTone = 'title' | 'success' | 'failure' | 'cancelled';
+
+const toneColors: Record<BuildTone | BuildMessage['severity'], string> = { title: '1', success: '32', failure: '31', cancelled: '33', error: '31', warning: '33' };
+
+/**
+ * A line of build output for the build terminal: the lines of MS Solution Manager get the color of their `tone`; the
+ * lines colored by the build tools (MSBuild's ForceConsoleColor) are kept; the errors and warnings that the tools did
+ * not color become red and yellow.
+ */
+export function terminalLine(line: string, tone?: BuildTone): string {
+  if (tone) return `\x1b[0;${toneColors[tone]}m${line}\x1b[0m`;
+  if (line.includes('\x1b')) return line;
+  const severity = parseBuildLine(line, '')?.severity;
+  return severity ? `\x1b[${toneColors[severity]}m${line}\x1b[0m` : line;
+}
+
 export interface BuildMessage {
   file: string;
   line: number;
@@ -15,7 +38,9 @@ export interface BuildMessage {
 //   reporting project, or against `owner` when the line has no [project] suffix;
 // - GCC / Clang / MinGW format "file:line[:column]: [fatal] error|warning: text [-Wflag]", paths resolved against the
 //   folder of `owner`.
+// Color sequences (MSBuild's ForceConsoleColor, colored compiler diagnostics) are ignored.
 export function parseBuildLine(line: string, owner: string): BuildMessage | undefined {
+  line = stripAnsi(line);
   const match = /^\s*(?:\d+>)?(.*?)\s*:\s*(?:fatal )?(error|warning|erreur|avertissement)\s+([\w-]+)\s*:\s*(.*?)(?:\s+\[([^\]]+)\])?$/i.exec(line);
   if (!match) return parseGnuLine(line, owner);
   const [, source, severity, code, message, project] = match;

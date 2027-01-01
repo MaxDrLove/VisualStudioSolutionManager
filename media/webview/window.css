@@ -68,6 +68,20 @@ body.busy .progress { visibility: visible; }
 body.busy button, body.busy select, body.busy input { pointer-events: none; }
 body.busy #app { cursor: progress; }
 @keyframes progress { from { left: -30%; } to { left: 100%; } }
+/* Reduced motion (system setting, or VS Code's workbench.reduceMotion through the vscode-reduce-motion class): a still bar. */
+body.vscode-reduce-motion .progress::before { animation: none; left: 0; width: 100%; opacity: .6; }
+@media (prefers-reduced-motion: reduce) {
+  .progress::before { animation: none; left: 0; width: 100%; opacity: .6; }
+}
+
+/* Keyboard focus of the entries chosen by clicking (table rows, list entries: ui.clickable). */
+[tabindex="0"]:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+/* High contrast themes have no selection background: the selected entry is outlined, like in the VS Code lists. */
+body.vscode-high-contrast .selected:not(:focus-visible), body.vscode-high-contrast .active:not(:focus-visible),
+body.vscode-high-contrast-light .selected:not(:focus-visible), body.vscode-high-contrast-light .active:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
 
 .status {
   display: none;

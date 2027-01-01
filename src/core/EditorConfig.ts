@@ -28,7 +28,7 @@ export interface ConfigDocument {
 }
 
 const headerPattern = /^\s*\[((?:[^#;]|\\#|\\;)+)\]\s*(?:[#;].*)?$/;
-const propertyPattern = /^(\s*([\w.\-]+)\s*[=:]\s*)(.*?)(\s*(?:[#;].*)?)$/;
+const propertyPattern = /^(\s*([\w.-]+)\s*[=:]\s*)(.*?)(\s*(?:[#;].*)?)$/;
 const commentPattern = /^\s*[#;]/;
 
 export function parseConfig(text: string): ConfigDocument {

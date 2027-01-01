@@ -1,6 +1,6 @@
-# Builds the extension on Windows, Linux and macOS for every push and pull request: compiles the .NET helper and the
-# TypeScript sources, checks that the generated manifest is up to date, runs the unit, menu and translation tests,
-# and packages the .vsix (Windows). The MSBuild, C++ and VS Code end-to-end suites run in integration.yml.
+# Builds the extension on Windows, Linux and macOS for every push and pull request: lints the sources (Linux), compiles
+# the .NET helper and the TypeScript sources, checks that the generated manifest is up to date, runs the unit, menu and
+# translation tests, and packages the .vsix (Windows). The MSBuild, C++ and VS Code end-to-end suites run in integration.yml.
 name: CI
 
 on:
@@ -36,6 +36,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # ESLint (eslint.config.mjs): the results do not depend on the OS.
+      - name: Lint
+        if: runner.os == 'Linux'
+        run: npm run lint
+
       - name: Compile (.NET helper + TypeScript)
         run: npm run compile
 
@@ -45,14 +50,14 @@ jobs:
           git diff --exit-code -- package.json package.nls.json
 
       - name: Unit, menu and translation tests
-        run: node --test test/menus.test.js test/l10n.test.js "test/unit/*.test.js"
+        run: node --test test/menus.test.js test/i18n.test.js "test/unit/*.test.js"
 
       - name: Package VSIX
         if: runner.os == 'Windows'
-        run: npx vsce package --out drlove-solution-manager.vsix
+        run: npx vsce package --out ms-solution-manager.vsix
 
       - uses: actions/upload-artifact@v7
         if: runner.os == 'Windows'
         with:
           name: vsix
-          path: drlove-solution-manager.vsix
+          path: ms-solution-manager.vsix

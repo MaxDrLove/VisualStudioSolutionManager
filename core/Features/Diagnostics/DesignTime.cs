@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Security;
 using System.Text;
 
-namespace DrLoveDiagnostics;
+namespace MsDiagnostics;
 
 // Design-Time Build Inspector: the evaluation of one project as the IDE's design-time builds see it (properties with their
 // unevaluated value and definition, items, item definitions, imports and targets), and the design-time targets run the way
@@ -81,7 +81,7 @@ static class DesignTime
     // Keeps the latest logs of a project's design-time builds (they can be opened in the log viewer).
     static string LogFile(string file)
     {
-        var folder = Path.Combine(Path.GetTempPath(), "drlove-diagnostics", Inspector.Hash(file), "designtime");
+        var folder = Path.Combine(Path.GetTempPath(), "ms-diagnostics", Inspector.Hash(file), "designtime");
         Directory.CreateDirectory(folder);
         foreach (var old in new DirectoryInfo(folder).GetFiles("*.binlog").OrderByDescending(f => f.LastWriteTimeUtc).Skip(4))
             try { old.Delete(); } catch (IOException) { } catch (UnauthorizedAccessException) { }

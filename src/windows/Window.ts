@@ -9,6 +9,7 @@ import * as vscode from 'vscode';
 import { errorText } from '../ui';
 import { SolutionExplorer } from '../views/SolutionExplorer';
 import { l10n } from '../core/l10n';
+import { setting } from '../renamed';
 
 /** Action result that closes the window (OK / Close buttons). */
 export const CLOSE = Symbol('close');
@@ -20,7 +21,8 @@ export interface WindowSpec<State> {
   strings: Record<string, string>;
   /** Builds the state rendered by the page: on open, after every action and after external changes. */
   load: () => Promise<State>;
-  /** Actions the page can request by name. */
+  /** Actions the page can request by name (each declares the shape of the JSON arguments its page sends). */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- handlers take specific argument types, which `unknown` would reject.
   actions: Record<string, (args: any) => unknown>;
   /** Actions that may run while another operation of the extension is running (they do not take the explorer lock). */
   free?: string[];
@@ -47,7 +49,7 @@ export function webviewOptions(): vscode.WebviewOptions {
 
 /** Dialog style chosen by the user: graphical windows (default) or the original quick picks. */
 export function useWindows(): boolean {
-  return vscode.workspace.getConfiguration('drlove').get<string>('dialogStyle', 'window') !== 'quickPick';
+  return setting<string>('dialogStyle', 'window') !== 'quickPick';
 }
 
 export class Window<State = unknown> {
@@ -59,6 +61,8 @@ export class Window<State = unknown> {
   state: State | undefined;
   /** Text rendered by the page (innerText of the window), refreshed after every render. */
   text = '';
+  /** Id of the page element that has keyboard focus ('' for none), refreshed with `text` (used by tests). */
+  focused = '';
   /** Errors reported by the page script and by actions requested from the page (tests expect it to stay empty). */
   readonly errors: string[] = [];
   private posted = 0;
@@ -89,7 +93,7 @@ export class Window<State = unknown> {
       existing.panel.reveal();
       return existing;
     }
-    const panel = vscode.window.createWebviewPanel(`drlove.${spec.page}`, title, vscode.ViewColumn.Active, {
+    const panel = vscode.window.createWebviewPanel(`ms.${spec.page}`, title, vscode.ViewColumn.Active, {
       ...webviewOptions(), retainContextWhenHidden: true
     });
     if (media) panel.iconPath = vscode.Uri.joinPath(media, '..', 'icon.png');
@@ -146,8 +150,8 @@ export class Window<State = unknown> {
   }
 
   /**
-   * Sends a request to the page script and waits until the page has handled it: `{ click: id }` and
-   * `{ change: id, value }` simulate user input (tests), other messages go to the page's command handler.
+   * Sends a request to the page script and waits until the page has handled it: `{ click: id }`, `{ press: id, key }`
+   * and `{ change: id, value }` simulate user input (tests), other messages go to the page's command handler.
    * Actions requested by the page while handling it are already running when this resolves.
    */
   async send(message: Record<string, unknown>): Promise<void> {
@@ -190,7 +194,7 @@ export class Window<State = unknown> {
     if (!this.disposed) await this.webview.postMessage(message);
   }
 
-  private async receive(message: { type: string; id?: number; name?: string; args?: unknown; version?: number; message?: string; text?: string }): Promise<void> {
+  private async receive(message: { type: string; id?: number; name?: string; args?: unknown; version?: number; message?: string; text?: string; focused?: string }): Promise<void> {
     switch (message.type) {
       case 'ready':
         await this.reload();
@@ -198,9 +202,11 @@ export class Window<State = unknown> {
       case 'rendered':
         this.acknowledged = Math.max(this.acknowledged, message.version ?? 0);
         this.text = message.text ?? '';
+        this.focused = message.focused ?? '';
         break;
       case 'handled':
         if (message.text !== undefined) this.text = message.text;
+        if (message.focused !== undefined) this.focused = message.focused;
         this.handlers.get(message.id ?? 0)?.();
         break;
       case 'error':
@@ -238,7 +244,7 @@ export class Window<State = unknown> {
 <div id="progress" class="progress"></div>
 <main id="app"></main>
 <div id="status" class="status" role="alert"></div>
-<script type="application/json" id="drlove-data">${data}</script>
+<script type="application/json" id="ms-data">${data}</script>
 <script nonce="${nonce}" src="${uri('window.js')}"></script>
 <script nonce="${nonce}" src="${uri(`${this.spec.page}.js`)}"></script>
 </body>

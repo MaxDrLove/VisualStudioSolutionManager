@@ -1,4 +1,5 @@
-// Advanced C++: Property Manager (property sheets), filters, precompiled headers, C++ modules, build customizations, Windows SDK and toolset retargeting.
+// Advanced C++: Property Manager (property sheets), filters, precompiled headers, C++ modules, build customizations, Windows SDK and toolset retargeting,
+// CMake Presets editor (CMakePresets.json / CMakeUserPresets.json designer, src/features/cpp/cmakePresets.ts).
 // Every window opens from the C++ project context menu ("Project Tools", Retarget Projects at the top level like
 // Visual Studio) and from the Tools group of the Project Property Pages; the .NET helper side is core/Features/Cpp.
 import * as path from 'node:path';
@@ -13,6 +14,8 @@ import { openPchDiagnostics, openPrecompiledHeaders } from './cpp/pch';
 import { openModules } from './cpp/modules';
 import { openBuildCustomizations, openCustomBuild } from './cpp/buildCustomizations';
 import { openRetarget, openToolsets } from './cpp/retarget';
+import { cmakePresetsDesigner, cmakePresetsViewType } from './cpp/cmakePresets';
+import { registerTextEditor } from '../windows/editors';
 
 /** C++ project of a command target. */
 function cppProject(target: Target | undefined): Target & { project: string } {
@@ -30,6 +33,7 @@ function filterOf(target: Target): string | undefined {
 export function registerCppFeatures(context: vscode.ExtensionContext, explorer: SolutionExplorer, view: vscode.TreeView<SolutionNode>): void {
   void view;
   initDiagnostics(context);
+  registerTextEditor(context, explorer, cmakePresetsViewType, document => cmakePresetsDesigner(document));
   // Windows serialize their own edits through explorer.busy: the commands that open them are not exclusive.
   const r = (name: string, handler: Parameters<typeof registerFeature>[3]) => registerFeature(context, explorer, name, handler, false);
   const project = (open: (explorer: SolutionExplorer, solution: string, project: string) => Promise<unknown>) =>

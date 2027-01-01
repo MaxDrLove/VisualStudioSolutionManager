@@ -115,7 +115,7 @@ export async function openSolutionPropertyPages(explorer: SolutionExplorer, solu
       },
       configurationManager: async () => {
         explorer.current = solution;
-        await vscode.commands.executeCommand('drlove.configurationManager');
+        await vscode.commands.executeCommand('ms.configurationManager');
       },
       close: () => CLOSE
     },

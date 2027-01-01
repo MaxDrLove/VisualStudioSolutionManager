@@ -16,7 +16,7 @@ let collection: vscode.DiagnosticCollection | undefined;
 
 /** Problems panel entries of the checker (source "MS", one collection for every solution). */
 export function compatibilityDiagnostics(): vscode.DiagnosticCollection {
-  return collection ??= vscode.languages.createDiagnosticCollection('drlove-compatibility');
+  return collection ??= vscode.languages.createDiagnosticCollection('ms-compatibility');
 }
 
 function publish(solution: string, findings: Finding[]): void {

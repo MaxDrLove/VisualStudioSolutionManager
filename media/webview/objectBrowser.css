@@ -1,0 +1,70 @@
+/* Object Browser: objects pane on the left, members and description on the right (theme colors only). */
+.object-browser .header h1 { font-size: 1.1em; }
+.object-browser .browse { display: flex; align-items: center; gap: 6px; }
+.object-browser .browse .dropdown { min-width: 160px; }
+.object-browser .toolbar .search { flex: 0 1 300px; min-width: 140px; }
+.object-browser .panes { display: flex; flex: 1; min-height: 0; }
+.object-browser .objects { flex: 2; min-width: 220px; overflow: auto; padding: 4px 0; border-right: 1px solid var(--border); }
+.object-browser .right { flex: 3; display: flex; flex-direction: column; min-width: 260px; min-height: 0; }
+.object-browser .pane-title { padding: 4px 14px; font-weight: 600; background: var(--header); border-bottom: 1px solid var(--border); }
+.object-browser .members { flex: 3; min-height: 80px; overflow: auto; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.object-browser .details { flex: 2; min-height: 80px; overflow: auto; padding: 8px 14px; }
+.object-browser .browser-info, .object-browser .search-info { padding: 4px 14px; white-space: pre-wrap; }
+.object-browser .browser-info { border-bottom: 1px solid var(--border); }
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--row-height);
+  padding: 0 14px;
+  cursor: default;
+  white-space: nowrap;
+  outline: none;
+}
+.tree-row:hover { background: var(--hover); }
+.tree-row.selected { background: var(--selection); color: var(--selection-foreground); }
+.tree-row:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.tree-row.level-1 { padding-left: 30px; }
+.tree-row.level-2 { padding-left: 48px; }
+.tree-row.source > .name { font-weight: 600; }
+.tree-row .name { overflow: hidden; text-overflow: ellipsis; }
+.tree-row.selected .hint, .tree-row.selected .access, .tree-row.selected .glyph { color: inherit; opacity: .85; }
+.twistie { width: 14px; text-align: center; color: var(--muted); }
+.glyph {
+  display: inline-block;
+  min-width: 18px;
+  text-align: center;
+  font-family: var(--vscode-editor-font-family);
+  font-size: .85em;
+  font-weight: 700;
+}
+.kind-class, .kind-record, .kind-type { color: var(--vscode-symbolIcon-classForeground); }
+.kind-interface { color: var(--vscode-symbolIcon-interfaceForeground); }
+.kind-struct, .kind-recordStruct { color: var(--vscode-symbolIcon-structForeground); }
+.kind-enum { color: var(--vscode-symbolIcon-enumeratorForeground); }
+.kind-enumMember { color: var(--vscode-symbolIcon-enumeratorMemberForeground); }
+.kind-delegate, .kind-method, .kind-destructor { color: var(--vscode-symbolIcon-methodForeground); }
+.kind-constructor { color: var(--vscode-symbolIcon-constructorForeground); }
+.kind-module { color: var(--vscode-symbolIcon-moduleForeground); }
+.kind-operator { color: var(--vscode-symbolIcon-operatorForeground); }
+.kind-property, .kind-indexer { color: var(--vscode-symbolIcon-propertyForeground); }
+.kind-field { color: var(--vscode-symbolIcon-fieldForeground); }
+.kind-constant { color: var(--vscode-symbolIcon-constantForeground); }
+.kind-event { color: var(--vscode-symbolIcon-eventForeground); }
+.kind-namespace { color: var(--vscode-symbolIcon-namespaceForeground); }
+.kind-assembly { color: var(--muted); }
+.access { color: var(--muted); font-size: .9em; margin-left: 6px; }
+.signature {
+  margin: 0 0 6px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.member-of { color: var(--muted); margin-bottom: 8px; }
+.summary, .returns { margin: 0 0 8px; }
+.object-browser .label { font-weight: 600; }
+.links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
+.link { color: var(--vscode-textLink-foreground); cursor: pointer; text-decoration: none; }
+.link:hover, .link:focus-visible { text-decoration: underline; }
+.description-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

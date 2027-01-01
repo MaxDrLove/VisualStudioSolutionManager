@@ -9,12 +9,12 @@ module.exports = api => {
   api.command('openBinaryLog', 'Open Binary Log...', undefined, true);
 
   // "Analyze and Code Cleanup" submenu of solutions and projects
-  api.menu('drlove.analyzeMenu', 'projectLoadDiagnostics', kind('solution|project'), '2_diagnostics@1');
-  api.menu('drlove.analyzeMenu', 'designTimeInspector', kind('project'), '2_diagnostics@2');
-  api.menu('drlove.analyzeMenu', 'compatibilityChecker', kind('solution'), '2_diagnostics@3');
-  api.menu('drlove.analyzeMenu', 'buildWithBinaryLog', kind('solution|project'), '3_binlog@1');
-  api.menu('drlove.analyzeMenu', 'openBinaryLog', kind('solution|project'), '3_binlog@2');
+  api.menu('ms.analyzeMenu', 'projectLoadDiagnostics', kind('solution|project'), '2_diagnostics@1');
+  api.menu('ms.analyzeMenu', 'designTimeInspector', kind('project'), '2_diagnostics@2');
+  api.menu('ms.analyzeMenu', 'compatibilityChecker', kind('solution'), '2_diagnostics@3');
+  api.menu('ms.analyzeMenu', 'buildWithBinaryLog', kind('solution|project'), '3_binlog@1');
+  api.menu('ms.analyzeMenu', 'openBinaryLog', kind('solution|project'), '3_binlog@2');
 
   // MSBuild Structured Log Viewer: the default editor of *.binlog files (VS Code cannot show these binary files otherwise)
-  api.customEditor({ viewType: 'drlove.binlog', displayName: 'MSBuild Structured Log Viewer', filenamePattern: '*.binlog', priority: 'default' });
+  api.customEditor({ viewType: 'ms.binlog', displayName: 'MSBuild Structured Log Viewer', filenamePattern: '*.binlog', priority: 'default' });
 };

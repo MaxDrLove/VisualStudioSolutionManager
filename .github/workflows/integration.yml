@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [main, ui, debug, l10n, windows, folders, intellisense, legacy, testing, git]
+        suite: [main, ui, debug, i18n, windows, folders, intellisense, legacy, testing, git, csharp]
     runs-on: windows-latest
     timeout-minutes: 90
     steps:

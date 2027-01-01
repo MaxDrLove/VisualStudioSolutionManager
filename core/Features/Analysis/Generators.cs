@@ -113,7 +113,7 @@ static class Generators
             [.. problems.Distinct()], watch.ElapsedMilliseconds);
     }
 
-    sealed class FileText(string path) : AdditionalText
+    internal sealed class FileText(string path) : AdditionalText
     {
         public override string Path => path;
 
@@ -135,7 +135,7 @@ static class Generators
     }
 
     // Options of the analyzer config files (.editorconfig, .globalconfig and the build_property values MSBuild generates).
-    sealed class ConfigProvider(AnalyzerConfigSet set) : AnalyzerConfigOptionsProvider
+    internal sealed class ConfigProvider(AnalyzerConfigSet set) : AnalyzerConfigOptionsProvider
     {
         readonly ConcurrentDictionary<string, AnalyzerConfigOptions> cache = new(StringComparer.OrdinalIgnoreCase);
         readonly AnalyzerConfigOptions global = new ConfigOptions(set.GlobalConfigOptions.AnalyzerOptions);

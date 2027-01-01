@@ -36,7 +36,7 @@ const readonly = (key: string, label: string, value: string | null | undefined, 
 const yesNo = (value: boolean) => value ? l10n.t('Yes') : l10n.t('No');
 
 export class PropertiesView implements vscode.WebviewViewProvider {
-  static readonly id = 'drloveProperties';
+  static readonly id = 'msProperties';
   window?: Window<State>;
   /** Node whose properties are shown (the tree selection, or the node passed to the Properties command). */
   target?: SolutionNode;
@@ -70,7 +70,7 @@ export class PropertiesView implements vscode.WebviewViewProvider {
         set: ({ key, value }: { key: string; value: string | null }) => this.set(key, value),
         propertyPages: async () => {
           const target = this.target;
-          if (target) await vscode.commands.executeCommand('drlove.propertyPages', target);
+          if (target) await vscode.commands.executeCommand('ms.propertyPages', target);
         }
       },
       free: ['propertyPages']

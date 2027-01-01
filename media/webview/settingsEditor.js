@@ -77,10 +77,10 @@
         : h('div', { class: 'scroll', id: 'settings' },
           h('table', { class: 'table settings-grid' },
             h('thead', {}, h('tr', {}, h('th', { text: s.name }), h('th', { text: s.type }), h('th', { text: s.scope }), h('th', { text: s.value }))),
-            h('tbody', {}, state.settings.map(setting => h('tr', {
+            h('tbody', {}, state.settings.map(setting => h('tr', ui.clickable({
               class: [selected.has(setting.name) && 'selected'], id: `row-${setting.name}`, 'data-name': setting.name,
               onclick: event => choose(event, setting.name)
-            },
+            }),
             h('td', {}, ui.textbox(setting.name, value => rename(state, setting, value), { id: `name-${setting.name}`, label: s.name })),
             h('td', {}, ui.select(state.types, setting.type, value => set(setting, 'type', value), { id: `type-${setting.name}`, label: s.type })),
             h('td', {}, ui.select([{ value: 'User', label: s.user }, { value: 'Application', label: s.application }], setting.scope,

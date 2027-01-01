@@ -139,7 +139,7 @@ test('compatibility of project references: frameworks, architectures and native 
   // The same reference kept for the build order only is not a compatibility problem.
   const tool = projectFact('Tool', { references: [reference(lib, { metadata: { ReferenceOutputAssembly: 'false' }, nearest: [{ framework: 'net8.0', nearest: null }] })] });
   const findings = compatibilityFindings({ projects: [app, lib, lib64, native, tool], outside: [], rulesError: null, environment: environment() });
-  assert.deepEqual(findings.map(f => f.code).sort(), ['DLC0009', 'DLC0010', 'MSB3270', 'NU1201']);
+  assert.deepEqual(findings.map(f => f.code).sort(), ['MSB3270', 'MSC0009', 'MSC0010', 'NU1201']);
   assert.ok(findings.every(f => f.projectName === 'App' && f.severity === 'error'));
 
   const nu1201 = findings.find(f => f.code === 'NU1201');
@@ -156,7 +156,7 @@ test('compatibility of project references: frameworks, architectures and native 
     { project: lib64.path, name: 'PlatformTarget', value: 'AnyCPU', previous: 'x64' },
     { project: app.path, name: 'PlatformTarget', value: 'x64', previous: 'x86' }
   ]);
-  assert.deepEqual(findings.find(f => f.code === 'DLC0010').fixes.map(f => [f.kind, f.reference]), [['referenceOutputAssembly', native.path]]);
+  assert.deepEqual(findings.find(f => f.code === 'MSC0010').fixes.map(f => [f.kind, f.reference]), [['referenceOutputAssembly', native.path]]);
 
   // An AnyCPU library referencing an x64 library only gets a warning; a referenced project outside the solution
   // folder is never changed by a fix; SkipGetTargetFrameworkProperties opts out of the framework check.
@@ -180,12 +180,12 @@ test('compatibility with the installed SDKs, targeting packs, toolsets and Windo
   const globalJson = { path: path.join(root, 'global.json'), version: '9.0.100', rollForward: 'latestFeature', allowPrerelease: false, msBuildSdks: {}, error: null };
   const findings = compatibilityFindings({ projects: [classic, future, cpp, packages], outside: [], rulesError: null, environment: environment({ globalJson }) });
   const byCode = Object.fromEntries(findings.map(f => [f.code, f]));
-  assert.deepEqual(Object.keys(byCode).sort(), ['DLC0001', 'DLC0004', 'DLC0005', 'DLC0007', 'DLC0008', 'NU1202']);
-  assert.equal(byCode.DLC0001.file, globalJson.path);
-  assert.deepEqual(byCode.DLC0004.fixes.map(f => [f.kind, f.value]), [['retarget', 'net10.0']]);
-  assert.equal(byCode.DLC0005.projectName, 'Classic');
-  assert.deepEqual(byCode.DLC0007.fixes.map(f => [f.name, f.value, f.previous]), [['PlatformToolset', 'v143', 'v140']]);
-  assert.deepEqual(byCode.DLC0008.fixes.map(f => [f.name, f.value]), [['WindowsTargetPlatformVersion', '10.0.26100.0']]);
+  assert.deepEqual(Object.keys(byCode).sort(), ['MSC0001', 'MSC0004', 'MSC0005', 'MSC0007', 'MSC0008', 'NU1202']);
+  assert.equal(byCode.MSC0001.file, globalJson.path);
+  assert.deepEqual(byCode.MSC0004.fixes.map(f => [f.kind, f.value]), [['retarget', 'net10.0']]);
+  assert.equal(byCode.MSC0005.projectName, 'Classic');
+  assert.deepEqual(byCode.MSC0007.fixes.map(f => [f.name, f.value, f.previous]), [['PlatformToolset', 'v143', 'v140']]);
+  assert.deepEqual(byCode.MSC0008.fixes.map(f => [f.name, f.value]), [['WindowsTargetPlatformVersion', '10.0.26100.0']]);
   assert.equal(byCode.NU1202.category, 'package');
 
   // Installed: no finding. Without any C++ build tools, C++ projects get one error.
@@ -196,7 +196,7 @@ test('compatibility with the installed SDKs, targeting packs, toolsets and Windo
   });
   assert.deepEqual(fine, []);
   const noTools = compatibilityFindings({ projects: [cpp], outside: [], rulesError: null, environment: environment({ toolsets: [], native: null, windowsSdks: [] }) });
-  assert.deepEqual(noTools.map(f => f.code), ['DLC0006', 'DLC0008']);
+  assert.deepEqual(noTools.map(f => f.code), ['MSC0006', 'MSC0008']);
 });
 
 test('MFC and ATL libraries missing from the C++ toolset', () => {
@@ -207,9 +207,9 @@ test('MFC and ATL libraries missing from the C++ toolset', () => {
   const findings = compatibilityFindings({ projects: [mfc, spectre, cpp('Plain', {})], outside: [], rulesError: null, environment: environment() });
   // Sorted by severity, project and title.
   assert.deepEqual(findings.map(f => [f.code, f.projectName, f.title]), [
-    ['DLC0012', 'Mfc', 'The ATL libraries of the C++ toolset are not installed'],
-    ['DLC0012', 'Mfc', 'The MFC libraries of the C++ toolset are not installed'],
-    ['DLC0012', 'Spectre', 'The MFC libraries of the C++ toolset are not installed']
+    ['MSC0012', 'Mfc', 'The ATL libraries of the C++ toolset are not installed'],
+    ['MSC0012', 'Mfc', 'The MFC libraries of the C++ toolset are not installed'],
+    ['MSC0012', 'Spectre', 'The MFC libraries of the C++ toolset are not installed']
   ]);
   assert.equal(findings[1].message, 'Mfc uses MFC, but the MFC libraries are not installed for the v143 toolset and x86 (MSB8041).');
   assert.equal(findings[2].message, 'Spectre uses MFC with Spectre mitigation, but the Spectre-mitigated MFC libraries are not installed for the v143 toolset and x86 (MSB8042).');
@@ -221,7 +221,7 @@ test('MFC and ATL libraries missing from the C++ toolset', () => {
   // A missing toolset is reported alone (MSB8020 stops the build before the MFC/ATL check).
   const legacy = compatibilityFindings({ projects: [cpp('Legacy', { properties: { ...properties, PlatformToolset: 'v100' }, missingLibraries: ['MFC'] })],
     outside: [], rulesError: null, environment: environment() });
-  assert.deepEqual(legacy.map(f => f.code), ['DLC0007']);
+  assert.deepEqual(legacy.map(f => f.code), ['MSC0007']);
 });
 
 test('binary logs of Build with Binary Log', () => {

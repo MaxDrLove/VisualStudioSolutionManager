@@ -1,0 +1,17 @@
+/* Publish window (theme colors only). */
+.publish .banner { padding: 6px 14px; margin: 6px 14px; border-left: 3px solid var(--vscode-button-background); white-space: pre-wrap; }
+.publish .banner.warning { border-left-color: var(--vscode-editorWarning-foreground); }
+.publish .banner.error { border-left-color: var(--vscode-editorError-foreground); }
+.publish .banner.success { border-left-color: var(--vscode-testing-iconPassed, var(--vscode-button-background)); }
+.publish .field { display: flex; gap: 8px; }
+.publish .field-label { min-width: 200px; }
+.publish .toolbar .field-label { min-width: 0; }
+.publish .location { display: flex; gap: 6px; align-items: center; }
+.publish .location .textbox { min-width: 340px; }
+.publish .mono { font-family: var(--vscode-editor-font-family); word-break: break-all; }
+.publish h3 { margin: 6px 0 0; font-size: 1em; }
+.publish .table { width: auto; min-width: 420px; }
+.publish .table td .textbox { min-width: 300px; }
+.publish .table td.actions { white-space: nowrap; text-align: right; }
+.publish pre.log { margin: 0 14px 14px; padding: 8px 10px; border: 1px solid var(--border); font-family: var(--vscode-editor-font-family); white-space: pre-wrap;
+  max-height: 360px; overflow: auto; user-select: text; }

@@ -1,6 +1,6 @@
 // Source Generators explorer: a [GeneratedRegex] method added to Lib makes the SDK's RegexGenerator produce
 // RegexGenerator.g.cs; the window lists it under System.Text.RegularExpressions.Generator > RegexGenerator and opens
-// it read-only (drlove-generated: scheme); Refresh runs the generators again.
+// it read-only (ms-generated: scheme); Refresh runs the generators again.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -37,7 +37,7 @@ module.exports = async ({ assert, vscode, file, project, open, click, change, un
     await change(window, 'search', 'RegexGenerator.g');
     await click(window, `file-${a}-${g}-${f}`);
     await click(window, 'open');
-    await until(() => vscode.window.activeTextEditor?.document.uri.scheme === 'drlove-generated', 'generated file opened');
+    await until(() => vscode.window.activeTextEditor?.document.uri.scheme === 'ms-generated', 'generated file opened');
     const document = vscode.window.activeTextEditor.document;
     assert.match(document.uri.path, /\/Lib\/System\.Text\.RegularExpressions\.Generator\/.*RegexGenerator\/RegexGenerator\.g\.cs$/);
     assert.match(document.getText(), /Digits/, 'generated code of the Digits method');

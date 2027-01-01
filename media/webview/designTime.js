@@ -37,7 +37,7 @@
       ui.checkbox(s.showReserved, showReserved, value => { showReserved = value; ui.draw(); }, { id: 'show-reserved' }),
       h('div', { class: 'scroll', id: 'properties-scroll' }, h('table', { class: 'table inspector', id: 'properties' },
         h('thead', {}, h('tr', {}, h('th', { text: s.name }), h('th', { text: s.value }), h('th', { text: s.unevaluated }), h('th', { text: s.kind }), h('th', { text: s.definedIn }))),
-        h('tbody', {}, shown.map(p => h('tr', { id: `property-${p.name}`, class: ['clickable', p.name === selectedProperty && 'selected'], onclick: () => { selectedProperty = p.name; ui.draw(); } },
+        h('tbody', {}, shown.map(p => h('tr', ui.clickable({ id: `property-${p.name}`, class: ['clickable', p.name === selectedProperty && 'selected'], onclick: () => { selectedProperty = p.name; ui.draw(); } }, p.name === selectedProperty),
           h('td', { class: 'name', text: p.name }), h('td', { class: 'value', text: p.value }),
           h('td', { class: 'value hint', text: p.unevaluated !== null && p.unevaluated !== p.value ? p.unevaluated : '' }),
           h('td', {}, tag(s[`kind_${p.kind}`] || p.kind, p.kind === 'project' ? 'accent' : 'muted')),
@@ -63,9 +63,9 @@
     const list = all.filter(i => i.type === selectedType && matches(i.type, i.include, ...i.metadata.map(m => m.value)));
     const shown = list.slice(0, LIMIT);
     return h('div', { class: 'split inner' },
-      h('div', { class: 'nav', id: 'item-types' }, visible.map(type => h('div', {
-        id: `type-${type}`, class: ['nav-item', type === selectedType && 'active'], tabIndex: 0, onclick: () => { selectedType = type; ui.draw(); }
-      }, type, h('span', { class: 'count', text: ui.number(counts.get(type)) })))),
+      h('div', { class: 'nav', id: 'item-types' }, visible.map(type => h('div', ui.clickable({
+        id: `type-${type}`, class: ['nav-item', type === selectedType && 'active'], onclick: () => { selectedType = type; ui.draw(); }
+      }, type === selectedType), type, h('span', { class: 'count', text: ui.number(counts.get(type)) })))),
       h('div', { class: 'scroll', id: 'items-scroll' },
         h('table', { class: 'table inspector', id: 'items' },
           h('thead', {}, h('tr', {}, h('th', { text: s.include }), h('th', { text: s.metadata }), h('th', { text: s.definedIn }))),
@@ -97,11 +97,11 @@
     const shown = list.filter(e => (showSkipped || e.status === 'imported' || e.status === 'project') && matches(e.file, e.project, e.condition));
     return [
       ui.checkbox(s.showSkipped, showSkipped, value => { showSkipped = value; ui.draw(); }, { id: 'show-skipped' }),
-      h('div', { class: 'scroll imports', id: 'imports' }, shown.map(entry => h('div', {
+      h('div', { class: 'scroll imports', id: 'imports' }, shown.map(entry => h('div', ui.clickable({
         id: `import-${entry.id}`, class: ['import', `depth-${Math.min(depth(entry), 30)}`, entry.status],
         title: [entry.file || entry.project, entry.importer ? `${s.importer}: ${entry.importer}(${entry.line})` : '', entry.condition ? `${s.condition}: ${entry.condition}` : '', entry.message || ''].filter(Boolean).join('\n'),
         onclick: () => entry.importer && entry.status !== 'project' ? open(entry.importer, entry.line, entry.column) : open(entry.file)
-      },
+      }),
       h('span', { class: 'import-name', text: entry.file ? fileName(entry.file) : entry.project }),
       entry.sdk ? tag(entry.sdkVersion ? `${entry.sdk} ${entry.sdkVersion}` : entry.sdk, 'muted') : null,
       entry.status !== 'imported' && entry.status !== 'project' ? tag(s[`importStatus_${entry.status}`] || entry.status, entry.status === 'missing' ? 'error' : 'muted') : null,
@@ -117,7 +117,7 @@
     return [
       h('div', { class: 'scroll', id: 'targets-scroll' }, h('table', { class: 'table inspector', id: 'targets' },
         h('thead', {}, h('tr', {}, h('th', { text: s.name }), h('th', { text: s.dependsOn }), h('th', { text: s.before }), h('th', { text: s.after }), h('th', { text: s.definedIn }))),
-        h('tbody', {}, shown.map(t => h('tr', { id: `target-row-${t.name}`, class: ['clickable', t.name === selectedTarget && 'selected'], onclick: () => { selectedTarget = t.name; ui.draw(); } },
+        h('tbody', {}, shown.map(t => h('tr', ui.clickable({ id: `target-row-${t.name}`, class: ['clickable', t.name === selectedTarget && 'selected'], onclick: () => { selectedTarget = t.name; ui.draw(); } }, t.name === selectedTarget),
           h('td', { class: 'name', text: t.name }), h('td', { class: 'value', text: t.dependsOn || '' }), h('td', { class: 'value', text: t.before || '' }),
           h('td', { class: 'value', text: t.after || '' }), h('td', {}, locationLink(t.location, `target-location-${t.name}`))))))),
       more(all.length, shown.length),
@@ -159,7 +159,7 @@
         h('table', { class: 'table inspector', id: 'requested' },
           h('thead', {}, h('tr', {}, h('th', { text: s.name }), h('th', { text: s.ran }), h('th', { text: s.duration }), h('th', { class: 'center', text: s.errors }),
             h('th', { class: 'center', text: s.warnings }), h('th', { class: 'center', text: s.outputCount }))),
-          h('tbody', {}, b.targets.map(t => h('tr', { id: `result-${t.name}`, class: ['clickable', t.name === selectedTarget && 'selected'], onclick: () => { selectedTarget = t.name; ui.draw(); } },
+          h('tbody', {}, b.targets.map(t => h('tr', ui.clickable({ id: `result-${t.name}`, class: ['clickable', t.name === selectedTarget && 'selected'], onclick: () => { selectedTarget = t.name; ui.draw(); } }, t.name === selectedTarget),
             h('td', { class: 'name', text: t.name }), h('td', {}, t.ran ? tag(t.failed ? s.failed : s.succeeded, t.failed ? 'error' : 'success') : tag(s.notRun, 'muted')),
             h('td', { text: duration(t.duration) }), h('td', { class: 'center', text: t.errors ? ui.number(t.errors) : '' }),
             h('td', { class: 'center', text: t.warnings ? ui.number(t.warnings) : '' }), h('td', { class: 'center', text: ui.number(t.outputCount) }))))),
@@ -174,7 +174,7 @@
         h('div', { class: 'section-title', text: s.messages }),
         b.messages.length ? h('table', { class: 'table inspector', id: 'build-messages' },
           h('thead', {}, h('tr', {}, h('th', { text: s.severity }), h('th', { text: s.code }), h('th', { text: s.message }), h('th', { text: s.file }))),
-          h('tbody', {}, b.messages.map((m, index) => h('tr', { id: `build-message-${index}`, class: m.file && 'clickable', onclick: () => open(m.file, m.line, m.column) },
+          h('tbody', {}, b.messages.map((m, index) => h('tr', m.file ? ui.clickable({ id: `build-message-${index}`, class: 'clickable', onclick: () => open(m.file, m.line, m.column) }) : { id: `build-message-${index}` },
             h('td', {}, tag(s[`severity_${m.severity}`] || m.severity, m.severity)), h('td', { text: m.code || '' }), h('td', { class: 'value', text: m.message }),
             h('td', { text: m.file ? `${fileName(m.file)}(${m.line})` : '' })))))
           : h('div', { class: 'hint', id: 'no-build-messages', text: s.noMessages }),
@@ -217,7 +217,7 @@
         ui.field(s.platform, ui.select(state.platforms, state.scope.platform, value => ui.run('configure', { platform: value }), { id: 'platform' })),
         ui.field(s.framework, ui.select(frameworkOptions, state.framework, value => ui.run('configure', { framework: value }), { id: 'framework', disabled: !frameworks.length && !state.framework })),
         ui.button(s.refresh, () => ui.run('refresh'), { id: 'refresh', class: 'small' })),
-      errors.length ? h('div', { class: 'banner error-text', id: 'evaluation-errors' }, errors.map((m, index) => h('div', { id: `evaluation-error-${index}`, class: 'clickable', onclick: () => open(m.file, m.line, m.column) },
+      errors.length ? h('div', { class: 'banner error-text', id: 'evaluation-errors' }, errors.map((m, index) => h('div', ui.clickable({ id: `evaluation-error-${index}`, class: 'clickable', onclick: () => open(m.file, m.line, m.column) }),
         `${m.code ? `${m.code}: ` : ''}${m.message}${m.file ? ` (${fileName(m.file)}(${m.line}))` : ''}`))) : null,
       h('div', { class: 'toolbar' }, ui.tabs(tabList, tab, id => { tab = id; ui.draw(); }),
         h('span', { class: 'spacer' }),

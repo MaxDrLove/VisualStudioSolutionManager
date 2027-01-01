@@ -29,14 +29,14 @@ export function targetOf(node: SolutionNode): Target {
 }
 
 /**
- * Registers `drlove.<name>`. The handler receives a Target built from the tree node (context menus, keybindings use the
+ * Registers `ms.<name>`. The handler receives a Target built from the tree node (context menus, keybindings use the
  * selection) or the Target passed as first argument (windows, other commands, tests), and the selected nodes.
  * Without either, the target is the current solution (or undefined when no solution is open).
  * Exclusive commands are serialized through explorer.busy; thrown errors are shown as error notifications.
  */
 export function registerFeature(context: vscode.ExtensionContext, explorer: SolutionExplorer, name: string, handler: FeatureHandler,
   exclusive = true): void {
-  context.subscriptions.push(vscode.commands.registerCommand(`drlove.${name}`, async (arg?: unknown, all?: unknown) => {
+  context.subscriptions.push(vscode.commands.registerCommand(`ms.${name}`, async (arg?: unknown, all?: unknown) => {
     const selected = explorer.selection;
     const node = arg instanceof SolutionNode ? arg : arg === undefined ? selected[0] : undefined;
     const nodes = Array.isArray(all) && all.length && all.every(n => n instanceof SolutionNode) ? all as SolutionNode[]
@@ -64,7 +64,7 @@ export function needProject(target: Target | undefined): Target & { project: str
 
 /** A tool shown in the "Tools" group of the Project Property Pages. */
 export interface ProjectTool {
-  /** Command id without the "drlove." prefix; it is executed with the Target { solution, project }. */
+  /** Command id without the "ms." prefix; it is executed with the Target { solution, project }. */
   command: string;
   /** Localized label (l10n.t), Visual Studio wording, ending with "..." when it opens a window. */
   label: string;

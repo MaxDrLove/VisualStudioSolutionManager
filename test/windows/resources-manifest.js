@@ -11,11 +11,11 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, project,
   const manifest = file('Lib', 'app.manifest');
   const csproj = file('Lib', 'Lib.csproj');
   const original = read('Lib', 'Lib.csproj');
-  const key = `editor:drlove.manifestEditor:${manifest.toLowerCase()}`;
+  const key = `editor:ms.manifestEditor:${manifest.toLowerCase()}`;
   const win10 = '8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a';
   const win81 = '1f676c76-80e1-4239-95bb-83d0f6d0da78';
   try {
-    await vscode.commands.executeCommand('drlove.addApplicationManifest', await project('Lib'));
+    await vscode.commands.executeCommand('ms.addApplicationManifest', await project('Lib'));
     check('addApplicationManifest');
     assert.ok(fs.existsSync(manifest), 'app.manifest created');
     assert.match(read('Lib', 'Lib.csproj'), /<ApplicationManifest>app\.manifest<\/ApplicationManifest>/);
@@ -80,7 +80,7 @@ module.exports = async ({ assert, vscode, explorer, Window, file, read, project,
     try {
       execFileSync('dotnet', ['build', csproj, '-nologo', '-v:q'], { cwd: path.dirname(csproj), stdio: 'pipe', timeout: 600000 });
     } catch (error) {
-      throw new Error(`Lib build failed: ${error.stdout}`);
+      throw new Error(`Lib build failed: ${error.stdout}`, { cause: error });
     }
     const dll = fs.readdirSync(file('Lib', 'bin', 'Debug')).map(tfm => file('Lib', 'bin', 'Debug', tfm, 'Lib.dll')).find(f => fs.existsSync(f));
     const bytes = fs.readFileSync(dll).toString('latin1');

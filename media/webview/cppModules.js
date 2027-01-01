@@ -81,7 +81,7 @@
       h('tbody', {}, sources.map((source, i) => {
         const literal = common(selected(state).map(c => (c.sources.find(other => other.path === source.path) || {}).compileAs ?? null));
         const unit = source.unit;
-        return h('tr', { id: `source-${i}`, ondblclick: () => ui.run('open', { file: source.path, line: unit.line }) },
+        return h('tr', ui.clickable({ id: `source-${i}`, ondblclick: () => ui.run('open', { file: source.path, line: unit.line }) }),
           h('td', { title: source.path, text: relative(state, source.path) }),
           h('td', { text: kindLabel(unit.kind) }),
           h('td', { text: unit.module ? `${unit.module}${unit.partition ? `:${unit.partition}` : ''}` : '' }),

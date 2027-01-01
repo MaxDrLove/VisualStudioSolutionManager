@@ -3,14 +3,14 @@
 // between their window and quick pick versions with useWindows().
 import * as vscode from 'vscode';
 import { register } from '../ui';
-import { SolutionExplorer, SolutionNode } from '../views/SolutionExplorer';
+import { SolutionExplorer } from '../views/SolutionExplorer';
 import { PropertiesView } from './PropertiesView';
 import { openPropertyPages } from './PropertyPages';
 import { openSolutionPropertyPages } from './SolutionPropertyPages';
 import { initWindows } from './Window';
 import { l10n } from '../core/l10n';
 
-export function registerWindows(context: vscode.ExtensionContext, explorer: SolutionExplorer, view: vscode.TreeView<SolutionNode>): PropertiesView {
+export function registerWindows(context: vscode.ExtensionContext, explorer: SolutionExplorer): PropertiesView {
   initWindows(context);
   const properties = new PropertiesView(explorer);
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(PropertiesView.id, properties, { webviewOptions: { retainContextWhenHidden: true } }));

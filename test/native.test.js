@@ -19,7 +19,7 @@ const tools = async () => discovered ??= await bs.discoverTools();
 const vcvars = async () => (await bs.visualStudioInstallations()).find(installation => installation.vcvars)?.vcvars;
 
 function fixture(t, files) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drlove-native-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-native-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   for (const [name, content] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
@@ -157,7 +157,7 @@ test('CTest in the Test Explorer: test list, progress lines, -R selection, JUnit
     });
     return { code, results, log: output.join('\n') };
   };
-  const junit = path.join(root, 'build', 'Testing', 'Temporary', 'DrLove.junit.xml');
+  const junit = path.join(root, 'build', 'Testing', 'Temporary', 'MS.junit.xml');
   let result = await ctestRun(undefined, ct.supportsJUnit(all.ctest.version) ? junit : undefined);
   assert.equal(result.code, 8, result.log);
   assert.deepEqual([...result.results.values()].map(entry => [entry.number, entry.outcome]), [[1, 'passed'], [2, 'failed'], [3, 'passed'], [4, 'skipped'],
@@ -212,6 +212,28 @@ test('CMake + Ninja + MSVC in the Visual Studio developer environment, configura
   assert.equal(bs.readCMakeCache(path.join(root, 'build')).CMAKE_BUILD_TYPE, 'Debug');
   list = await bs.listTargets(project, { tools: all, settings: { ...settings, configuration: 'Debug' } });
   assert.ok(list.targets.some(entry => entry.name === 'hello'));
+});
+
+// The CMake Project template (New CMake Project) as generated: configured with its preset (Ninja and MSVC in the
+// developer environment on Windows), built, its CTest test passing and its program printing the greeting.
+test('CMake Project template: preset configure, build, CTest and run', async t => {
+  const all = await tools();
+  const windows = process.platform === 'win32';
+  if (!all.cmake || !all.ninja || windows && !await vcvars()) return t.skip('CMake, Ninja or MSVC is not installed');
+  const { cmakeProject } = require('../out/core/Templates');
+  const root = fixture(t, cmakeProject('Gauge'));
+  const project = bs.folderProject(root);
+  const presets = bs.readCMakePresets(root);
+  const settings = { preset: windows ? 'x64-debug' : process.platform === 'darwin' ? 'macos-debug' : 'linux-debug' };
+  const result = await execute(project, 'test', { settings, presets });
+  assert.equal(result.code, 0, result.log);
+  assert.ok(result.lines.some(line => /100% tests passed/.test(line)), result.log);
+  assert.equal(bs.readCMakeCache(path.join(root, 'out', 'build', settings.preset)).CMAKE_GENERATOR, 'Ninja');
+  const list = await bs.listTargets(project, { tools: all, settings, presets });
+  assert.deepEqual(list.targets.filter(entry => entry.type === 'executable').map(entry => entry.name).sort(), ['Gauge', 'Gauge_tests']);
+  if (windows) assert.equal(list.compilers.CXX.id, 'MSVC');
+  const program = bs.targetProgram(list.targets.find(entry => entry.name === 'Gauge'));
+  assert.equal(execFileSync(program, ['VS Code'], { encoding: 'utf8' }).trim(), 'Hello, VS Code!');
 });
 
 test('Ninja: a hand-written build.ninja compiled by MSVC, its targets and clean', async t => {

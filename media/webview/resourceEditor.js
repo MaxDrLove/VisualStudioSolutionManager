@@ -36,11 +36,12 @@
     if (!groups.length) return h('div', { class: 'empty', text: s.noResources });
     return h('div', { class: 'rc-tree', role: 'tree' }, groups.map(([label, list]) => {
       const closed = collapsed.has(label);
+      const toggle = () => { closed ? collapsed.delete(label) : collapsed.add(label); ui.draw(); };
       return h('div', { class: 'rc-group' },
-        h('div', {
-          class: 'rc-folder', role: 'treeitem', id: `type-${label}`, tabIndex: 0, 'aria-expanded': String(!closed),
-          onclick: () => { closed ? collapsed.delete(label) : collapsed.add(label); ui.draw(); }
-        }, h('span', { class: 'twistie', text: closed ? '▸' : '▾' }), label),
+        h('div', ui.clickable({
+          class: 'rc-folder', role: 'treeitem', id: `type-${label}`, 'aria-expanded': String(!closed), onclick: toggle,
+          onkeydown: event => { if (event.key === (closed ? 'ArrowRight' : 'ArrowLeft')) { event.preventDefault(); toggle(); } }
+        }), h('span', { class: 'twistie', text: closed ? '▸' : '▾' }), label),
         closed ? null : list.map(item => h('div', {
           class: ['list-item', 'rc-item', item.key === selected && 'selected', item.resource && item.resource.conditional && 'rc-conditional'],
           role: 'treeitem', id: `res-${item.key}`, tabIndex: 0, title: item.resource && item.resource.conditional ? s.conditional : '',
@@ -93,10 +94,10 @@
       h('div', { class: 'scroll' },
         h('table', { class: 'table rc-strings' },
           h('thead', {}, h('tr', {}, h('th', { text: s.id }), h('th', { text: s.value }), h('th', { text: s.caption }))),
-          h('tbody', {}, visible.map(entry => h('tr', {
+          h('tbody', {}, visible.map(entry => h('tr', ui.clickable({
             id: `string-${entry.id}`, 'data-string': entry.id, class: [selectedStrings.has(entry.id) && 'selected', !entry.editable && 'rc-conditional'],
             title: entry.editable ? '' : s.conditional, onclick: event => chooseString(event, entry.id)
-          },
+          }),
           h('td', {}, ui.textbox(entry.id, v => rename(entry, v), { id: `id-${entry.id}`, label: s.id, readonly: ro || !entry.editable })),
           h('td', { class: 'rc-number' }, ui.textbox(entry.value === undefined ? '' : String(entry.value),
             v => ui.run('setSymbolValue', { language: table.language, id: entry.id, value: v }).then(r => { if (!r) ui.draw(); }),
@@ -172,7 +173,8 @@
       i && i.sizes.length ? h('div', { class: 'hint', text: ui.format(s.sizes, i.sizes.join('; ')) }) : null);
   }
 
-  const visibleText = text => (text || '').replace(/&&/g, '\u0000').replace(/&/g, '').replace(/\u0000/g, '&').replace(/\\t/g, '    ');
+  // "&&" shows "&", a single "&" marks the access key (not shown), "\t" separates the shortcut.
+  const visibleText = text => (text || '').replace(/&(&?)/g, '$1').replace(/\\t/g, '    ');
 
   function controlElement(c) {
     const type = (c.type || '').toUpperCase();
@@ -230,7 +232,7 @@
 
   function menuItems(list) {
     return h('ul', { class: 'rc-menu' }, list.map(item => h('li', {},
-      h('div', { class: ['rc-menu-item', item.separator && 'rc-separator'], ondblclick: () => ui.run('source', { line: item.line }) },
+      h('div', ui.clickable({ class: ['rc-menu-item', item.separator && 'rc-separator'], ondblclick: () => ui.run('source', { line: item.line }) }),
         item.separator ? h('span', { class: 'hint', text: s.menuSeparator }) : [
           h('span', { class: 'rc-menu-text', text: visibleText(item.text) }),
           item.id ? h('span', { class: 'meta', text: item.id }) : null,

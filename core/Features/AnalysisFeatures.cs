@@ -6,12 +6,13 @@ class AnalysisFeatures : Feature
 {
     public override IReadOnlySet<string> Actions { get; } = new HashSet<string>
     {
-        "analyzerCatalog", "sourceGenerators", "ruleSetUsage", "ruleSetGlobalConfig", "migrateRuleSet", "addAnalyzerFile"
+        "analyzerCatalog", "sourceGenerators", "ruleSetUsage", "ruleSetGlobalConfig", "migrateRuleSet", "addAnalyzerFile", "unusedReferences",
+        "classView", "objectBrowser"
     };
 
     public override IReadOnlySet<string> Reads { get; } = new HashSet<string>
     {
-        "analyzerCatalog", "sourceGenerators", "ruleSetUsage", "ruleSetGlobalConfig"
+        "analyzerCatalog", "sourceGenerators", "ruleSetUsage", "ruleSetGlobalConfig", "unusedReferences", "classView", "objectBrowser"
     };
 
     public override async Task<object> Handle(Solution? solution, Request request)
@@ -25,6 +26,13 @@ class AnalysisFeatures : Feature
                 return Catalog(await DesignTime.Read(solution, Project(request), refresh));
             case "sourceGenerators":
                 return Generate(await DesignTime.Read(solution, Project(request), refresh));
+            case "unusedReferences":
+                return await UnusedReferences.Find(solution, Project(request), refresh);
+            case "classView":
+                return Symbols(await DesignTime.Read(solution, Project(request), refresh));
+            case "objectBrowser":
+                return Browse(await DesignTime.Read(solution, Project(request), refresh), request.Text("mode"), request.OptionalText("assembly"),
+                    request.OptionalText("type"), request.OptionalText("text"));
             case "ruleSetUsage":
                 return await RuleSets.Usage(solution, request.Text("ruleSet"));
             case "ruleSetGlobalConfig":
@@ -46,6 +54,13 @@ class AnalysisFeatures : Feature
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     static object Generate(CompileInfo info) => Generators.Run(info);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static object Symbols(CompileInfo info) => ClassView.Symbols(info);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static object Browse(CompileInfo info, string mode, string? assembly, string? type, string? text) =>
+        ClassView.Browse(info, mode, assembly, type, text);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     static string GlobalConfig(string ruleSet) => RuleSets.GlobalConfig(ruleSet, "\n");

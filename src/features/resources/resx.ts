@@ -17,7 +17,7 @@ import { isUnder, same, SolutionExplorer } from '../../views/SolutionExplorer';
 import { WindowSpec } from '../../windows/Window';
 import { dataUrl, eolOf, Owner, ownerOf, relativeFolder, setDocumentText, setItems, uniqueFile, writeGenerated } from './common';
 
-export const resxViewType = 'drlove.resxEditor';
+export const resxViewType = 'ms.resxEditor';
 
 type Category = 'strings' | 'images' | 'icons' | 'audio' | 'files' | 'other';
 
