@@ -1070,9 +1070,16 @@ exports.run = async () => {
     await sleep(1500);
     await run('showBaseTypes', circle);
     await until(() => searched.types.includes('Circle'), 'base types not searched from Circle');
-    await run('rename', members[1]);
+    // The rename input field waits for the user, and the command with it: cancelled once shown (cancelRenameInput does
+    // nothing before), then the command completes.
+    let renamed = false;
+    const renaming = run('rename', members[1]).finally(() => { renamed = true; });
     await until(() => searched.renames.includes('Area'), 'rename not started on Area');
-    await vscode.commands.executeCommand('cancelRenameInput');
+    await until(async () => {
+      if (!renamed) await vscode.commands.executeCommand('cancelRenameInput');
+      return renamed;
+    }, 'the rename input field was not cancelled');
+    await renaming;
     // An edit adding a member lists the symbols of Shapes.cs again.
     const listed = new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Shapes.cs not refreshed after the edit')), 10000);

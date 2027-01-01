@@ -197,7 +197,7 @@ sealed class Widget { public byte[] Data = Array.Empty<byte>(); }
     assert.deepEqual([info.pid, info.entryAssembly, diagnostics.processName(info)], [program.pid, 'DiagApp', 'DiagApp']);
     assert.match(info.runtimeVersion, /^\d+\.\d+\.\d+/);
 
-    // Live counters: one sample per session of two seconds.
+    // Live counters: one sample per session of three seconds, each with the rates of the runtime (CPU, allocations).
     const counterFolder = path.join(directory, 'counters');
     fs.mkdirSync(counterFolder);
     const samples = [];
@@ -209,6 +209,7 @@ sealed class Widget { public byte[] Data = Array.Empty<byte>(); }
     await collector.done;
     assert.ok(samples.length >= 2, `${samples.length} counter samples`);
     assert.ok(samples.some(s => s.summary.cpu > 0), JSON.stringify(samples.map(s => s.summary)));
+    assert.ok(samples.every(s => s.summary.cpu !== undefined && s.summary.allocationRate !== undefined), JSON.stringify(samples.map(s => s.summary)));
     assert.ok(samples.every(s => s.summary.workingSet > 0 && s.summary.threadPoolThreads !== undefined), JSON.stringify(samples.map(s => s.summary)));
 
     const cpu = await diagnostics.collectCpuTrace(trace, program.pid, path.join(directory, 'cpu.nettrace'), 3, env);

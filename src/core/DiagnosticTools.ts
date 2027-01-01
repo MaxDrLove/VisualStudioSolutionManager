@@ -678,8 +678,10 @@ export interface CounterSample {
 }
 
 /**
- * Live counters of a process: dotnet-counters sessions of two seconds back to back (one sample each, since the tool writes
- * its files when a session ends) until stop(), the exit of the process or a failure of the tool, which rejects `done`.
+ * Live counters of a process: dotnet-counters sessions of three seconds back to back (one sample each, since the tool
+ * writes its files when a session ends) until stop(), the exit of the process or a failure of the tool, which rejects
+ * `done`. The runtime collects once a second from the start of a session, and the rates (CPU, allocations, collections,
+ * exceptions) only come with the second collection: a session of two seconds can end before it on a slow machine.
  */
 export class CountersCollector {
   readonly done: Promise<void>;
@@ -701,7 +703,7 @@ export class CountersCollector {
     for (let index = 0; !this.stopped; index++) {
       const output = path.join(this.folder, `counters-${index % 2}.json`);
       fs.rmSync(output, { force: true });
-      const result = await run(this.tool, countersArguments(this.pid, output, this.providers, 2), this.folder, 60000, this.env, this.controller.signal);
+      const result = await run(this.tool, countersArguments(this.pid, output, this.providers, 3), this.folder, 60000, this.env, this.controller.signal);
       if (this.stopped) return;
       let text = '';
       try { text = fs.readFileSync(output, 'utf8'); } catch { /* no values */ }

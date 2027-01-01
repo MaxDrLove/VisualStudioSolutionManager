@@ -96,7 +96,7 @@ sealed class Widget { public byte[] Data = Array.Empty<byte>(); }
       await window.idle();
     }
 
-    // .NET Counters: a sample about every two seconds in the cards (with their graphs) and the table of every counter.
+    // .NET Counters: a sample about every three seconds in the cards (with their graphs) and the table of every counter.
     await change(window, 'providers', 'System.Runtime');
     await click(window, 'start-counters');
     await until(() => window.state.counters.history.cpu.length >= 2 || window.state.counters.error, 'no counter samples', 120000);

@@ -55,7 +55,7 @@ interface Snapshot {
   report: HeapReport;
 }
 
-// Samples kept for the graphs (one every two seconds or so), and rows sent to the page.
+// Samples kept for the graphs (one every three seconds or so), and rows sent to the page.
 const historyLength = 60;
 const functionLimit = 2000;
 const typeLimit = 3000;
